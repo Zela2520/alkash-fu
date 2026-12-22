@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Алкаш-фу</title>
+<meta name="claude:search" content="Браузерный 2D-файтинг один на один: уличные алкаши дерутся в стиле кунг-фу во дворе хрущёвки. Игрок бьёт руками и ногами, подбирает бутылки, пьёт, получает бонусы и пьяные помехи, бьёт арматурой, веткой и розочкой. Есть бот и режим на двоих за одной клавиатурой. Drunken fighting game, пародия на Street Fighter и Mortal Kombat.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600&family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#1d1118;--cream:#fff3dc;--red:#c8323a;--beer:#f0b03c;--plum:#3a1f3e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--cream);font:16px/1.5 Rubik,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;display:grid;place-items:center}
+#stage canvas{grid-area:1/1;display:block}
+.screen{position:fixed;inset:0;overflow:auto;display:none}
+.screen.on{display:flex}
+h1,h2,h3,button{font-family:"Russo One",Impact,sans-serif;font-weight:400;margin:0}
+button{color:var(--cream);background:var(--ink);border:3px solid var(--ink);font-size:19px;min-height:48px;padding:9px 20px;cursor:pointer;text-align:left;line-height:1.2}
+button:hover,button:focus-visible{background:var(--beer);color:var(--ink);outline:none}
+button:focus-visible{box-shadow:0 0 0 3px var(--cream)}
+button[aria-pressed=true]{background:var(--beer);color:var(--ink)}
+#menu{background:linear-gradient(90deg,rgba(29,17,24,.93) 0,rgba(58,31,62,.8) 34%,rgba(58,31,62,0) 62%);align-items:center}
+#menu>div{padding:24px clamp(20px,5vw,72px);width:min(100%,560px)}
+#menu h1{white-space:nowrap;font-size:clamp(46px,7.4vw,94px);line-height:1;color:var(--beer);transform:rotate(-3deg);transform-origin:0 50%;text-shadow:0 3px 0 var(--red),0 6px 0 var(--red),0 9px 0 var(--ink),4px 12px 0 var(--ink)}
+#menu p{font-size:18px;max-width:30em;margin:26px 0 22px}
+nav{display:grid;gap:9px;width:min(100%,330px)}
+nav button:first-child{background:var(--red);border-color:var(--red);font-size:24px}
+nav button:first-child:hover,nav button:first-child:focus-visible{background:var(--beer);border-color:var(--beer)}
+a{color:var(--beer)}
+small{display:block;font-size:14px;color:#dcc3bd;margin-top:18px;max-width:34em}
+.panel{background:rgba(42,22,44,.96);flex-direction:column;align-items:center;padding:clamp(16px,3vh,40px) max(16px,3vw)}
+.panel>*{width:min(100%,1120px);flex:none}
+.panel h2{font-size:clamp(28px,4vw,46px);line-height:1.05;margin-bottom:18px}
+#cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#cards button{padding:0;background:#6d3460;display:flex;flex-direction:column;position:relative;overflow:hidden}
+#cards button:hover,#cards button:focus-visible{background:var(--beer)}
+#cards canvas{width:100%;aspect-ratio:1/1.12;background:linear-gradient(#c65a5a,#f2995c)}
+#cards span{padding:10px 13px 13px;font:15px/1.35 Rubik,sans-serif}
+#cards b{display:block;font:400 20px/1.15 "Russo One",sans-serif;margin-bottom:3px}
+#cards i{font-style:normal;display:block;margin-bottom:6px;opacity:.85}
+#cards em{position:absolute;top:8px;left:8px;font:400 15px "Russo One",sans-serif;background:var(--red);padding:4px 10px;color:var(--cream)}
+.row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:18px}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 44px}
+.keys h3{font-size:21px;color:var(--beer);margin-bottom:8px}
+.keys p{margin:0 0 7px;display:flex;gap:12px;align-items:baseline;justify-content:space-between;border-bottom:1px solid rgba(255,243,220,.16);padding-bottom:7px}
+kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink);padding:2px 9px;border-radius:5px;box-shadow:0 3px 0 #b89a92;white-space:nowrap}
+.keys p span:last-child{text-align:right;flex:none;max-width:62%}
+#pause,#over{background:rgba(29,17,24,.78);align-items:center;justify-content:center}
+#pause>div,#over>div{padding:24px;width:min(100%,520px)}
+#pause h2,#over h2{font-size:clamp(38px,6vw,68px);line-height:1;color:var(--beer);margin-bottom:18px}
+#pause nav,#over nav{width:100%}
+#sum{display:grid;grid-template-columns:1fr auto auto;gap:7px 26px;margin:0 0 22px;font-size:17px}
+#sum b{font:400 19px "Russo One",sans-serif;text-align:right}
+@media(max-width:760px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.keys{grid-template-columns:minmax(0,1fr)}#menu{background:rgba(42,22,44,.82)}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
+
+<section class="screen on" id="menu"><div>
+  <h1>Алкаш-фу</h1>
+  <p>Двор, осень, получка. Дерись руками и ногами, подбирай бутылки и пей: чем больше выпил, тем сильнее бьёшь и тем хуже понимаешь, где лево.</p>
+  <nav>
+    <button id="b-solo">Против бота</button>
+    <button id="b-duo">Вдвоём за клавиатурой</button>
+    <button id="b-keys">Управление и напитки</button>
+    <button id="b-mute"></button>
+    <button id="b-soft"></button>
+  </nav>
+  <small>Нужна клавиатура. В игре перепой портит экран, в жизни — здоровье. <a href="studio.html">Кто это сделал: студии</a></small>
+</div></section>
+
+<section class="screen panel" id="select">
+  <h2 id="sel-t">Выбери бойца</h2>
+  <div id="cards"></div>
+  <div class="row" id="diff"></div>
+  <div class="row"><button id="b-back">Назад</button></div>
+</section>
+
+<section class="screen panel" id="help">
+  <h2>Управление и напитки</h2>
+  <div class="keys" id="keys"></div>
+  <div class="row"><button id="b-hback">Понятно</button></div>
+</section>
+
+<section class="screen" id="pause"><div><h2>Перекур</h2><nav><button id="b-res">Продолжить</button><button id="b-pkeys">Управление и напитки</button><button id="b-pmute"></button><button id="b-psoft"></button><button id="b-quit">Выйти в меню</button></nav></div></section>
+<section class="screen" id="over"><div><h2 id="o-t"></h2><div id="sum"></div><nav><button id="b-again">Реванш</button><button id="b-pick">Сменить бойцов</button><button id="b-menu">В меню</button></nav></div></section>
+
+<script charset="utf-8" src="js/art.js"></script>
+<script charset="utf-8" src="js/world.js"></script>
+<script charset="utf-8" src="js/sound.js"></script>
+<script charset="utf-8" src="js/post.js"></script>
+<script charset="utf-8" src="js/fighter.js"></script>
+<script charset="utf-8" src="js/game.js"></script>
+<script charset="utf-8" src="js/ui.js"></script>
+</body>
+</html>
