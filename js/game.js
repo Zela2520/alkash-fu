@@ -11,7 +11,7 @@ const G = {
 
   init(out, hud) {
     this.scene = document.createElement('canvas'); this.c = this.scene.getContext('2d', { alpha: false });
-    this.hud = hud; this.h = hud.getContext('2d'); this.out = out; out.before(this.scene); this.scene.hidden = true; Post.init(out, this.scene); Stage.build();
+    this.hud = hud; this.h = hud.getContext('2d'); this.out = out; out.before(this.scene); this.scene.hidden = true; Post.init(out, this.scene); this.dress();
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 350)); // Safari отдаёт новый размер с опозданием
   },
   resize() {
@@ -183,6 +183,7 @@ const G = {
   end(w) { if (this.phase !== 'fight') return;
     for (const f of this.f) if (['drink', 'pickup', 'attack'].includes(f.st)) f.set('idle');
     this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong'); },
+  dress() { Stage.build(Season.pick(store.get('season', 'auto'), new Date())); },
   granny(s) { Stage.granny.say = s; Stage.granny.t = 2.4; },
   shake(n) { this.shakeV = Math.max(this.shakeV, this.soft ? n * .3 : n); },
 

@@ -10,6 +10,8 @@
   // --- настройки ---
   G.soft = store.get('soft', matchMedia('(prefers-reduced-motion: reduce)').matches); Snd.muted = store.get('mute', false);
   const labels = () => { for (const i of ['b-mute', 'b-pmute']) $(i).textContent = 'Звук: ' + (Snd.muted ? 'выключен' : 'включён'); for (const i of ['b-soft', 'b-psoft']) $(i).textContent = 'Пьяный экран: ' + (G.soft ? 'мягкий' : 'полный'); };
+  const yard = () => { $('b-season').textContent = 'Двор: ' + Season.NAMES[Season.valid(store.get('season', 'auto'))]; $('tagline').textContent = `Двор, ${Season.NAMES[Stage.season]}, получка.`; };
+  $('b-season').onclick = () => { store.set('season', Season.next(store.get('season', 'auto'))); G.dress(); yard(); };
   const mute = () => { Snd.setMuted(!Snd.muted); store.set('mute', Snd.muted); labels(); };
   const soft = () => { G.soft = !G.soft; store.set('soft', G.soft); labels(); };
   $('b-mute').onclick = $('b-pmute').onclick = mute; $('b-soft').onclick = $('b-psoft').onclick = soft; labels();
@@ -208,7 +210,7 @@
   };
 
   // --- цикл ---
-  G.init($('out'), $('hud')); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink();
+  G.init($('out'), $('hud')); yard(); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
   let sample, rendered, packets, session;
