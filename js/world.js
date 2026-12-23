@@ -114,8 +114,9 @@ function layer(half, paint) {
 function seeded(s) { return () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296); }
 
 const Stage = {
-  build(season = 'autumn') {
-    this.season = season; const look = this.look = Season.LOOK[season], winter = season === 'winter';
+  place: 'yard',
+  build(season = 'autumn', place = 'yard') {
+    this.season = season; this.place = place; const look = this.look = Season.LOOK[season], winter = season === 'winter';
     this.sky = layer(1200, (c, h) => {
       const g = c.createLinearGradient(0, LTOP, 0, 540);
       [0, .42, .7, .9, 1].forEach((at, i) => g.addColorStop(at, look.sky[i]));
@@ -153,7 +154,13 @@ const Stage = {
   },
 
   paintNear(c, h) {
-    const r = seeded(99), look = this.look, winter = this.season === 'winter', snow = (...a) => winter && Season.snow(c, ...a);
+    const r = seeded(99), snow = (...a) => this.season === 'winter' && Season.snow(c, ...a);
+    this.tv = [];
+    if (this.place === 'station') Station.paint(c, h, r, this.look, snow); else this.paintYard(c, h, r, snow);
+    this.paintGround(c, h, r, snow);
+  },
+  paintYard(c, h, r, snow) {
+    const look = this.look, winter = this.season === 'winter';
     /* --- хрущёвка слева --- */
     const bx = -1250, bw = 900, base = 524, top = -40;
     c.fillStyle = '#b98a72'; c.fillRect(bx, top, bw, base - top);
@@ -164,7 +171,6 @@ const Stage = {
     c.fillStyle = sh; c.fillRect(bx, top, bw, base - top);
     c.fillStyle = '#4b2740'; c.fillRect(bx - 10, top - 16, bw + 24, 18); snow(13, [bx - 10, top - 16], [bx + bw + 14, top - 16]);
     for (const x of [-1000, -760, -520]) { c.fillStyle = '#4b2740'; c.fillRect(x, top - 52, 3, 40); c.fillRect(x - 16, top - 48, 34, 3); c.fillRect(x - 11, top - 38, 24, 3); }
-    this.tv = [];
     let n = 0;
     for (let y = top + 24; y < base - 60; y += 112) for (let x = bx + 106; x < bx + bw - 40; x += 75) {
       n++; const lit = r() < .5, col = lit ? ['#ffd98a', '#ffe9b5', '#f7b566', '#ffcf9a'][r() * 4 | 0] : '#3a2744';
@@ -232,7 +238,10 @@ const Stage = {
     tree(-318, '#dcd0c6', look.crowns[0], .9);
     tree(830, '#dcd0c6', look.crowns[1], 1);
 
-    /* --- земля --- */
+  },
+  // земля, лавочка, баки и фонарь есть везде
+  paintGround(c, h, r, snow) {
+    const look = this.look;
     let g = c.createLinearGradient(0, 520, 0, 790); [0, .25, 1].forEach((at, i) => g.addColorStop(at, look.ground[i]));
     c.fillStyle = g; c.fillRect(-h, 520, h * 2, 300);
     c.fillStyle = look.grass; c.beginPath(); c.moveTo(-h, 518); for (let x = -h; x <= h; x += 26) c.lineTo(x, 516 - r() * 9); c.lineTo(h, 540); c.lineTo(-h, 540); c.fill();
@@ -247,7 +256,7 @@ const Stage = {
     }
     for (let i = 0; i < 120; i++) { c.fillStyle = look.litter[r() * look.litter.length | 0]; ell(c, -h + r() * h * 2, 550 + r() * 200, 6, 3, r() * 3); c.fill(); }
 
-    if (winter) Season.tree(c, ...Season.TREE);
+    if (this.season === 'winter' && this.place === 'yard') Season.tree(c, ...Season.TREE);
 
     /* --- лавочка --- */
     c.strokeStyle = '#231320'; c.lineWidth = 3;
@@ -269,10 +278,16 @@ const Stage = {
     c.drawImage(L.cv, -L.half, LTOP, L.half * 2, LH); c.restore();
   },
   drawBack(c, cam, vw, t) {
-    this.blit(c, this.sky, cam, .12, vw); this.blit(c, this.far, cam, .4, vw); this.blit(c, this.near, cam, 1, vw);
+    this.blit(c, this.sky, cam, .12, vw); this.blit(c, this.far, cam, .4, vw);
+    if (this.place === 'station') { c.save(); c.translate(vw / 2, GROUND); c.scale(cam.z, cam.z); c.translate(-cam.x, -GROUND); Station.drawTrain(c, t); c.restore(); }
+    this.blit(c, this.near, cam, 1, vw);
   },
   // анимированные детали (координаты мира)
   drawLive(c, t, dt) {
+    if (this.place === 'yard') this.drawYard(c, t);
+    this.drawGranny(c, t, dt);
+  },
+  drawYard(c, t) {
     // телевизоры в окнах
     this.tv.forEach(([x, y], i) => { c.fillStyle = `rgba(110,170,230,${.35 + .25 * Math.sin(t * (5 + i % 3) + i * 9) * Math.sin(t * 2.3 + i)})`; c.fillRect(x, y, 18, 52); c.fillRect(x + 22, y, 18, 52); });
     // дым котельной не нужен — есть вывеска
@@ -286,7 +301,6 @@ const Stage = {
     c.beginPath(); c.moveTo(41, 363); c.lineTo(42, 351); c.lineTo(49, 359); c.moveTo(52, 359); c.lineTo(59, 351); c.lineTo(59, 364); ink(c, '#d9843a', 2.4);
     c.fillStyle = '#e9f28a'; if (Math.sin(t * .9) < .97) { ell(c, 47, 368, 2.2, 2.6); c.fill(); ell(c, 55, 368, 2.2, 2.6); c.fill(); }
     if (this.season === 'winter') Season.lights(c, t);
-    this.drawGranny(c, t, dt);
   },
   drawGranny(c, t, dt) {
     const g = this.granny; g.t = Math.max(0, g.t - dt); const talk = g.t > 0, b = Math.sin(t * (talk ? 13 : 1.6)) * (talk ? 2.4 : 1);

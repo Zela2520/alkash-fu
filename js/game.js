@@ -57,6 +57,7 @@ const G = {
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
     if (o.ch) this.f[0].ch = o.ch;
     for (const f of this.f) { f.grip = o.event === 'ice' ? .16 : 1; f.proof = o.event === 'strong' ? 1.5 : 1; } // происшествия «Ночи на районе»
+    const place = o.place || 'yard'; if (Stage.near && Stage.place !== place) this.dress(place);
     this.round = 0; this.paused = false; this.nextRound();
   },
   nextRound() {
@@ -184,7 +185,7 @@ const G = {
   end(w) { if (this.phase !== 'fight') return;
     for (const f of this.f) if (['drink', 'pickup', 'attack'].includes(f.st)) f.set('idle');
     this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong'); },
-  dress() { Stage.build(Season.pick(store.get('season', 'auto'), new Date())); },
+  dress(place) { Stage.build(Season.pick(store.get('season', 'auto'), new Date()), place); },
   granny(s) { Stage.granny.say = s; Stage.granny.t = 2.4; },
   shake(n) { this.shakeV = Math.max(this.shakeV, this.soft ? n * .3 : n); },
 

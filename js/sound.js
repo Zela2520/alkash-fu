@@ -69,6 +69,7 @@ const Snd = {
       case 'puke': this.tone('sawtooth', 210 * r, 92, .34, .24); this.noise(.36, 760 * r, 1.4, .6, 'bandpass', 340); this.tone('sine', 300, 130, .2, .3, t + .06); break;
       case 'splat': this.noise(.09, 620 * r, 1.4, .5, 'bandpass', 260); this.tone('sine', 260 * r, 90, .08, .35); break;
       case 'yuck': for (let i = 0; i < 4; i++) this.tone('sine', 120 + Math.random() * 90, 210 + Math.random() * 120, .1, .5, t + i * .11); this.tone('sawtooth', 180, 80, .4, .2, t + .3); break;
+      case 'train': this.noise(3.4, 240, .7, .5, 'lowpass', 120); for (let i = 0; i < 9; i++) for (const d of [0, .13]) this.tone('sine', 88, 46, .09, .4, t + .2 + i * .36 + d); break;
       case 'snore': this.noise(.7, 190, 4, .9, 'bandpass', 330); break;
     }
   },

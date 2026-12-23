@@ -15,7 +15,7 @@ function load() {
   });
   const document = { createElement: () => ({ getContext: ctx }) };
   const context = vm.createContext({ matchMedia: () => ({ matches: false }), document });
-  const api = vm.runInContext(read('art.js') + read('season.js') + read('world.js') + ';({ Season, Stage })', context);
+  const api = vm.runInContext(read('art.js') + read('season.js') + read('station.js') + read('world.js') + ';({ Season, Stage })', context);
   return { ...api, colors, ctx };
 }
 
