@@ -201,12 +201,15 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
   // --- геймпад: в меню ходит как клавиатура ---
+  const skip = e => { if (G.phase !== 'replay' || cur || e?.metaKey || e?.ctrlKey || e?.altKey || /^F\d/.test(e?.code)) return false; e?.preventDefault(); e?.stopImmediatePropagation(); Touch.reset(); Keys.clear(); if (G.pt > .4) G.skipReplay(); return true; }; // первые мгновения игрок ещё добивает
+  addEventListener('keydown', e => { if (!e.repeat) skip(e); }, true); addEventListener('pointerdown', skip, true);
   addEventListener('keydown', e => { if (e.isTrusted) Pads.set(false); }, true);
   addEventListener('pointerdown', () => Pads.set(false), true);
   Pads.onMode = () => { document.body.classList.toggle('pad', Pads.on); paintCoach(); }; // после мыши браузер сам фокус не подсветит
   Pads.onPress = k => {
     const key = code => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true })), dialog = $('lg-dialog').open && $('lg-dialog');
     if (dialog) { const b = [...dialog.querySelectorAll('button')], i = b.indexOf(document.activeElement); if (k === 'ok') (b[i] || b[0]).click(); else if (k === 'back') b[0].click(); else if (['left', 'right'].includes(k)) b[(i + 1) % b.length].focus(); return; }
+    if (skip()) return;
     if (!cur) { if (k === 'pause') pause(); if (k === 'skip' && Training.active) Training.skip(); return; }
     if (k === 'pause') { if (cur === 'pause') resume(); return; }
     if (k === 'back') return key('Escape');
@@ -270,6 +273,7 @@
     last60 = now;
     if ((!cur || cur === 'spectate') && G.o.mode === 'online') showRates(now);
     else sample = 0;
+    document.body.classList.toggle('replay', G.phase === 'replay' && !cur);
     if (cur !== 'help' || helpFrom !== 'menu') G.render(G.paused ? 0 : dt);
     if (cur === 'select') drawCards(now / 1000); if (cur === 'champ') drawParty(now / 1000);
   };

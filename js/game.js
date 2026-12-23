@@ -61,7 +61,7 @@ const G = {
     this.round = 0; this.paused = false; this.nextRound();
   },
   nextRound() {
-    this.winner = null; this.round++; for (const f of this.f) f.reset();
+    this.replay?.start(); this.winner = null; this.round++; for (const f of this.f) f.reset();
     if (this.o.carry) { const f = this.f[0], { hp, item } = this.o.carry; f.hp = f.ghost = f.ch.hp * hp; if (item) f.item = { type: item }; }
     this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = this.o.event === 'rain' ? 1 : 7;
     // Один случайный сдвиг на пару. От обоих стартов до каждого предмета
@@ -197,7 +197,13 @@ const G = {
   pop(x, y, s, col, size) { this.pops.push({ x, y, s, col, size, t: 0, a: rnd(-.1, .1) }); if (this.pops.length > 14) this.pops.shift(); },
 
   /* ---------- шаг ---------- */
+  // повтор подключается отдельным файлом; онлайн и показательные бои обходятся без него
+  replay: null,
+  replayable() { return this.replay && !this.soft && (this.solo || this.o.mode === 'duo') && this.f.some(f => f.wins >= (this.o.goal || 2) - 1); },
+  finish(w = this.winner) { this.phase = 'over'; this.onEnd && this.onEnd(w); },
+  skipReplay() { if (this.phase === 'replay') this.finish(); },
   step(dt) {
+    if (this.phase === 'replay') { this.pt += dt; if (!this.replay.step(dt)) this.finish(); return; }
     this.time += dt; this.shakeV *= Math.exp(-11 * dt); this.hitFx = Math.max(0, this.hitFx - dt * 6);
     if (this.stop > 0) { this.stop -= dt; return; }
     if (this.slow > 0) { this.slow -= dt; dt *= .28; }
@@ -211,7 +217,9 @@ const G = {
     }
     if (this.phase === 'ko') {
       const w = this.winner; if (w && this.pt > 1 && w.grounded && w.st !== 'win' && w.st !== 'pass') { w.set('win'); w.speak(pick(w.ch.lines), 2); }
-      if (this.pt > 3.1) { const m = this.f.find(f => f.wins >= (this.o.goal || 2)); if (m) { if (this.o.mode === 'demo') this.demo(); else { this.phase = 'over'; this.onEnd && this.onEnd(m); } } else this.nextRound(); return; }
+      const m = this.f.find(f => f.wins >= (this.o.goal || 2));
+      if (m && this.pt > 2.5 && this.replayable() && this.replay.ready() && this.f.some(f => f.hp <= 0)) { this.phase = 'replay'; this.pt = this.shakeV = 0; this.replay.play(); return; }
+      if (this.pt > 3.1) { if (!m) this.nextRound(); else if (this.o.mode === 'demo') this.demo(); else this.finish(m); return; }
     }
     this.attacks = [];
     a.update(dt, b, this); b.update(dt, a, this);
@@ -232,6 +240,7 @@ const G = {
     for (const p of this.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (['shard', 'drop', 'tooth', 'spark', 'husk', 'can'].includes(p.k)) p.vy += 1500 * dt; if (p.y > 4 && p.vy > 0 && p.k !== 'spark') { p.y = 4; p.vy *= -.3; p.vx *= .5; p.vr *= .4; } p.r += p.vr * dt; }
     const L = { star: .2, burst: .26, ring: .32, steam: .75, stink: 1.1, splat: 1.6, can: 1.5, spark: .3, dust: .5, drop: .7, shard: 1.5, tooth: 2.4, zz: 1.2, husk: 1.2 }; this.parts = this.parts.filter(p => p.t < (p.max = L[p.k]));
     for (const p of this.pops) p.t += dt; this.pops = this.pops.filter(p => p.t < 1.15);
+    if (this.phase !== 'intro' && this.replayable()) this.replay.record(this, dt);
   },
   // Бойцы твёрдые: сквозь соперника проносит только уворот в сторону (L + направление).
   // Перепрыгнуть можно только сидящего или лежащего — когда ноги и правда выше него.
@@ -271,9 +280,15 @@ const G = {
 
   /* ---------- рисование ---------- */
   render(dt) {
+    if (this.phase !== 'replay') return this.draw(dt);
+    const now = {}, past = this.replay.view(); for (const k of ['time', 'items', 'parts', 'pops', 'clouds', 'puke', 'f']) { now[k] = this[k]; this[k] = past[k]; }
+    this.draw(dt); Object.assign(this, now);
+  },
+  draw(dt) {
     const fighters = this.netView?.fighters(this,dt) || this.f;
     const c = this.c, [a, b] = fighters, t = this.time, vw = this.vw;
-    const demo = this.o.mode === 'demo', d = Math.abs(a.x - b.x), fly = a.st === 'fly' || b.st === 'fly', z = Math.min(fly ? .9 : 2, demo ? .98 : clamp(vw / (d + 640), .84, 1.16), Touch.on && !demo ? Math.max(.74, (vw - 620) / (d + 1)) : 2), half = vw / 2 / z, lim = Math.max(0, 1240 - half);
+    const demo = this.o.mode === 'demo', d = Math.abs(a.x - b.x), fly = a.st === 'fly' || b.st === 'fly'; let z = Math.min(fly ? .9 : 2, demo ? .98 : clamp(vw / (d + 640), .84, 1.16), Touch.on && !demo ? Math.max(.74, (vw - 620) / (d + 1)) : 2), half = vw / 2 / z, lim = Math.max(0, 1240 - half);
+    if (this.phase === 'replay') { z = clamp(vw / (d + 420), 1, 1.55); half = vw / 2 / z; lim = Math.max(0, 1240 - half); }
     const tx = clamp((a.x + b.x) / 2 - (demo && vw > 900 ? half * .4 : 0), -lim, lim), k = 1 - Math.exp(-5 * dt); this.cam.x += (tx - this.cam.x) * k; this.cam.z += (z - this.cam.z) * k;
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0); c.translate(rnd(-1, 1) * this.shakeV, rnd(-1, 1) * this.shakeV * .7);
     Stage.drawBack(c, this.cam, vw, t);
@@ -369,6 +384,10 @@ const G = {
     h.setTransform(this.hs, 0, 0, this.hs, 0, 0); h.lineJoin = 'round';
     const { inL, inR, fs } = this, W = Math.min(520, vw / 2 - 150 - Math.max(inL, inR));
     const txt = (s, x, y, z, col, al = 'left', o = 5) => { if (z < 25) z *= fs; h.font = z + 'px ' + DISPLAY; h.textAlign = al; h.textBaseline = 'middle'; if (o) { h.lineWidth = o; h.strokeStyle = INK; h.strokeText(s, x, y); } h.fillStyle = col; h.fillText(s, x, y); };
+    if (this.phase === 'replay') {
+      h.fillStyle = 'rgba(12,8,18,.88)'; h.fillRect(0, 0, vw, 54); h.fillRect(0, 666, vw, 54);
+      txt('Повтор', vw / 2, 28, 28, '#ffcf4a', 'center'); txt(Touch.on ? 'Коснись, чтобы пропустить' : 'Любая кнопка — пропустить', vw / 2, 694, 17, '#fff3dc', 'center', 0); return;
+    }
     for (const f of this.f) {
       h.save(); if (f.side) { h.translate(vw - inR, 0); h.scale(-1, 1); } else h.translate(inL, 0);
       const X = 112, bar = (x, y, w, hh, v, col, gh) => { const sk = hh * .4, path = (a, b) => { h.beginPath(); h.moveTo(a, y); h.lineTo(b, y); h.lineTo(b - sk, y + hh); h.lineTo(a - sk, y + hh); h.closePath(); }; path(x, x + w); h.fillStyle = 'rgba(29,17,24,.82)'; h.fill(); if (gh > v) { path(x, x + w * clamp(gh, 0, 1)); h.fillStyle = '#fff0d0'; h.fill(); } if (v > 0) { path(x, x + w * clamp(v, 0, 1)); h.fillStyle = col; h.fill(); h.save(); h.clip(); h.fillStyle = 'rgba(255,255,255,.25)'; h.fillRect(x - 20, y, w + 40, hh * .34); h.restore(); } path(x, x + w); h.strokeStyle = INK; h.lineWidth = 4; h.stroke(); };
