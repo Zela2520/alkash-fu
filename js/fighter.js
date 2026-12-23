@@ -37,7 +37,7 @@ const KEYS = ['l', 'r', 'u', 'd', 'L', 'H', 'B', 'D', 'E', 'Q'];
 const nope = () => { const o = {}; for (const k of KEYS) o[k] = false; return o; };
 
 class Fighter {
-  constructor(ch, side, read) { this.ch = ch; this.side = side; this.read = read; this.wins = 0; this.stats = { drunk: 0, hits: 0, combo: 0, broke: 0, dmg: 0 }; this.reset(); }
+  constructor(ch, side, read) { this.ch = ch; this.side = side; this.read = read; this.wins = 0; this.grip = 1; this.proof = 1; this.stats = { drunk: 0, hits: 0, combo: 0, broke: 0, dmg: 0 }; this.reset(); }
   reset() {
     Object.assign(this, {
       x: this.side ? 200 : -200, y: 0, vx: 0, vy: 0, dir: this.side ? -1 : 1, hp: this.ch.hp, ghost: this.ch.hp, stam: 100, bac: 0, item: null,
@@ -112,7 +112,7 @@ class Fighter {
         else if (this.st === 'crouch') this.set('idle');
         // шатает
         const sway = Math.sin(this.noise * 1.7) * Math.sin(this.noise * .63 + 2) * Math.max(0, this.eff - 1.2) * 62;
-        this.vx = lerp(this.vx, mx * sp * (mx === this.dir ? 1 : .86) + (this.st === 'crouch' ? 0 : sway), Math.min(1, dt * lerp(15, 5, clamp(this.eff / 4, 0, 1))));
+        this.vx = lerp(this.vx, mx * sp * (mx === this.dir ? 1 : .86) + (this.st === 'crouch' ? 0 : sway), Math.min(1, dt * this.grip * lerp(15, 5, clamp(this.eff / 4, 0, 1))));
         drag = 0;
         if (this.st === 'idle') {
           const moving = Math.abs(this.vx) > 40; this.walk += this.vx * this.dir * dt * .034;
@@ -131,7 +131,7 @@ class Fighter {
     } else if (this.st === 'attack') {
       target = this.runMove(dt, foe, G); rate = 46; face = this.atkFace || 'a'; drag = on ? 7 : .4;
     } else if (this.st === 'block') {
-      this.vx *= Math.exp(-12 * dt); target = POSE.block; rate = 30;
+      this.vx *= Math.exp(-12 * this.grip * dt); target = POSE.block; rate = 30;
       if (!c.B || this.stam <= 0) this.set('idle');
       else if (this.buf.D > 0) this.dodge(c, G);
     } else if (this.st === 'dodge') {
@@ -286,7 +286,7 @@ class Fighter {
         G.pop(this.x, this.y - 300, 'Моча!', '#f2e23a', 44); G.granny(pick(['А нечего всё подряд хлестать!', 'Это Мурзик на анализы сдавал!', 'Меру знать надо!'])); return;
       }
     } else { this.stats.drunk++; if (this.sick > 0) { this.sick = 0; G.pop(this.x, this.y - 330, 'Отпустило!', '#cfe08a', 24); } }
-    this.bac = clamp(this.bac + T.bac, 0, 6); this.hp = Math.min(this.ch.hp + 30, this.hp + T.heal);
+    this.bac = clamp(this.bac + T.bac * (T.bac > 0 ? this.proof : 1), 0, 6); this.hp = Math.min(this.ch.hp + 30, this.hp + T.heal);
     if (T.buff) { const b = BUFFS[T.buff]; if (T.buff === 'stam') this.stam = 100; else this.buffs[T.buff] = b.time; G.pop(this.x, this.y - 300, b.name + '!', b.col, 30); G.pop(this.x, this.y - 270, b.text, '#fff6e4', 18); Snd.play('buff'); }
     else { this.inverted = 0; G.pop(this.x, this.y - 300, 'Полегчало!', '#cfe08a', 30); Snd.play('buff'); }
     if (T.bac > 0) this.speak(pick(['Ух, зараза!', 'Хорошо пошла!', 'Между первой и второй…', 'Будем!', 'Ну, за дружбу!']));
@@ -367,7 +367,7 @@ function bot(level) {
       else if (f.ch.id === 'lyoha' && f.seeds > 4 && f.hp < f.ch.hp * .75 && dist > 200 && (safe || Math.random() < .5) && Math.random() < .7) { hold = { d: 1 }; holdT = rnd(.9, 1.6); next = holdT; }
       else if (f.ch.hook && !it && dist > 190 && dist < 400 && f.stam > 30 && Math.random() < .3) press('E');
       else if (it && it.type === 'cane' && ((dist > 180 && dist < 460 && Math.random() < .16) || (near && T0(near) && f.bac < 1.4 && dist > 220 && Math.random() < .3))) press('E');
-      else if (it && T.drink && !it.empty && safe && (T.bac < 0 ? f.bac > 2 || f.sick > 1 : f.risk <= D.risk && f.bac + T.bac < D.limit + 1.1) && Math.random() < .75) press('Q');
+      else if (it && T.drink && !it.empty && safe && (T.bac < 0 ? f.bac > 2 || f.sick > 1 : f.risk <= D.risk && f.bac + T.bac * f.proof < D.limit + 1.1) && Math.random() < .75) press('Q');
       else if (it && it.empty && T.bottle && safe && Math.random() < .4 * greed) press('Q');
       else if (it && dist > 210 && dist < 520 && Math.random() < (it.empty || it.type === 'brick' ? .35 : T.bac > 0 && f.risk > D.risk ? .2 : .05)) press('E');
       else if (!it && near && Math.abs(near.x - f.x) < Math.min(420, dist * .9 + 60) && (ITEMS[near.type].bac < 0 ? f.bac > 1.8 : true) && Math.random() < greed * (T0(near) && f.bac < D.limit ? 1.3 : .8)) { goal = near; }

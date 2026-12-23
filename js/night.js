@@ -13,6 +13,14 @@ const Night = {
     gloves: { name: 'Рабочие перчатки', text: 'Арматура, ветка и кирпич бьют сильнее на 20%', f: ch => { ch.wpn *= 1.2; } },
     luck: { name: 'Меткий глаз', text: 'Брошенное бьёт сильнее на 25%', f: ch => { ch.thr *= 1.25; } }
   },
+  // каждый третий бой — с происшествием, одинаковым для обоих бойцов
+  EVENTS: {
+    ice: { name: 'Гололёд', text: 'ноги разъезжаются у обоих' },
+    dark: { name: 'Свет отключили', text: 'видно только бойцов, фонарь и ларёк' },
+    rain: { name: 'Щедрая соседка', text: 'из окон летит всё подряд' },
+    strong: { name: 'Крепкая партия', text: 'от бутылки шатает в полтора раза сильнее' }
+  },
+  event(run) { const n = run.wins + 1, all = Object.keys(this.EVENTS); return n % 3 ? null : all[(run.foes[0] + n / 3) % all.length]; },
   HEAL: .25,
   // Смена дня берёт случайность из даты и хранит её состояние в забеге: у всех одинаковые соперники и закуски
   random(run) {
@@ -36,7 +44,7 @@ const Night = {
   fighter(run) { const ch = { ...CHARS[run.me] }; for (const id of run.snacks) this.SNACKS[id].f?.(ch); return ch; },
   fight(run) {
     const n = run.wins + 1;
-    return { mode: 'night', no: n, goal: 1, stage: 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
+    return { mode: 'night', no: n, event: this.event(run), goal: 1, stage: 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
       ch: this.fighter(run), carry: { hp: run.hp, item: run.vodka ? 'vodka' : null } };
   },
   won(run, hp) { run.wins++; run.vodka = false; run.hp = clamp(hp + this.HEAL, .05, 1); run.offer = this.mix(Object.keys(this.SNACKS), run).slice(0, 3); },

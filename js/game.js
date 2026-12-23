@@ -56,12 +56,13 @@ const G = {
     if (this.solo) this.f[1].botDmg = skill(lv).dmg;
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
     if (o.ch) this.f[0].ch = o.ch;
+    for (const f of this.f) { f.grip = o.event === 'ice' ? .16 : 1; f.proof = o.event === 'strong' ? 1.5 : 1; } // происшествия «Ночи на районе»
     this.round = 0; this.paused = false; this.nextRound();
   },
   nextRound() {
     this.winner = null; this.round++; for (const f of this.f) f.reset();
     if (this.o.carry) { const f = this.f[0], { hp, item } = this.o.carry; f.hp = f.ghost = f.ch.hp * hp; if (item) f.item = { type: item }; }
-    this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = 7;
+    this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = this.o.event === 'rain' ? 1 : 7;
     // Один случайный сдвиг на пару. От обоих стартов до каждого предмета
     // на своей половине одинаковое расстояние, включая сильные усиления.
     const weapon = pick(['branch', 'rebar']);
@@ -203,7 +204,7 @@ const G = {
     if (this.phase === 'intro') { if (!this.said && this.pt > .2) { this.said = true; Snd.play('gong'); a.speak(pick(a.ch.lines), 1.6); } if (this.pt > 1.1 && b.sayT <= 0 && !this.said2) { this.said2 = true; b.speak(pick(b.ch.lines), 1.4); } if (this.pt > 2.1) { this.phase = 'fight'; this.pt = 0; this.said2 = false; Snd.play('ok'); } }
     if (this.phase === 'fight') {
       this.clock = Math.max(0, this.clock - dt);
-      this.drop -= dt; if (this.drop <= 0) { this.drop = rnd(4, 7); if (this.items.length < 8) { const t = pick(SPAWN); this.items.push({ type: t, x: rnd(-620, 620), y: -760, vx: 0, vy: 150, rot: Math.PI / 2, bag: true }); if (Math.random() < .6) this.granny(pick(['Гуманитарка пошла!', 'Кто из окна кидается?!', 'Валерка опять получку пропил!'])); } }
+      this.drop -= dt; if (this.drop <= 0) { const rain = this.o.event === 'rain'; this.drop = rnd(4, 7) * (rain ? .25 : 1); if (this.items.length < (rain ? 14 : 8)) { const t = pick(SPAWN); this.items.push({ type: t, x: rnd(-620, 620), y: -760, vx: 0, vy: 150, rot: Math.PI / 2, bag: true }); if (Math.random() < .6) this.granny(pick(['Гуманитарка пошла!', 'Кто из окна кидается?!', 'Валерка опять получку пропил!'])); } }
       // ранец прилетает раз-другой за раунд, второго такого во дворе не бывает
       if ((this.jetWait -= dt) <= 0) { this.jetWait = rnd(20, 32); if (Math.random() < .7 && !a.jet && !b.jet && !this.items.some(i => i.type === 'jet')) { this.items.push({ type: 'jet', x: rnd(-480, 480), y: -760, vx: 0, vy: 190, rot: 0, bag: true }); this.granny('Дед гороховый ранец с балкона спустил!'); } }
     }
@@ -290,6 +291,7 @@ const G = {
     for (const p of this.puke) { const w = Math.atan2(p.vy, p.vx); ell(c, p.x, p.y, p.r * 1.35, p.r, w); ink(c, ['#c6e05a', '#b2cc48', '#d8e67a', '#f0a03a'][p.k], 2.6); c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, p.x - p.r * .3, p.y - p.r * .3, p.r * .32, p.r * .24); c.fill(); }
     this.paintParts(c); c.restore();
     Stage.drawFront(c, this.cam, vw, t, dt);
+    if (this.o.event === 'dark') Stage.drawDark(c, this.cam, vw, fighters);
     // насколько мутно
     let e = demo || this.o.watching ? 0 : this.o.mode === 'duo' ? Math.max(a.eff, b.eff) * .62 : this.f[this.local].eff; let v = clamp((e - .3) / 4, 0, 1); v = Math.pow(v, .85); if (!demo && !this.o.watching && (this.solo || this.o.mode === 'online') && this.f[this.local].st === 'pass') v = 1; if (this.soft) v *= .3;
     this.vis += (v - this.vis) * Math.min(1, dt * 1.6); Snd.drunk = this.vis * 4;
@@ -394,7 +396,7 @@ const G = {
     }
     const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(this.o.tag || (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
     const big = (s, z, col, k) => { h.save(); h.translate(vw / 2, 300); const e = 1 + Math.max(0, .18 - k) * 7; h.scale(e, e); h.rotate(-.035); h.globalAlpha = clamp(k * 9, 0, 1); txt(s, 0, 0, z, col, 'center', z * .2); h.restore(); };
-    if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big('Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
+    if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big(this.o.event ? Night.EVENTS[this.o.event].name + '!' : 'Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
     if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
     if (this.phase === 'ko') { const w = this.winner, l = w && this.f.find(f => f !== w); this.pt < 1.25 ? big(!w ? 'Ничья!' : this.clock <= 0 ? 'Время!' : 'Готов!', 128, '#ff6a4a', this.pt) : w && big(l.ch.name + (l.ch.fem ? ' прилегла' : ' прилёг'), Math.min(68, vw / 16), '#fff3dc', this.pt - 1.25); }
     if (this.o.watching) return;
