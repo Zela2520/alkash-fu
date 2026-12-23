@@ -111,6 +111,7 @@
   G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
+    $('o-tip').textContent = G.o.mode === 'solo' && w === b ? habit(b.ch) : '';
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
     $('sum').innerHTML = r('', f => f.ch.name + (G.o.mode === 'online' && f.side === G.local ? ' (ты)' : '')) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
@@ -131,6 +132,7 @@
   const openCup = () => {
     const over = cup.out || cup.champ !== null, m = over ? null : mine(), foe = m && (m[0] === cup.me ? m[1] : m[0]);
     $('cup-t').textContent = cup.champ === cup.me ? 'Турнир выигран!' : cup.out ? `Вылет: ${cup.outAt}. Чемпион — ${who(cup.champ).name}` : `${STAGE[cup.stage]}: против тебя ${who(foe).name}`;
+    $('cup-tip').textContent = over ? '' : habit(who(foe));
     $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && winner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
     $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup');
   };

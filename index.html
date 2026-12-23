@@ -70,6 +70,7 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 #pause>div,#over>div{padding:24px;width:min(100%,520px)}
 #pause h2,#over h2{font-size:clamp(38px,6vw,68px);line-height:1;color:var(--beer);margin-bottom:18px}
 #pause nav,#over nav{width:100%}
+.habit{margin:0 0 14px;font-size:17px;line-height:1.35}.habit:empty{display:none}.touch .habit{font-size:14px;margin-bottom:8px}
 #sum{display:grid;grid-template-columns:1fr auto auto;gap:7px 26px;margin:0 0 22px;font-size:17px}
 #sum b{font:400 19px "Russo One",sans-serif;text-align:right}
 #b-fight{background:var(--red);border-color:var(--red)}
@@ -316,6 +317,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 
 <section class="screen panel" id="cup">
   <h2 id="cup-t">Турнир двора</h2>
+  <p class="habit" id="cup-tip"></p>
   <div class="scroll"><div id="net"></div></div>
   <div class="row"><button id="b-fight">В бой</button><button id="b-newcup">Новый турнир</button><button id="b-cupmenu">В меню</button></div>
 </section>
@@ -355,7 +357,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 </div></section>
 
 <section class="screen" id="pause"><div><h2>Перекур</h2><nav><button id="b-res">Продолжить</button><button id="b-pkeys">Управление и напитки</button><button id="b-pmute"></button><button id="b-psoft"></button><button id="b-pfull" class="only"></button><button id="b-quit">Выйти в меню</button></nav></div></section>
-<section class="screen" id="over"><div><h2 id="o-t"></h2><div id="sum"></div><nav><button id="b-again">Реванш</button><button id="b-pick">Сменить бойцов</button><button id="b-menu">В меню</button></nav></div></section>
+<section class="screen" id="over"><div><h2 id="o-t"></h2><p class="habit" id="o-tip"></p><div id="sum"></div><nav><button id="b-again">Реванш</button><button id="b-pick">Сменить бойцов</button><button id="b-menu">В меню</button></nav></div></section>
 
 <div id="coach" hidden><div role="status"><small id="coach-n"></small><b id="coach-t"></b><span id="coach-k"></span></div><button id="coach-skip">Пропустить<u class="desk"> · Enter</u></button></div>
 <div id="broken" role="alert" hidden><p>Игра загрузилась не до конца. Проверь интернет.</p><button onclick="location.reload()">Обновить</button></div>
