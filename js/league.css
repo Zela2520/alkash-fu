@@ -8,7 +8,7 @@
 .league-tabs button{flex:1;padding:6px;text-align:center;min-height:42px}
 #lg-size{display:flex;align-items:center;justify-content:space-between;gap:16px}
 #lg-size .league-tabs{margin:0;flex:1;gap:6px}
-#lg-form .lg-role{display:flex;gap:10px;align-items:center;cursor:pointer;margin:12px 0;color:var(--paper)}
+#lg-form .lg-role{display:flex;gap:10px;align-items:center;cursor:pointer;margin:2px 0;min-height:44px;color:var(--paper)}
 #lg-observe{accent-color:var(--gold);width:19px;height:19px;margin:0}
 #lg-fighter{margin-top:12px;background:#1f1220;border-radius:8px;padding:8px}
 #lg-fighter button{font-size:30px;padding:0 10px}
