@@ -26,7 +26,7 @@ const Training = {
   hint(touch) { return this.lesson[touch ? 'touch' : 'keys']; },
 
   start(p1) {
-    G.start({ mode: 'train', stage: 'Тренировка', p1, p2: 5 });
+    G.start({ mode: 'train', stage: 'Тренировка', tag: 'Урок', p1, p2: 5 });
     const foe = G.f[1]; foe.botDmg = .3; foe.ch = { ...foe.ch, cane: false }; foe.item = null; // дед учит без клюки
     foe.read = (f, me) => { const o = nope(); if (this.lesson?.attack && G.phase === 'fight') this.spar(o, f, me); return o; };
     this.active = true; this.ready = false; this.i = 0; this.begin();

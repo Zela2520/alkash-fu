@@ -45,7 +45,7 @@ const G = {
 
   start(o) {
     this.netFrames = 0; this.o = o; this.local = o.local || 0; this.winner = null;
-    const lv = o.diff ?? 1; this.solo = o.mode === 'solo' || o.mode === 'cup';
+    const lv = o.diff ?? 1; this.solo = ['solo', 'cup', 'night'].includes(o.mode);
     const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'online' ? o.remote : o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
     this.f = [new Fighter(who(o.p1), 0, r1), new Fighter(Object.assign({}, who(o.p1 === o.p2 ? o.p2 + CHARS.length : o.p2)), 1, r2)];
     if (o.vsBot) {
@@ -55,10 +55,12 @@ const G = {
     }
     if (this.solo) this.f[1].botDmg = skill(lv).dmg;
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
+    if (o.ch) this.f[0].ch = o.ch;
     this.round = 0; this.paused = false; this.nextRound();
   },
   nextRound() {
     this.winner = null; this.round++; for (const f of this.f) f.reset();
+    if (this.o.carry) { const f = this.f[0], { hp, item } = this.o.carry; f.hp = f.ghost = f.ch.hp * hp; if (item) f.item = { type: item }; }
     this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = 7;
     // Один случайный сдвиг на пару. От обоих стартов до каждого предмета
     // на своей половине одинаковое расстояние, включая сильные усиления.
@@ -206,7 +208,7 @@ const G = {
     }
     if (this.phase === 'ko') {
       const w = this.winner; if (w && this.pt > 1 && w.grounded && w.st !== 'win' && w.st !== 'pass') { w.set('win'); w.speak(pick(w.ch.lines), 2); }
-      if (this.pt > 3.1) { const m = this.f.find(f => f.wins >= 2); if (m) { if (this.o.mode === 'demo') this.demo(); else { this.phase = 'over'; this.onEnd && this.onEnd(m); } } else this.nextRound(); return; }
+      if (this.pt > 3.1) { const m = this.f.find(f => f.wins >= (this.o.goal || 2)); if (m) { if (this.o.mode === 'demo') this.demo(); else { this.phase = 'over'; this.onEnd && this.onEnd(m); } } else this.nextRound(); return; }
     }
     this.attacks = [];
     a.update(dt, b, this); b.update(dt, a, this);
@@ -373,7 +375,7 @@ const G = {
       // портрет
       h.beginPath(); h.arc(58, 66, 46, 0, TAU); h.fillStyle = f.side ? '#4f6b8a' : '#a5503f'; h.fill(); h.save(); h.clip(); h.translate(54, 74); h.rotate(Math.sin(this.time * 2) * .05 * f.eff); h.scale(1.12, 1.12); drawHead(h, f.sick > 0 ? sickly(f.ch) : f.ch, f.hp <= 0 ? 'x' : f.face, this.time, f.bac); h.restore(); h.beginPath(); h.arc(58, 66, 46, 0, TAU); h.strokeStyle = INK; h.lineWidth = 6; h.stroke(); h.strokeStyle = s[2]; h.lineWidth = 2.6; h.stroke();
       // победы — пивные крышки
-      for (let i = 0; i < 2; i++) { const x = X + W - 22 - i * 30; starPath(h, x, 80, 12, 10, 14); h.fillStyle = i < f.wins ? '#e8b83a' : 'rgba(29,17,24,.75)'; h.fill(); h.strokeStyle = INK; h.lineWidth = 3; h.stroke(); }
+      for (let i = 0; i < (this.o.goal || 2); i++) { const x = X + W - 22 - i * 30; starPath(h, x, 80, 12, 10, 14); h.fillStyle = i < f.wins ? '#e8b83a' : 'rgba(29,17,24,.75)'; h.fill(); h.strokeStyle = INK; h.lineWidth = 3; h.stroke(); }
       h.restore();
       const al = f.side ? 'right' : 'left', mx = v => f.side ? vw - inR - v : inL + v;
       txt(this.o.names?.[f.side] || f.ch.name, mx(X + 4), 17, 19, '#fff3dc', al); txt(`${s[1]} · ${f.bac.toFixed(1)}‰`, mx(X - 14), 119, 17, s[2], al);
@@ -388,7 +390,7 @@ const G = {
       if (f.combo > 1 && f.comboT > 0) { const x = mx(40); txt(f.combo + ' подряд', x, 232, 40 + Math.max(0, f.comboT - 1) * 90, '#ffcf4a', al, 9); }
       if (f.inverted > 0) txt('Лево ⇄ право', mx(40), 280, 24, '#ea5a3c', al, 6);
     }
-    const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(train ? 'Урок' : (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
+    const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(this.o.tag || (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
     const big = (s, z, col, k) => { h.save(); h.translate(vw / 2, 300); const e = 1 + Math.max(0, .18 - k) * 7; h.scale(e, e); h.rotate(-.035); h.globalAlpha = clamp(k * 9, 0, 1); txt(s, 0, 0, z, col, 'center', z * .2); h.restore(); };
     if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big('Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
     if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
