@@ -14,9 +14,11 @@ const ITEMS = {
   vodka: { name: 'Водка', drink: true, bac: 1.1, heal: 6, buff: 'pow', time: .95, dmg: 10, thr: 15, dur: 2, len: 66, glass: '#a9cdd6', liq: '#dff1f2', label: '#2f6fb8', bottle: true, reach: 24 },
   samogon: { name: 'Самогон', drink: true, bac: 1.6, heal: 5, buff: 'armor', time: 1.15, dmg: 13, thr: 19, dur: 1, len: 54, glass: '#b7c9b5', liq: '#e2e4c0', label: '#e8dcb8', jar: true, reach: 14 },
   brine: { name: 'Рассол', drink: true, bac: -2.2, heal: 8, buff: null, time: .9, dmg: 13, thr: 19, dur: 1, len: 54, glass: '#9fbf7a', liq: '#a9bd4e', label: '#f1efe2', jar: true, reach: 14 },
-  rose: { name: 'Розочка', dmg: 12, thr: 14, dur: 5, len: 34, stab: true, bleed: true, reach: 16 },
-  rebar: { name: 'Арматура', dmg: 13, thr: 17, dur: 7, len: 112, reach: 62, slow: 1.15 },
-  branch: { name: 'Ветка', dmg: 10, thr: 10, dur: 5, len: 122, reach: 68, slow: 1.05 },
+  rose: { name: 'Розочка', dmg: 12, thr: 14, dur: 5, len: 34, stab: true, bleed: true, reach: 16, chip: '#2f6b45' },
+  rebar: { name: 'Арматура', dmg: 13, thr: 17, dur: 7, len: 112, reach: 62, slow: 1.15, snd: 'clang' },
+  branch: { name: 'Ветка', dmg: 10, thr: 10, dur: 5, len: 122, reach: 68, slow: 1.05, chip: '#6e4a33', snd: 'wood' },
+  fish: { name: 'Мороженая щука', dmg: 10, thr: 13, dur: 5, len: 108, reach: 58, slow: 1.05, chip: '#8fa9b4', snd: 'slap', slap: true }, // выбивает вещь из рук
+  umbrella: { name: 'Забытый зонт', dmg: 8.5, thr: 10, dur: 6, len: 110, reach: 66, chip: '#2f4f7a', shield: true }, // блок под ним вдвое дешевле
   cane: { name: 'Клюка', dmg: 9.5, thr: 12, dur: 999, len: 96, reach: 44, slow: 1.05 },
   rod: { name: 'Спиннинг', dmg: 5, thr: 5, dur: 99, len: 100, reach: 0 },
   brick: { name: 'Кирпич', dmg: 15, thr: 24, dur: 4, len: 34, reach: 8, slow: 1.1 },
@@ -88,6 +90,20 @@ function drawItem(c, it, glow) {
     line(); c.strokeStyle = INK; c.lineWidth = 13; c.stroke(); c.strokeStyle = '#6e4a33'; c.lineWidth = 7.6; c.stroke();
     c.strokeStyle = '#a3785272'; c.lineWidth = 2; c.stroke();
     for (const [x, y, a] of [[76, -28, -.8], [92, 20, .7], [102, -9, -.1]]) { ell(c, x, y, 9, 4.6, a); ink(c, '#d98a2c', 2); }
+  } else if (it.type === 'fish') {
+    const body = () => { c.beginPath(); c.moveTo(-26, -13); c.lineTo(-12, -4); c.quadraticCurveTo(18, -22, 62, -13); c.quadraticCurveTo(82, -9, 98, -3); c.lineTo(84, 2); c.lineTo(97, 5); c.quadraticCurveTo(60, 20, 18, 14); c.lineTo(-12, 4); c.lineTo(-26, 14); c.quadraticCurveTo(-19, 0, -26, -13); c.closePath(); };
+    if (glow) { body(); c.strokeStyle = glow; c.lineWidth = 12; c.stroke(); }
+    c.beginPath(); c.moveTo(6, -14); c.lineTo(14, -25); c.lineTo(30, -16); c.closePath(); ink(c, '#b8603f', 2.6);
+    body(); ink(c, '#7f9c8a', 3.4); c.save(); body(); c.clip(); c.fillStyle = '#e6eee6'; c.fillRect(-10, 6, 110, 14); c.fillStyle = '#c4d6c0'; for (let i = 0; i < 9; i++) { ell(c, -4 + i * 8, i % 2 ? -7 : 1, 3, 2.2); c.fill(); } c.fillStyle = 'rgba(236,250,255,.7)'; for (const x of [4, 34, 58]) { c.beginPath(); c.moveTo(x, -20); c.lineTo(x + 7, -20); c.lineTo(x, 20); c.lineTo(x - 7, 20); c.fill(); } c.restore();
+    ell(c, 74, -5, 4, 4); ink(c, '#fff6e4', 2); ell(c, 75, -5, 1.6, 1.6); c.fillStyle = INK; c.fill();
+  } else if (it.type === 'umbrella') {
+    const line = () => { c.beginPath(); c.moveTo(-10, 10); c.quadraticCurveTo(-24, 12, -22, 2); c.quadraticCurveTo(-19, -2, -10, 0); c.lineTo(96, 0); };
+    if (glow) { line(); c.strokeStyle = glow; c.lineWidth = 17; c.stroke(); }
+    line(); c.strokeStyle = INK; c.lineWidth = 10; c.stroke(); c.strokeStyle = '#a5662f'; c.lineWidth = 5.4; c.stroke();
+    if (it.open) { // купол: раскрыт в блоке
+      c.beginPath(); c.moveTo(66, -74); c.quadraticCurveTo(118, -46, 112, 0); c.quadraticCurveTo(118, 46, 66, 74); for (const y of [37, 0, -37, -74]) c.quadraticCurveTo(80, y + 18.5, 66, y); c.closePath(); ink(c, '#3f6fa8', 3.6);
+      c.strokeStyle = 'rgba(20,20,50,.55)'; c.lineWidth = 2.4; for (const y of [-37, 0, 37]) { c.beginPath(); c.moveTo(66, y); c.quadraticCurveTo(98, y * .8, 112, 0); c.stroke(); }
+    } else { c.beginPath(); c.moveTo(20, 0); c.lineTo(28, -12); c.quadraticCurveTo(62, -9, 90, 0); c.quadraticCurveTo(62, 9, 28, 12); c.closePath(); ink(c, '#3f6fa8', 3); c.strokeStyle = 'rgba(20,20,50,.55)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(30, -3); c.lineTo(80, 0); c.moveTo(30, 5); c.lineTo(76, 2); c.stroke(); c.beginPath(); c.rect(48, -10, 7, 20); ink(c, '#e8b23a', 2); }
   } else if (it.type === 'cane') {
     const line = () => { c.beginPath(); c.moveTo(-8, -17); c.quadraticCurveTo(-24, -16, -22, -4); c.quadraticCurveTo(-18, 1, -6, 0); c.lineTo(88, 0); };
     if (glow) { line(); c.strokeStyle = glow; c.lineWidth = 15; c.stroke(); }

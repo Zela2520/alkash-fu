@@ -67,7 +67,7 @@ class Fighter {
     this.flags = {};
     return true;
   }
-  useStam(n) { this.stam = Math.max(0, this.stam - n); this.stamT = .55; }
+  useStam(n) { if (this.st === 'block' && this.item && ITEMS[this.item.type].shield) n *= .5; this.stam = Math.max(0, this.stam - n); this.stamT = .55; }
 
   update(dt, foe, G) {
     // ввод с пьяной задержкой

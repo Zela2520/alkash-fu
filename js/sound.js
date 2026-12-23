@@ -54,6 +54,7 @@ const Snd = {
       case 'block': this.noise(.08, 520, 2, .7); this.tone('triangle', 240 * r, 150, .08, .4); break;
       case 'parry': this.tone('triangle', 1250, 1240, .5, .4); this.tone('sine', 1880, 1870, .7, .25); break;
       case 'clang': for (const f of [523, 1187, 1723, 2650]) this.tone('square', f * r, f * r * .995, .3, .09); this.tone('sine', 160, 50, .16, .8); break;
+      case 'slap': this.noise(.06, 1500 * r, .9, .9); this.noise(.12, 480 * r, 1.4, .6, 'bandpass', 220); this.tone('sine', 210 * r, 90, .08, .5); break;
       case 'wood': this.noise(.07, 1100, 3, .9); this.tone('triangle', 330 * r, 120, .1, .7); break;
       case 'glass': for (let i = 0; i < 9; i++) this.tone('sine', 2200 + Math.random() * 4200, 2000 + Math.random() * 3000, .1 + Math.random() * .26, .13, t + Math.random() * .15); this.noise(.28, 5200, .7, .6, 'highpass'); break;
       case 'gulp': for (let i = 0; i < 3; i++) this.tone('sine', 230, 440, .09, .5, t + i * .17); break;
