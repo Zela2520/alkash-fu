@@ -313,14 +313,22 @@ test('В каждом раунде предметы и расстояния до
 
 test('Турнирный бот действует сам, управление остаётся у игрока с любой стороны', () => {
   for (const local of [0,1]) {
-    const {G,Keys} = game();
+    // Бот может запланировать удар в прыжке. Таймер идёт по времени симуляции.
+    let tick = 0;
+    const pending = [];
+    const {G,Keys} = game({
+      setTimeout(fn,ms) { pending.push({fn,at:tick+Math.ceil(ms/1000/DT)}); }
+    });
     G.start({mode:'online',league:true,vsBot:true,p1:0,p2:1,local,
       remote:()=>assert.fail('Боту не нужен удалённый ввод')});
     Keys.add('KeyJ');
     assert.equal(G.f[local].read().L,true);
     Keys.clear();
     G.phase = 'fight';
-    for (let i=0;i<120;i++) G.step(DT);
+    for (;tick<120;tick++) {
+      while (pending[0]?.at <= tick) pending.shift().fn();
+      G.step(DT);
+    }
     assert.ok(G.f[1-local].cur);
     assert.equal(G.f[1-local].botDmg,1);
     assert.equal(G.f[local].botDmg,undefined);
