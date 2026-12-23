@@ -424,7 +424,7 @@ const G = {
       // портрет
       h.beginPath(); h.arc(58, 66, 46, 0, TAU); h.fillStyle = f.side ? '#4f6b8a' : '#a5503f'; h.fill(); h.save(); h.clip(); h.translate(54, 74); h.rotate(Math.sin(this.time * 2) * .05 * f.eff); h.scale(1.12, 1.12); drawHead(h, f.sick > 0 ? sickly(f.ch) : f.ch, f.hp <= 0 ? 'x' : f.face, this.time, f.bac); h.restore(); h.beginPath(); h.arc(58, 66, 46, 0, TAU); h.strokeStyle = INK; h.lineWidth = 6; h.stroke(); h.strokeStyle = s[2]; h.lineWidth = 2.6; h.stroke();
       // победы — пивные крышки
-      for (let i = 0; i < (this.o.goal || 2); i++) { const x = X + W - 22 - i * 30; starPath(h, x, 80, 12, 10, 14); h.fillStyle = i < f.wins ? '#e8b83a' : 'rgba(29,17,24,.75)'; h.fill(); h.strokeStyle = INK; h.lineWidth = 3; h.stroke(); }
+      for (let i = 0; i < (this.o.score ? 0 : this.o.goal || 2); i++) { const x = X + W - 22 - i * 30; starPath(h, x, 80, 12, 10, 14); h.fillStyle = i < f.wins ? '#e8b83a' : 'rgba(29,17,24,.75)'; h.fill(); h.strokeStyle = INK; h.lineWidth = 3; h.stroke(); }
       h.restore();
       const al = f.side ? 'right' : 'left', mx = v => f.side ? vw - inR - v : inL + v;
       txt(this.o.names?.[f.side] || f.ch.name, mx(X + 4), 17, 19, '#fff3dc', al); txt(`${s[1]} · ${f.bac.toFixed(1)}‰`, mx(X - 14), 119, 17, s[2], al);
@@ -439,7 +439,7 @@ const G = {
       if (f.combo > 1 && f.comboT > 0) { const x = mx(40); txt(f.combo + ' подряд', x, 232, 40 + Math.max(0, f.comboT - 1) * 90, '#ffcf4a', al, 9); }
       if (f.inverted > 0) txt('Лево ⇄ право', mx(40), 280, 24, '#ea5a3c', al, 6);
     }
-    const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(this.o.tag || (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
+    const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(this.o.tag || (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, this.o.score ? 26 : 16, '#ffd98a', 'center'); // в «Сдаче тары» здесь счёт
     const big = (s, z, col, k) => { h.save(); h.translate(vw / 2, 300); const e = 1 + Math.max(0, .18 - k) * 7; h.scale(e, e); h.rotate(-.035); h.globalAlpha = clamp(k * 9, 0, 1); txt(s, 0, 0, z, col, 'center', z * .2); h.restore(); };
     if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big(this.o.event ? Night.EVENTS[this.o.event].name + '!' : 'Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
     if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
