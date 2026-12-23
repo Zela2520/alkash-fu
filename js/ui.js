@@ -20,7 +20,7 @@
   $('b-mute').onclick = $('b-pmute').onclick = mute; $('b-soft').onclick = $('b-psoft').onclick = soft; labels();
 
   // --- карточки бойцов ---
-  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk.replace(/ \([A-Z]\)/, '<u class="desk">$&</u>')}</span></button>`).join('');
+  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk.replace(/ \([A-Z]\)/, '<u class="desk" data-key="$&">$&</u>')}</span></button>`).join('');
   const cardCv = [...document.querySelectorAll('#cards canvas')];
   const cardColors = ['#d77338','#3874ae','#60854f','#d85384','#755cb5','#a73c43','#e9af28','#298c91'];
   cardCv.forEach((cv,i) => cv.style.setProperty('--card', cardColors[i]));
@@ -43,12 +43,12 @@
   drawDiff();
 
   // --- справка ---
-  const T = (h, rows) => `<div><h3>${h}</h3>${rows.map(([a, b]) => `<p><span>${a}</span><span>${b}</span></p>`).join('')}</div>`, k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ');
-  const deskKeys = () => T('Один игрок и игрок 1', [['Влево, вправо', k('A D')], ['Прыжок', k('W')], ['Присесть', k('S')], ['Лёгкий удар', k('J')], ['Сильный удар', k('K')], ['Уворот', k('L')], ['Блок, держать', k('Shift')], ['Поднять, а с предметом в руке — бросить', k('I')], ['Выпить, из пустой сделать розочку', k('U')], ['Пауза', k('Esc')]])
+  const T = (h, rows) => `<div><h3>${h}</h3>${rows.map(([a, b]) => `<p><span>${a}</span><span>${b}</span></p>`).join('')}</div>`, k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join(' '), n = s => k(Binds.names(s));
+  const deskKeys = () => T('Один игрок и игрок 1', [['Влево, вправо', n('A D')], ['Прыжок', n('W')], ['Присесть', n('S')], ['Лёгкий удар', n('J')], ['Сильный удар', n('K')], ['Уворот', n('L')], ['Блок, держать', n('Shift')], ['Поднять, а с предметом в руке — бросить', n('I')], ['Выпить, из пустой сделать розочку', n('U')], ['Пауза', n('Esc')]])
     + T('Игрок 2', [['Движение', k('← →')], ['Прыжок, присесть', k('↑ ↓')], ['Лёгкий удар', k('[') + ' или ' + k('Num1')], ['Сильный удар', k(']') + ' или ' + k('Num2')], ['Уворот', k('\\') + ' или ' + k('Num3')], ['Блок', 'правый ' + k('Shift') + ' или ' + k('Num0')], ['Поднять, бросить', k("'") + ' или ' + k('Num4')], ['Выпить', k('Enter') + ' или ' + k('Num5')]])
-    + T('Удары зависят от положения', [['Стоя: серия из трёх', k('J J J')], ['На ходу: прямой ногой', k('D') + ' + ' + k('J')], ['Сидя: подсечка', k('S') + ' + ' + k('J')], ['В прыжке: удар ногой', k('W') + ' ' + k('J')], ['Стоя: вертушка', k('K')], ['На ходу: двойная ладонь', k('D') + ' + ' + k('K')], ['Апперкот с подскоком', k('W') + ' + ' + k('K')], ['В прыжке: пике ногой', k('W') + ' ' + k('K')], ['Сидя и от 0,8‰: перегар', k('S') + ' + ' + k('K')], ['Блок точно под удар', 'урона нет совсем'], ['Блок чуть раньше', 'урона почти нет']])
-    + T('Приколы новых бойцов', [['Лёха Семечка', 'держи ' + k('S') + ' — лечится'], ['Дед Захар', k('I') + ' — кинуть клюку, вернётся сама'], ['Вован Электрик', k('K') + ' без оружия — удар током'], ['Кузьмич Рыбак', k('I') + ' без предмета — спиннинг']])
-    + T('Пердоранец', [['Надеть, когда лежит рядом', k('I')], ['Лететь, пока есть пар', 'держи ' + k('W')], ['Плюнуть рвотой вниз', k('J') + ' в полёте'], ['Залп посильнее', k('K') + ' в полёте'], ['Приземлиться', 'отпусти ' + k('W')], ['Игрок 2', k('↑') + ' и ' + k('[ ]')], ['Защита от рвоты', 'блок или уворот'], ['Сбить летуна', 'прыжок с ударом, ' + k('W') + ' + ' + k('K') + ', бросок']])
+    + T('Удары зависят от положения', [['Стоя: серия из трёх', n('J J J')], ['На ходу: прямой ногой', n('D') + ' + ' + n('J')], ['Сидя: подсечка', n('S') + ' + ' + n('J')], ['В прыжке: удар ногой', n('W') + ' ' + n('J')], ['Стоя: вертушка', n('K')], ['На ходу: двойная ладонь', n('D') + ' + ' + n('K')], ['Апперкот с подскоком', n('W') + ' + ' + n('K')], ['В прыжке: пике ногой', n('W') + ' ' + n('K')], ['Сидя и от 0,8‰: перегар', n('S') + ' + ' + n('K')], ['Блок точно под удар', 'урона нет совсем'], ['Блок чуть раньше', 'урона почти нет']])
+    + T('Приколы новых бойцов', [['Лёха Семечка', 'держи ' + n('S') + ' — лечится'], ['Дед Захар', n('I') + ' — кинуть клюку, вернётся сама'], ['Вован Электрик', n('K') + ' без оружия — удар током'], ['Кузьмич Рыбак', n('I') + ' без предмета — спиннинг']])
+    + T('Пердоранец', [['Надеть, когда лежит рядом', n('I')], ['Лететь, пока есть пар', 'держи ' + n('W')], ['Плюнуть рвотой вниз', n('J') + ' в полёте'], ['Залп посильнее', n('K') + ' в полёте'], ['Приземлиться', 'отпусти ' + n('W')], ['Игрок 2', n('↑') + ' и ' + n('[ ]')], ['Защита от рвоты', 'блок или уворот'], ['Сбить летуна', 'прыжок с ударом, ' + n('W') + ' + ' + n('K') + ', бросок']])
     + T('Геймпад', [['Ходить, присесть', 'стик или крестовина'], ['Прыжок', k('A')], ['Лёгкий и сильный удар', k('X Y')], ['Уворот', k('B')], ['Блок, держать', k('RT') + ' или ' + k('LT')], ['Поднять или бросить', k('LB')], ['Выпить', k('RB')], ['Пауза', k('Menu')], ['Вдвоём с одним геймпадом', 'он у игрока 2']])
     + helpRest();
   const helpRest = () => T('Моча вместо бухла', [['Пьёшь редко', 'риска нет'], ['Пьёшь подряд', 'риск растёт до 60%'], ['Подождать 13 секунд', 'минус одна бутылка'], ['Где смотреть риск', 'жёлтая полоска под здоровьем'], ['Отравился', '5 секунд: медленнее, −8 здоровья'], ['Противоядие', 'рассол, он всегда честный']])
@@ -62,6 +62,9 @@
     + T('Пердоранец', [['Надеть, когда лежит рядом', b('E')], ['Лететь, пока есть пар', 'держи ' + st('↑')], ['Блевать вниз', b('LH')], ['Защита от рвоты', b('BD')]])
     + helpRest();
   const fillKeys = () => { $('keys').innerHTML = Touch.on ? padKeys() : deskKeys(); $('b-info').title = Touch.on ? 'Кнопки управления' : 'Клавиши управления'; paintCoach(); $('b-info').setAttribute('aria-label', $('b-info').title); };
+  const rebound = () => { G.keys = Object.fromEntries(Object.keys(Binds.BASE).map(a => [a, Binds.label(a)])); document.querySelectorAll('[data-key]').forEach(u => { u.textContent = Binds.names(u.dataset.key); }); fillKeys(); };
+  const binds = bindsUI({ show: s => show(s), changed: rebound }); rebound();
+  $('b-binds').onclick = () => { Snd.init(); Snd.play('ok'); binds.open(); };
   Touch.init($('pad'), () => { fillKeys(); if (G.c) G.resize(); });
 
   // --- переходы ---
@@ -89,7 +92,7 @@
     $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.LESSONS.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
     $('coach-t').textContent = ok ? 'Засчитано!' : l.name;
     const pad = { A: 'l', D: 'r', S: 'd', J: 'L', K: 'H', L: 'D', Shift: 'B', I: 'E', U: 'Q' };
-    $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || x}</kbd>`);
+    $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || Binds.names(x)}</kbd>`);
   }
   const train = () => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0); };
   Training.onStep = paintCoach; Training.onDone = () => { honor.note({ mode: 'train', skipped: Training.skipped }); demo(); show('trained'); };
@@ -178,7 +181,7 @@
     }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu'); return; }
+      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu'); else if (cur === 'binds') show('settings'); return; }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir && cur === 'help') { $('help').scrollTop += dir * 140; e.preventDefault(); return; }
@@ -200,9 +203,9 @@
     if (e.code === 'Escape') { pause(); return; }
     if (e.code === 'KeyM' && !e.repeat) mute();
     if (e.code === 'Enter' && !e.repeat && Training.active) { Training.skip(); e.preventDefault(); return; }
-    Keys.add(e.code); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
+    Keys.add(Binds.to(e.code)); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
   });
-  addEventListener('keyup', e => Keys.delete(e.code));
+  addEventListener('keyup', e => Keys.delete(Binds.to(e.code)));
   addEventListener('blur', () => { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 

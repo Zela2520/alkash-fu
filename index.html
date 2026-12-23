@@ -209,6 +209,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <link rel="stylesheet" href="js/training.css">
 <link rel="stylesheet" href="js/night.css">
 <link rel="stylesheet" href="js/honor.css">
+<link rel="stylesheet" href="js/binds.css">
 </head>
 <body data-cur="menu">
 <div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
@@ -274,7 +275,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 
 <section class="screen" id="settings"><div class="ticket">
   <h2>Настройки</h2>
-  <nav><button id="b-mute"></button><button id="b-soft"></button><button id="b-season"></button><button id="b-rumble"></button><button id="b-full" class="only"></button><button id="settings-back">Назад</button></nav>
+  <nav><button id="b-mute"></button><button id="b-soft"></button><button id="b-season"></button><button id="b-rumble"></button><button id="b-binds" class="desk">Клавиши</button><button id="b-full" class="only"></button><button id="settings-back">Назад</button></nav>
 </div></section>
 <section class="screen" id="room"><div class="ticket">
   <div class="strap">Онлайн · 1 на 1 <span id="ping"></span></div>
@@ -343,6 +344,12 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <div id="night-bag"></div>
   <nav id="night-nav"></nav>
 </div></section>
+<section class="screen" id="binds"><div class="ticket">
+  <h2>Клавиши</h2>
+  <p id="binds-note" role="status"></p>
+  <div id="binds-list"></div>
+  <nav><button id="binds-back">Назад</button><button id="binds-reset">Вернуть обычные</button></nav>
+</div></section>
 <section class="screen" id="honor"><div class="ticket">
   <div class="strap">Доска почёта <span id="honor-n"></span></div>
   <h2>Награды</h2>
@@ -379,6 +386,8 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/game.js"></script>
 <script charset="utf-8" src="js/replay.js"></script>
 <script charset="utf-8" src="js/rematch.js"></script>
+<script charset="utf-8" src="js/binds.js"></script>
+<script charset="utf-8" src="js/binds-ui.js"></script>
 <script charset="utf-8" src="js/training.js"></script>
 <script charset="utf-8" src="js/honor.js"></script>
 <script charset="utf-8" src="js/honor-ui.js"></script>
