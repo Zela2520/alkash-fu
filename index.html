@@ -133,6 +133,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 #tB{--s:62;--x:194;--y:38}#tD{--s:58;--x:112;--y:116}#tE{--s:56;--x:176;--y:104}#tQ{--s:54;--x:45;--y:149}
 #tL.on,#tH.on{background:rgba(240,176,60,.85)}
 .touch[data-cur=fight] .ico{display:grid;top:calc(var(--top) + var(--u)*94px);bottom:auto;right:auto;left:calc(50% + (var(--l) - var(--r))/2)}
+.replay :is(#pad,.ico,#turn){visibility:hidden}
 .touch[data-cur=fight] #b-stop{margin-left:-46px}
 .touch[data-cur=fight] #b-info{margin-left:2px}
 .touch[data-cur=menu] #b-info{right:calc(var(--r) + 10px);bottom:auto;top:calc(var(--t) + 8px)}
@@ -374,6 +375,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/gamepad.js"></script>
 <script charset="utf-8" src="js/rumble.js"></script>
 <script charset="utf-8" src="js/game.js"></script>
+<script charset="utf-8" src="js/replay.js"></script>
 <script charset="utf-8" src="js/training.js"></script>
 <script charset="utf-8" src="js/honor.js"></script>
 <script charset="utf-8" src="js/honor-ui.js"></script>
