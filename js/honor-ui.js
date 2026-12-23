@@ -15,8 +15,8 @@ function honorUI({ show }) {
   };
   // бой в одиночку закончился
   const fight = (won, extra) => {
-    const { mode, no, p1 } = G.o, f = G.f[0]; if (!G.solo) return;
-    note({ mode, no, won, clock: G.clock, me: { id: p1, hp: f.hp / f.ch.hp, bac: f.bac, drunk: f.stats.drunk, combo: f.stats.combo }, ...extra });
+    const { mode, no, boss, p1 } = G.o, f = G.f[0]; if (!G.solo) return;
+    note({ mode, no, boss, won, clock: G.clock, me: { id: p1, hp: f.hp / f.ch.hp, bac: f.bac, drunk: f.stats.drunk, combo: f.stats.combo }, ...extra });
   };
   const open = () => {
     const all = Object.entries(Honor.LIST);

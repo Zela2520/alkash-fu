@@ -20,7 +20,8 @@ const Night = {
     rain: { name: 'Щедрая соседка', text: 'из окон летит всё подряд' },
     strong: { name: 'Крепкая партия', text: 'от бутылки шатает в полтора раза сильнее' }
   },
-  event(run) { const n = run.wins + 1, all = Object.keys(this.EVENTS); return n % 3 ? null : all[(run.foes[0] + n / 3) % all.length]; },
+  event(run) { const n = run.wins + 1, all = Object.keys(this.EVENTS); return n % 3 || this.boss(run) ? null : all[(run.foes[0] + n / 3) % all.length]; },
+  boss: run => run.wins % 5 === 4, // каждый пятый бой — участковый
   HEAL: .25,
   // Смена дня берёт случайность из даты и хранит её состояние в забеге: у всех одинаковые соперники и закуски
   random(run) {
@@ -40,14 +41,14 @@ const Night = {
       && ids(run.snacks) && (run.offer === null || ids(run.offer) && run.offer.length) && Array.isArray(run.foes) && run.foes.length === people - 1 && run.foes.every(i => Number.isInteger(i) && i >= 0 && i < people && i !== run.me);
     return ok ? run : null;
   },
-  foe(run) { return run.foes[run.wins % run.foes.length]; },
+  foe(run) { return this.boss(run) ? CHARS.length * 2 : run.foes[(run.wins - (run.wins / 5 | 0)) % run.foes.length]; },
   fighter(run) { const ch = { ...CHARS[run.me] }; for (const id of run.snacks) this.SNACKS[id].f?.(ch); return ch; },
   fight(run) {
-    const n = run.wins + 1;
-    return { mode: 'night', no: n, event: this.event(run), place: ['yard', 'station'][(run.wins / 3 | 0) % 2], goal: 1, stage: 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
+    const n = run.wins + 1, boss = this.boss(run);
+    return { mode: 'night', no: n, boss, event: this.event(run), place: ['yard', 'station'][(run.wins / 3 | 0) % 2], goal: 1, stage: boss ? 'Участковый!' : 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
       ch: this.fighter(run), carry: { hp: run.hp, item: run.vodka ? 'vodka' : null } };
   },
-  won(run, hp) { run.wins++; run.vodka = false; run.hp = clamp(hp + this.HEAL, .05, 1); run.offer = this.mix(Object.keys(this.SNACKS), run).slice(0, 3); },
+  won(run, hp) { run.hp = this.boss(run) ? 1 : clamp(hp + this.HEAL, .05, 1); run.wins++; run.vodka = false; run.offer = this.mix(Object.keys(this.SNACKS), run).slice(0, 3); },
   take(run, id) {
     if (!run.offer?.includes(id)) return false;
     const snack = this.SNACKS[id]; if (snack.once) snack.once(run); else run.snacks.push(id);

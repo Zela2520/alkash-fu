@@ -48,6 +48,6 @@ test('Испорченное сохранение превращается в п
 });
 
 test('У каждой награды есть имя, условие и значок', () => {
-  const all = Object.values(Honor.LIST); assert.equal(all.length, 12);
+  const all = Object.values(Honor.LIST); assert.equal(all.length, 13);
   for (const x of all) assert.ok(x.name && x.text && x.icon && typeof x.ok === 'function');
 });
