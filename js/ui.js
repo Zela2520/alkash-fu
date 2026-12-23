@@ -278,7 +278,7 @@
   }
   const loop = now => {
     requestAnimationFrame(loop); Pads.poll(); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); } acc -= DT; } }
+    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); } acc -= DT; } }
     Rumble.step(G);
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;

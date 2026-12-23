@@ -5,6 +5,11 @@ function nightUI({ advice, show, begin, demo, face, select }) {
   const $ = i => document.getElementById(i), save = () => store.set('night', run);
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'победа' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'победы' : 'побед';
   let run = Night.restore(store.get('night', null));
+  const tare = () => { begin(Night.tare(run)); Tare.begin(); };
+  Tare.onDone = ([mine, foe]) => {
+    const before = run.hp; Night.sold(run, mine, foe); save(); demo(); const up = Math.round((run.hp - before) * 100);
+    paint(mine > foe ? 'Приёмщица довольна!' : mine === foe ? 'Поровну' : 'Бот оказался шустрее', `Поймано: ${mine}, у бота: ${foe}. ${up ? `Здоровье +${up}%.` : 'Здоровье то же.'}${mine > foe ? '\nПобедителю налили водки: с ней и начнёшь бой.' : ''}`, [button('Дальше', open), menu()]);
+  };
   const fight = () => begin(Night.fight(run)), enter = fresh => { run = fresh; save(); fight(); }, start = me => enter(Night.fresh(me));
   const date = day => day.split('-').reverse().slice(0, 2).join('.'), dayBest = day => { const b = store.get('nightDay', null); return b?.day === day && Number.isInteger(b.wins) ? b.wins : null; };
   const button = (text, act, note) => { const b = document.createElement('button'); b.textContent = text; if (note) { const s = document.createElement('small'); s.textContent = note; b.append(s); } b.onclick = () => { Snd.init(); Snd.play('ok'); act(); }; return b; };
@@ -31,7 +36,8 @@ function nightUI({ advice, show, begin, demo, face, select }) {
   const open = () => {
     if (!run) return hub();
     const e = Night.EVENTS[Night.event(run)], next = `Дальше — ${habit(who(Night.foe(run)))}${e ? `\n${e.name}: ${e.text}.` : Night.boss(run) ? '\nЗа победу — полное здоровье.' : ''}`;
-    if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, () => { Night.take(run, id); save(); fight(); }, Night.SNACKS[id].text)), menu()]);
+    if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, () => { Night.take(run, id); save(); if (Night.due(run)) open(); else fight(); }, Night.SNACKS[id].text)), menu()]);
+    if (Night.due(run)) return paint('Сдача тары', 'Двадцать секунд с балконов летит пустая посуда. Поймал бутылку — здоровье +3%. Поймал больше бота — начнёшь бой с водкой. Кого сбили с ног, тот одну роняет.', [button('Ловить', tare), button('Пропустить', () => { Night.sold(run, 0, 0); save(); fight(); }), menu()]);
     paint('Бой ' + (run.wins + 1), next, [button('В бой', fight), button('Начать заново', hub), menu()]);
   };
   const ended = (won, a) => {

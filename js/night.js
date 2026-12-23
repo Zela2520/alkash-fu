@@ -37,7 +37,7 @@ const Night = {
   // сохранение из браузера: чужое или испорченное не принимаем
   restore(run) {
     const people = CHARS.length * 2, ids = a => Array.isArray(a) && a.every(id => Object.hasOwn(this.SNACKS, id));
-    const ok = run && Number.isInteger(run.me) && run.me >= 0 && run.me < CHARS.length && Number.isInteger(run.wins) && run.wins >= 0 && (run.day === undefined ? run.seed === undefined : /^\d{4}-\d\d-\d\d$/.test(run.day) && Number.isInteger(run.seed)) && run.hp > 0 && run.hp <= 1
+    const ok = run && Number.isInteger(run.me) && run.me >= 0 && run.me < CHARS.length && Number.isInteger(run.wins) && run.wins >= 0 && (run.day === undefined ? run.seed === undefined : /^\d{4}-\d\d-\d\d$/.test(run.day) && Number.isInteger(run.seed)) && run.hp > 0 && run.hp <= 1 && (run.sold === undefined || Number.isInteger(run.sold))
       && ids(run.snacks) && (run.offer === null || ids(run.offer) && run.offer.length) && Array.isArray(run.foes) && run.foes.length === people - 1 && run.foes.every(i => Number.isInteger(i) && i >= 0 && i < people && i !== run.me);
     return ok ? run : null;
   },
@@ -48,6 +48,11 @@ const Night = {
     return { mode: 'night', no: n, boss, event: this.event(run), place: Stage.PLACES[(run.wins / 3 | 0) % Stage.PLACES.length], goal: 1, stage: boss ? 'Участковый!' : 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
       ch: this.fighter(run), carry: { hp: run.hp, item: run.vodka ? 'vodka' : null } };
   },
+  // бонус «Сдача тары»: после каждых трёх побед, один раз
+  BOTTLE: .03,
+  due: run => run.wins > 0 && run.wins % 3 === 0 && run.sold !== run.wins,
+  tare(run) { return { ...this.fight(run), mode: 'tare', boss: false, event: null, carry: null, stage: 'Сдача тары', lazy: Math.max(.08, .45 - run.wins * .03) }; },
+  sold(run, mine, foe) { run.sold = run.wins; run.hp = Math.min(1, run.hp + mine * this.BOTTLE); if (mine > foe) run.vodka = true; },
   won(run, hp) { run.hp = this.boss(run) ? 1 : clamp(hp + this.HEAL, .05, 1); run.wins++; run.vodka = false; run.offer = this.mix(Object.keys(this.SNACKS), run).slice(0, 3); },
   take(run, id) {
     if (!run.offer?.includes(id)) return false;
