@@ -45,7 +45,7 @@ const Night = {
   fighter(run) { const ch = { ...CHARS[run.me] }; for (const id of run.snacks) this.SNACKS[id].f?.(ch); return ch; },
   fight(run) {
     const n = run.wins + 1, boss = this.boss(run);
-    return { mode: 'night', no: n, boss, event: this.event(run), place: ['yard', 'station'][(run.wins / 3 | 0) % 2], goal: 1, stage: boss ? 'Участковый!' : 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
+    return { mode: 'night', no: n, boss, event: this.event(run), place: Stage.PLACES[(run.wins / 3 | 0) % Stage.PLACES.length], goal: 1, stage: boss ? 'Участковый!' : 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
       ch: this.fighter(run), carry: { hp: run.hp, item: run.vodka ? 'vodka' : null } };
   },
   won(run, hp) { run.hp = this.boss(run) ? 1 : clamp(hp + this.HEAL, .05, 1); run.wins++; run.vodka = false; run.offer = this.mix(Object.keys(this.SNACKS), run).slice(0, 3); },

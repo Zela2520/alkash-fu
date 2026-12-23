@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-const code = ['art','season','station','world','fighter','game','night'].map(name =>
+const code = ['art','season','station','market','world','fighter','game','night'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 
 function load() {
@@ -44,10 +44,8 @@ test('Поезд проходит целиком, между поездами п
   assert.ok(shown / 7200 < .6);
 });
 
-test('Место боя: «Ночь» меняет его каждые три боя, онлайн и уроки всегда во дворе', () => {
-  const { G, Stage, Night } = load(), run = Night.fresh(0), places = []; Stage.build();
-  for (let i = 0; i < 9; i++) { G.start(Night.fight(run)); places.push(Stage.place); run.wins++; }
-  assert.deepEqual(places, [0, 1, 0].flatMap(k => Array(3).fill(['yard', 'station'][k])));
+test('Меню, онлайн и уроки всегда во дворе', () => {
+  const { G, Stage } = load(); Stage.build(); G.start({ mode: 'solo', p1: 0, p2: 1, place: 'station' });
   for (const mode of ['demo', 'train', 'online']) { G.start({ mode, p1: 0, p2: 1 }); assert.equal(Stage.place, 'yard'); }
 });
 

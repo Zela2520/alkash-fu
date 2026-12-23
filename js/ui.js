@@ -35,7 +35,7 @@
     if (mode === 'cup') { newCup(i); return; }
     if (mode === 'night') { night.start(i); return; }
     picks.push(i); const e = document.createElement('em'); e.textContent = picks.length === 1 ? (mode === 'duo' ? 'Игрок 1' : 'Ты') : (mode === 'duo' ? 'Игрок 2' : 'Соперник'); if (picks.length < 2) { $('c' + i).append(e); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
-    begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(['yard', 'station']) });
+    begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(Stage.PLACES) });
   });
   const begin = o => { mode = o.mode; last = o; Keys.clear(); Snd.init(); show(null); G.start(o); };
   const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { setDiff(i); $('d' + i).focus(); }); };
@@ -125,7 +125,7 @@
   };
 
   // --- турнир: 16 бойцов (восемь и их двойники), 1/8 → 1/4 → полуфинал → финал ---
-  const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], BOOST = [1, 1, 1.05, 1.15], PLACES = ['yard', 'station', 'station', 'yard'];
+  const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], BOOST = [1, 1, 1.05, 1.15], PLACES = ['yard', 'market', 'station', 'yard'];
   let cup = store.get('cup', null), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
   if (cup && !(cup.net && cup.net[0] && cup.net[0].length === 8)) cup = null;
   const saveCup = () => store.set('cup', cup), winner = m => m[2] > m[3] ? m[0] : m[1], mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
