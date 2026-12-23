@@ -56,6 +56,13 @@ const Snd = {
       case 'ui': this.tone('triangle', 520, 520, .06, .22); break;
       case 'ok': this.tone('triangle', 520, 520, .07, .3); this.tone('triangle', 780, 780, .12, .3, t + .07); break;
       case 'buff': [523, 659, 784].forEach((f, i) => this.tone('triangle', f, f, .16, .25, t + i * .06)); break;
+      case 'zap': this.tone('sawtooth', 100, 96, .5, .4); this.tone('square', 50, 50, .55, .3); for (let i = 0; i < 7; i++) this.noise(.05, 3200 + Math.random() * 3000, 1.5, .5, 'bandpass', 0, null, t + i * .07); break;
+      case 'cheer': this.noise(1.8, 1100, .6, .5, 'bandpass', 1700); [523, 659, 784, 1046].forEach((f, i) => { this.tone('square', f, f, .28, .16, t + i * .14); this.tone('triangle', f / 2, f / 2, .3, .3, t + i * .14); }); break;
+      case 'fart': this.tone('sawtooth', 120 * r, 62, .34, .4); this.tone('square', 74 * r, 48, .3, .22); this.noise(.3, 300, 2, .5, 'bandpass', 160); break;
+      case 'putt': this.tone('sawtooth', (78 + Math.random() * 46), 54, .1, .26); this.noise(.1, 420 * r, 1.6, .3, 'bandpass', 220); break;
+      case 'puke': this.tone('sawtooth', 210 * r, 92, .34, .24); this.noise(.36, 760 * r, 1.4, .6, 'bandpass', 340); this.tone('sine', 300, 130, .2, .3, t + .06); break;
+      case 'splat': this.noise(.09, 620 * r, 1.4, .5, 'bandpass', 260); this.tone('sine', 260 * r, 90, .08, .35); break;
+      case 'yuck': for (let i = 0; i < 4; i++) this.tone('sine', 120 + Math.random() * 90, 210 + Math.random() * 120, .1, .5, t + i * .11); this.tone('sawtooth', 180, 80, .4, .2, t + .3); break;
       case 'snore': this.noise(.7, 190, 4, .9, 'bandpass', 330); break;
     }
   },

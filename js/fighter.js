@@ -2,6 +2,7 @@
 'use strict';
 
 const GRAV = 2500;
+const FLY = -235; // высота полёта: кулаком стоя не достать, а прыжок с ударом, апперкот и бросок достают
 const STAGES = [
   [0, 'Трезв', '#b9c4c9'], [.35, 'Навеселе', '#f0d37a'], [1, 'Поддатый', '#f0b040'], [1.6, 'Пьяный мастер', '#f58a32'],
   [3, 'В дрова', '#ea5a3c'], [4, 'Белочка', '#d23a78']
@@ -27,6 +28,8 @@ const MV = {
   stab: { dur: .27, hit: [.07, .14], weapon: 1, y: -156, h: 70, kb: 110, stun: .26, vx: 120, snd: 'whoosh', keys: [[.05, P({ lean: 0, hFx: 6, hFy: 10, w: -.1 }), 'a'], [.09, P({ hx: 18, lean: .3, fFx: 58, hFx: 90, hFy: 0, hBx: -20, hBy: 20, w: 0 }), 'a'], [.16, P({ hx: 18, lean: .3, fFx: 58, hFx: 88, hFy: 0, hBx: -20, hBy: 20, w: 0 }), 'a'], [.27, P({ w: -.3 })]] },
   lungeStab: { dur: .58, hit: [.2, .32], weapon: 1.55, y: -150, h: 90, kb: 480, up: -260, knock: true, heavy: true, stun: .5, lunge: [.17, 640], snd: 'bigwhoosh', cost: 14, keys: [[.16, P({ hx: -20, hy: 16, lean: -.14, hFx: -26, hFy: 18, hBx: 50, hBy: -10, w: 0 }), 'a'], [.22, P({ hx: 34, hy: 20, lean: .46, fFx: 90, fBx: -58, hFx: 88, hFy: 0, hBx: -40, hBy: -6, w: 0 }), 'a'], [.38, P({ hx: 34, hy: 20, lean: .46, fFx: 90, fBx: -58, hFx: 86, hFy: 0, hBx: -40, hBy: -6, w: 0 }), 'a'], [.58, P({ w: -.3 })]] },
   toss: { dur: .36, hit: [9, 9], toss: .14, snd: 'whoosh', keys: [[.1, P({ lean: -.24, hFx: -34, hFy: -52, hBx: 40, hBy: -10, w: -2.2 }), 'a'], [.16, P({ hx: 14, lean: .34, fFx: 58, hFx: 84, hFy: -20, hBx: -24, hBy: 24, w: 0 }), 'a'], [.36, POSE.guard]] },
+  // спиннинг Кузьмича: на .3 с леска цепляет соперника
+  hook: { dur: .85, hit: [9, 9], hook: .3, snd: 'bigwhoosh', cost: 16, keys: [[.18, P({ hx: -8, lean: -.3, hFx: -30, hFy: -60, hBx: 30, hBy: -20, w: -2.5 }), 'a'], [.3, P({ hx: 16, lean: .32, fFx: 60, hFx: 80, hFy: -14, hBx: 50, hBy: 10, w: -.25 }), 'a'], [.42, P({ hx: 10, lean: .2, fFx: 56, hFx: 76, hFy: -20, hBx: 50, hBy: 6, w: -.5 }), 'a'], [.66, P({ hx: -14, hy: 14, lean: -.34, fFx: 44, hFx: 30, hFy: -40, hBx: 22, hBy: -4, w: -1.5 }), 'a'], [.85, POSE.guard]] },
   bonk: { dur: .5, hit: [9, 9], bonk: .22, keys: [[.12, P({ hFx: 60, hFy: -50, lean: -.06, w: -1 }), 'a'], [.22, P({ hFx: 26, hFy: -76, lean: -.1, hd: .2, w: -2.7 }), 'h'], [.3, P({ hFx: 40, hFy: -66, lean: -.14, hd: .3, w: -1.8 }), 'h'], [.5, P({ w: -.3 })]] }
 };
 
@@ -39,7 +42,8 @@ class Fighter {
     Object.assign(this, {
       x: this.side ? 200 : -200, y: 0, vx: 0, vy: 0, dir: this.side ? -1 : 1, hp: this.ch.hp, ghost: this.ch.hp, stam: 100, bac: 0, item: null,
       st: 'idle', t: 0, mv: null, did: false, pose: P({}), face: 'n', q: [], cur: nope(), prev: nope(), buf: {}, inv: 0, combo: 0, comboT: 0,
-      buffs: {}, hic: 3, inverted: 0, say: '', sayT: 0, walk: 0, flash: 0, bleed: 0, stamT: 0, dodgeCd: 0, hurtT: 0, noise: rnd(100), launched: false, parried: 0, shown: 0
+      buffs: {}, hic: 3, inverted: 0, say: '', sayT: 0, walk: 0, flash: 0, bleed: 0, stamT: 0, dodgeCd: 0, hurtT: 0, noise: rnd(100), launched: false, parried: 0, shown: 0, zap: 0, seeds: 45, caneT: 0, shockT: 0, line: null, greed: 0, sick: 0, sickT: 0, jet: null, pk: null, pkCd: 0, puttT: 0,
+      item: this.ch.cane ? { type: 'cane', by: this.side } : null
     });
   }
   get eff() { return this.bac * this.ch.tol; }
@@ -49,6 +53,7 @@ class Fighter {
   set(st, t = 0) { this.st = st; this.t = t; this.mv = null; this.did = false; const n = v => Math.atan2(Math.sin(v), Math.cos(v)); this.pose.rot = n(this.pose.rot); this.pose.spin = n(this.pose.spin); }
   speak(s, t = 1.7) { this.say = s; this.sayT = t; }
   buffed(b) { return this.buffs[b] > 0; }
+  get risk() { return pissRisk(this.greed); } // шанс, что в следующей бутылке моча
   power() { return this.ch.dmg * (1 + .11 * this.bac) * (this.buffed('pow') ? 1.35 : 1); }
   armor() { return (1 - Math.min(.05 * this.bac, .25)) * (this.buffed('armor') ? .65 : 1); }
 
@@ -75,15 +80,23 @@ class Fighter {
     for (const k of KEYS) { if (this.cur[k] && !this.prev[k]) this.buf[k] = .15; else this.buf[k] = Math.max(0, (this.buf[k] || 0) - dt); }
 
     this.t += dt; this.noise += dt;
-    for (const k of ['inv', 'sayT', 'flash', 'dodgeCd', 'inverted', 'hurtT', 'flashStam']) this[k] = Math.max(0, (this[k] || 0) - dt);
+    for (const k of ['zap', 'shockT', 'inv', 'sayT', 'flash', 'dodgeCd', 'inverted', 'hurtT', 'flashStam']) this[k] = Math.max(0, (this[k] || 0) - dt);
     for (const k in this.buffs) this.buffs[k] = Math.max(0, this.buffs[k] - dt);
     this.stamT -= dt; if (this.stamT <= 0 && this.st !== 'block') this.stam = Math.min(100, this.stam + 34 * dt);
     this.ghost += (this.hp - this.ghost) * Math.min(1, dt * (this.hurtT > 0 ? 0 : 5));
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0;
-    if (G.phase === 'fight') this.booze(dt, G);
+    if (G.phase === 'fight') { this.booze(dt, G); this.ail(dt, G); }
+    // клюка возвращается к деду
+    if (this.ch.cane && !this.item && G.phase === 'fight' && this.free) { if ((this.caneT += dt) > 3.5) { this.caneT = 0; G.items = G.items.filter(i => !(i.type === 'cane' && i.by === this.side)); this.item = { type: 'cane', by: this.side }; Snd.play('pick'); G.pop(this.x, this.y - 275, 'Клюка вернулась!', '#ffe9a8', 22); } } else if (this.item) this.caneT = 0;
+    // семки на корточках
+    if (this.ch.id === 'lyoha' && this.st === 'crouch' && this.t > .45 && this.seeds > 0 && this.hp < this.ch.hp && G.phase === 'fight') {
+      const n = Math.min(6 * dt, this.seeds, this.ch.hp - this.hp); this.hp += n; this.seeds -= n;
+      if (Math.random() < dt * 9) G.part('husk', this.x + this.dir * 30, this.y - 150, this.dir * rnd(30, 150), rnd(-190, -60), '#2a2024');
+      if ((this.seedT = (this.seedT || 0) - dt) <= 0) { this.seedT = 1.5; G.pop(this.x, this.y - 215, pick(['Щёлк!', 'Тьфу!', 'Семки — сила!']), '#b9e08a', 22); Snd.play('wood'); }
+    }
     if (this.bleed > 0 && G.phase === 'fight') { this.bleed -= dt; this.hp = Math.max(1, this.hp - 1.8 * dt); if (Math.random() < dt * 9) G.part('drop', this.x + rnd(-14, 14), this.y - rnd(90, 160), rnd(-60, 60), rnd(-60, 20), '#b3202e'); }
 
-    const c = this.cur, on = this.grounded, sp = 285 * this.ch.spd * (this.buffed('fast') ? 1.25 : 1);
+    const c = this.cur, on = this.grounded, sp = 285 * this.ch.spd * (this.buffed('fast') ? 1.25 : 1) * (this.sick > 0 ? .78 : 1);
     let target = null, rate = 17, face = 'n', drag = 11;
 
     if (this.st === 'idle' || this.st === 'crouch' || this.st === 'jump') {
@@ -93,6 +106,7 @@ class Fighter {
         this.vx += mx * sp * 4.5 * dt; this.vx = clamp(this.vx, -sp * 1.25, sp * 1.25); drag = .6;
         if (c.d && this.vy > -200) this.vy += 2600 * dt;
         target = this.vy < 60 ? POSE.jump : POSE.fall;
+        if (this.jet && c.u && this.t > .16 && this.vy > -560) { this.set('fly'); this.pk = null; Snd.play('fart'); }
       } else {
         if (c.d && !mx) { if (this.st !== 'crouch') this.set('crouch'); target = POSE.crouch; }
         else if (this.st === 'crouch') this.set('idle');
@@ -111,7 +125,9 @@ class Fighter {
           } else { const b = Math.sin(this.noise * 2.6); target.hy += 3 + b * 2.4; target.hFy += Math.sin(this.noise * 2.1) * 5; target.hBy += Math.cos(this.noise * 2.1) * 4; target.hFx += Math.cos(this.noise * 1.4) * 4; }
         }
       }
-      this.act(foe, G, on, mx);
+      if (this.st !== 'fly') this.act(foe, G, on, mx);
+    } else if (this.st === 'fly') {
+      target = this.fly(dt, foe, G, c, sp); drag = 2.2; rate = 14; face = this.pk ? 'b' : 'w';
     } else if (this.st === 'attack') {
       target = this.runMove(dt, foe, G); rate = 46; face = this.atkFace || 'a'; drag = on ? 7 : .4;
     } else if (this.st === 'block') {
@@ -149,7 +165,7 @@ class Fighter {
     } else if (this.st === 'getup') {
       target = POSE.crouch; rate = 13; this.inv = Math.max(this.inv, .1); if (this.t > .3) this.set('idle');
     } else if (this.st === 'stun') {
-      target = Object.assign({}, POSE.stun, { lean: .15 + Math.sin(this.t * 7) * .16, hd: Math.sin(this.t * 7) * .4 }); face = 'z'; if (this.t > this.stun) this.set('idle');
+      target = Object.assign({}, POSE.stun, { lean: .15 + Math.sin(this.t * 7) * .16, hd: Math.sin(this.t * 7) * .4 }); face = this.shockT > 0 ? 'h' : 'z'; if (this.shockT > 0) { target.hFx = 60 + rnd(-14, 14); target.hBx = -50 + rnd(-14, 14); target.hFy = target.hBy = -36 + rnd(-14, 14); target.lean = rnd(-.14, .14); rate = 60; } if (this.t > this.stun) this.set('idle');
     } else if (this.st === 'stumble') {
       const k = this.t / .55; target = Object.assign({}, POSE.hitLow, { lean: .5 * this.dv, fFx: 10 + Math.cos(this.t * 22) * 44, fBx: 10 - Math.cos(this.t * 22) * 44, hFx: 60, hFy: -30, hBx: -40, hBy: -30 }); this.vx = this.dv * this.dir * 270 * (1 - k * .5); drag = 0; face = 'h'; rate = 24; if (k >= 1) this.set('idle');
     } else if (this.st === 'pass') {
@@ -161,7 +177,7 @@ class Fighter {
     else if (this.st === 'win') { target = Object.assign({}, POSE.crane, { hFy: -44 + Math.sin(this.t * 4) * 8, hBy: -44 - Math.sin(this.t * 4) * 8 }); face = 'w'; rate = 9; }
 
     // физика
-    if (!this.grounded || this.vy < 0) { this.vy += GRAV * dt; }
+    if (this.st !== 'fly' && (!this.grounded || this.vy < 0)) { this.vy += GRAV * dt; }
     this.vx *= Math.exp(-drag * dt);
     this.x += this.vx * dt; this.y += this.vy * dt;
     if (this.y >= 0) {
@@ -188,7 +204,7 @@ class Fighter {
         if (this.item && this.item.empty && ITEMS[this.item.type].bottle) { this.attack('bonk'); return; }
         G.pop(this.x, this.y - 270, this.item ? 'Это не пьют!' : 'Пить нечего!', '#fff6e4', 20);
       }
-      if (use('E')) { if (this.item) return this.attack('toss'); if (G.near(this)) { this.set('pickup'); return; } }
+      if (use('E')) { const n = G.near(this); if (n && ITEMS[n.type].wear) { this.set('pickup'); return; } if (this.item) return this.attack('toss'); if (G.near(this)) { this.set('pickup'); return; } if (this.ch.hook) return this.attack('hook'); }
     } else if (use('E') && this.item) return this.attack('toss');
     const it = this.item, rose = it && it.type === 'rose';
     if (use('H')) {
@@ -205,6 +221,33 @@ class Fighter {
       return this.attack(mx === this.dir ? 'front' : 'jab');
     }
   }
+  // Полёт на ранце: вверх (держать) — парить, лёгкий и сильный удар — блевать, топливо тратится только в воздухе
+  fly(dt, foe, G, c, sp) {
+    const J = this.jet, b = this.buf, use = k => b[k] > 0 && (b[k] = 0, true), mx = (c.r ? 1 : 0) - (c.l ? 1 : 0);
+    if (foe && Math.abs(foe.x - this.x) > 26 && !this.pk) this.dir = foe.x > this.x ? 1 : -1;
+    this.vx = clamp(this.vx + mx * sp * 5 * dt, -sp * 1.1, sp * 1.1);
+    this.vy = lerp(this.vy, clamp((FLY + Math.sin(this.t * 5) * 9 - this.y) * 5, -420, 420), Math.min(1, dt * 9));
+    J.fuel -= dt; this.pkCd -= dt; const ang = this.pose.lean, X = this.x - this.dir * (this.ch.w + 34), Y = this.y - 112;
+    if (Math.random() < dt * 34) G.part('steam', X + rnd(-9, 9), Y, -this.dir * (30 + ang * 60) + rnd(-50, 50), rnd(150, 290), pick(['#c9d98a', '#dfe8b4', '#aebf6a']));
+    if ((this.puttT -= dt) <= 0) { this.puttT = rnd(.11, .2); Snd.play('putt'); }
+    if (J.fuel <= 0) { this.unjet(G, 'Пар кончился!'); this.set('jump', .2); return POSE.fall; }
+    if (use('D') && this.dodgeCd <= 0) { this.dodge(c, G); return null; }
+    if (use('E') && this.item) { G.toss(this); this.pose.hFx = 84; this.pose.hFy = -20; }
+    if (this.pkCd <= 0 && !this.pk) {
+      const H = use('H'), L = !H && use('L'), cost = H ? 30 : 14;
+      if (H || L) {
+        if (this.stam < cost * .5) this.flashStam = .3;
+        else { this.useStam(cost); this.pk = { n: H ? 13 : 5, w: .07, v: { owner: this, max: H ? 3 : 1, n: 0, next: 0, flags: {}, big: H } }; this.pkCd = H ? 1 : .5; Snd.play('puke'); G.pop(this.x + this.dir * 40, this.y - 262, H ? 'Буэ-э-э!' : 'Буэ!', '#c6e05a', H ? 34 : 24); }
+      }
+    }
+    if (this.pk && (this.pk.w -= dt) <= 0) {
+      const aim = foe ? clamp((Math.abs(foe.x - this.x) - 48) / .42, 20, 260) : 90; this.pk.w = .036;
+      G.spit(this, aim, this.pk.v); if (--this.pk.n <= 0) this.pk = null;
+    }
+    if (!c.u) { this.pk = null; this.set('jump', .1); return POSE.fall; }
+    return this.pk ? POSE.puke : POSE.fly;
+  }
+  unjet(G, why) { this.jet = null; this.pk = null; G.part('can', this.x - this.dir * 36, this.y - 150, -this.dir * 170, -260, ''); G.pop(this.x, this.y - 285, why, '#ffe9a8', 26); Snd.play('fart'); }
   dodge(c, G) {
     if (this.stam < 12) { this.flashStam = .3; return; }
     this.useStam(20); const mx = (c.r ? 1 : 0) - (c.l ? 1 : 0);
@@ -219,6 +262,7 @@ class Fighter {
     if (m.dive && t < .12) { this.vy = Math.min(this.vy, 0) * .8; }
     if (m.breath && !F.br && t > m.breath) { F.br = true; Snd.play('burp'); G.gas(this); this.bac = Math.max(0, this.bac - .55); }
     if (m.toss && !F.ts && t > m.toss) { F.ts = true; G.toss(this); }
+    if (m.hook && !F.hk && t > m.hook) { F.hk = true; G.cast(this, foe); }
     if (m.bonk && !F.bk && t > m.bonk) { F.bk = true; G.shards(this.x + this.dir * 14, this.y - 235, ITEMS[this.item.type].glass, 14); Snd.play('glass'); this.item = { type: 'rose', dur: ITEMS.rose.dur, glass: ITEMS[this.item.type].glass }; this.hp = Math.max(1, this.hp - 2); this.stats.broke++; G.pop(this.x, this.y - 290, 'Розочка!', '#8fe0b0', 28); }
     if (!this.did && t >= m.hit[0] && t <= m.hit[1] && foe) {
       const reach = m.weapon && this.item ? 84 + ITEMS[this.item.type].reach : m.weapon ? 96 : m.reach;
@@ -239,12 +283,26 @@ class Fighter {
 
   swallow(G) {
     const it = this.item, T = ITEMS[it.type]; it.empty = true; it.dur = T.dur;
-    this.bac = clamp(this.bac + T.bac, 0, 6); this.hp = Math.min(this.ch.hp + 30, this.hp + T.heal); this.stats.drunk++;
+    if (T.bac > 0) { // рассол всегда честный, а с бухлом как повезёт
+      const bad = Math.random() < this.risk; this.greed = Math.min(4, this.greed + 1); this.stats.drunk++;
+      if (bad) {
+        this.sick = SICK_T; this.sickT = .5; this.stats.piss = (this.stats.piss || 0) + 1; Snd.play('yuck'); this.speak(pick(['Тьфу! Это ж моча!', 'Кто сюда надул?!', 'Тёплое… и не пиво!']), 2.2);
+        G.pop(this.x, this.y - 300, 'Моча!', '#f2e23a', 44); G.granny(pick(['А нечего всё подряд хлестать!', 'Это Мурзик на анализы сдавал!', 'Меру знать надо!'])); return;
+      }
+    } else { this.stats.drunk++; if (this.sick > 0) { this.sick = 0; G.pop(this.x, this.y - 330, 'Отпустило!', '#cfe08a', 24); } }
+    this.bac = clamp(this.bac + T.bac, 0, 6); this.hp = Math.min(this.ch.hp + 30, this.hp + T.heal);
     if (T.buff) { const b = BUFFS[T.buff]; if (T.buff === 'stam') this.stam = 100; else this.buffs[T.buff] = b.time; G.pop(this.x, this.y - 300, b.name + '!', b.col, 30); G.pop(this.x, this.y - 270, b.text, '#fff6e4', 18); Snd.play('buff'); }
     else { this.inverted = 0; G.pop(this.x, this.y - 300, 'Полегчало!', '#cfe08a', 30); Snd.play('buff'); }
     if (T.bac > 0) this.speak(pick(['Ух, зараза!', 'Хорошо пошла!', 'Между первой и второй…', 'Будем!', 'Ну, за дружбу!']));
     if (Math.random() < .5) G.granny(pick(['Опять глушат!', 'Ироды! Дети же смотрят!', 'И мне оставьте!', 'Закусывать надо!']));
     if (this.bac >= 5) { this.set('pass'); this.snore = .7; G.pop(this.x, this.y - 330, 'Перебрал!', '#ea5a3c', 40); G.granny('Готов, голубчик.'); }
+  }
+  // отравление мочой: позеленел, медленнее ходит, понемногу теряет здоровье, но управление не отбирает
+  ail(dt, G) {
+    this.greed = Math.max(0, this.greed - dt / GREED_T); if (this.sick <= 0) return;
+    this.sick = Math.max(0, this.sick - dt); this.hp = Math.max(1, this.hp - 1.7 * dt);
+    if (Math.random() < dt * 7) G.part('stink', this.x + rnd(-34, 34), this.y - rnd(150, 235), rnd(-14, 14), rnd(-70, -35), '#b7d94a');
+    if ((this.sickT -= dt) <= 0) { this.sickT = 1.5; Snd.play('gulp'); this.pose.hy += 9; this.pose.hd += .3; G.pop(this.x + this.dir * 34, this.y - 250, pick(['буль…', 'бурр…', 'мутит…']), '#c6e05a', 20); }
   }
   booze(dt, G) {
     this.bac = Math.max(0, this.bac - .032 * dt); const e = this.eff;
@@ -263,17 +321,28 @@ const human = map => () => { const o = {}; for (const k of KEYS) o[k] = map[k].s
 
 /* ---------- бот ---------- */
 const DIFF = [
-  { name: 'Лёгкий', think: .34, atk: .42, block: .12, dodge: .05, dmg: .75, limit: 1.6 },
-  { name: 'Нормальный', think: .19, atk: .66, block: .38, dodge: .16, dmg: 1, limit: 3.2 },
-  { name: 'Чемпион двора', think: .1, atk: .9, block: .62, dodge: .3, dmg: 1.12, limit: 2.8 }
+  { name: 'Лёгкий', think: .34, atk: .42, block: .12, dodge: .05, dmg: .75, limit: 1.6, risk: .4 },
+  { name: 'Нормальный', think: .19, atk: .66, block: .38, dodge: .16, dmg: 1, limit: 3.2, risk: .2 },
+  { name: 'Чемпион двора', think: .1, atk: .9, block: .62, dodge: .3, dmg: 1.12, limit: 2.8, risk: .08 }
 ];
 const T0 = i => ITEMS[i.type].drink && !i.empty;
 function bot(level) {
-  const D = DIFF[level]; let next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null;
+  const D = DIFF[level]; let next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0;
   const press = k => { pulse[k] = 3; };
   const fn = (f, foe, G) => {
     const o = nope(), dt = 1 / 60; next -= dt; holdT -= dt; if (holdT <= 0) hold = {};
     const dx = foe.x - f.x, dist = Math.abs(dx), to = dx > 0 ? 'r' : 'l', away = dx > 0 ? 'l' : 'r';
+    later = later.filter(l => (l.t -= dt) > 0 || (press(l.k), false));
+    // лечу сам: висеть над соперником и поливать
+    if (f.st === 'fly' || (f.jet && f.st === 'jump' && hold.u)) {
+      o.u = true; const want = f.x + dx - Math.sign(dx || 1) * drift;
+      if (Math.abs(want - f.x) > 26) o[want > f.x ? 'r' : 'l'] = true;
+      if (next <= 0) { next = D.think * rnd(.8, 1.8); drift = rnd(35, 120); if (foe.st !== 'down' && dist < 170 && Math.random() < D.atk) o[f.stam > 45 && Math.random() < .35 ? 'H' : 'L'] = true; if (f.item && ITEMS[f.item.type].thr > 13 && f.item.type !== 'cane' && dist > 150 && Math.random() < .2) o.E = true; }
+      goal = null; return o;
+    }
+    // сверху летит неприятное: закрыться или отпрыгнуть
+    const drop = G.puke.find(p => p.v.owner !== f && p.v !== seenV && p.y < f.y - 190 && Math.abs(p.x + p.vx * .25 - f.x) < 80);
+    if (drop) { seenV = drop.v; const r = Math.random(); if (f.free && f.grounded && r < D.block) { hold = { B: 1 }; holdT = rnd(.45, .7); next = Math.max(next, .4); } else if (f.free && r < D.block + D.dodge * 1.6) { hold = { [Math.random() < .5 ? 'l' : 'r']: 1 }; holdT = .14; press('D'); } }
     // реакция на атаку
     if (foe.st === 'attack' && foe.mv && foe.mv !== seen && dist < 190 && foe.t > .04) {
       seen = foe.mv; const r = Math.random();
@@ -283,11 +352,24 @@ function bot(level) {
     if (next <= 0 && G.phase === 'fight') {
       next = D.think * rnd(.6, 1.5);
       const safe = dist > 230 || ['down', 'pass', 'stun', 'air', 'getup', 'drink'].includes(foe.st), it = f.item, T = it && ITEMS[it.type];
-      const near = G.items.filter(i => !i.owner && i.y > -30).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
+      const near = G.items.filter(i => !i.owner && i.type !== 'jet' && i.y > -30 && (i.type !== 'cane' || i.by === f.side)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
+      const jet = !f.jet && G.items.find(i => i.type === 'jet' && i.y > -30 && Math.abs(i.x - f.x) < 460);
       goal = null;
-      if (it && T.drink && !it.empty && safe && (T.bac < 0 ? f.bac > 2 : f.bac + T.bac < D.limit + 1.1) && Math.random() < .75) press('Q');
+      if (jet && (safe || Math.abs(jet.x - f.x) < dist) && Math.random() < .85) goal = jet;
+      else if (foe.st === 'fly' && dist < 420) { // соперник в воздухе: сбить или уйти из-под струи
+        const r = Math.random();
+        if (it && it.type !== 'rose' && dist > 90 && r < D.atk * .6) press('E');
+        else if (f.ch.hook && !it && dist > 120 && f.stam > 30 && r < .5) press('E');
+        else if (dist < 175 && r < D.atk * .75) { if (!it && dist < 125 && Math.random() < .5) { hold = { u: 1 }; holdT = .1; press('H'); } else { hold = { u: 1, [to]: 1 }; holdT = .2; later.push({ t: .2, k: 'L' }); next = .5; } }
+        else { hold = { [r < .8 ? away : to]: 1 }; holdT = .3; }
+      }
+      else if (f.jet && f.jet.fuel > .8 && f.grounded && f.stam > 40 && dist < 520 && !['down', 'pass'].includes(foe.st) && Math.random() < .5) { hold = { u: 1, [to]: 1 }; holdT = .5; next = .25; }
+      else if (f.ch.id === 'lyoha' && f.seeds > 4 && f.hp < f.ch.hp * .75 && dist > 200 && (safe || Math.random() < .5) && Math.random() < .7) { hold = { d: 1 }; holdT = rnd(.9, 1.6); next = holdT; }
+      else if (f.ch.hook && !it && dist > 190 && dist < 400 && f.stam > 30 && Math.random() < .3) press('E');
+      else if (it && it.type === 'cane' && ((dist > 180 && dist < 460 && Math.random() < .16) || (near && T0(near) && f.bac < 1.4 && dist > 220 && Math.random() < .3))) press('E');
+      else if (it && T.drink && !it.empty && safe && (T.bac < 0 ? f.bac > 2 || f.sick > 1 : f.risk <= D.risk && f.bac + T.bac < D.limit + 1.1) && Math.random() < .75) press('Q');
       else if (it && it.empty && T.bottle && safe && Math.random() < .4 * greed) press('Q');
-      else if (it && dist > 210 && dist < 520 && Math.random() < (it.empty || it.type === 'brick' ? .35 : .05)) press('E');
+      else if (it && dist > 210 && dist < 520 && Math.random() < (it.empty || it.type === 'brick' ? .35 : T.bac > 0 && f.risk > D.risk ? .2 : .05)) press('E');
       else if (!it && near && Math.abs(near.x - f.x) < Math.min(420, dist * .9 + 60) && (ITEMS[near.type].bac < 0 ? f.bac > 1.8 : true) && Math.random() < greed * (T0(near) && f.bac < D.limit ? 1.3 : .8)) { goal = near; }
       else if (dist < 150 + (T ? T.reach * .7 : 0)) {
         if (Math.random() < D.atk) {

@@ -17,7 +17,10 @@ const ITEMS = {
   rose: { name: 'Розочка', dmg: 12, thr: 14, dur: 5, len: 34, stab: true, bleed: true, reach: 16 },
   rebar: { name: 'Арматура', dmg: 13, thr: 17, dur: 7, len: 112, reach: 62, slow: 1.15 },
   branch: { name: 'Ветка', dmg: 10, thr: 10, dur: 5, len: 122, reach: 68, slow: 1.05 },
-  brick: { name: 'Кирпич', dmg: 15, thr: 24, dur: 4, len: 34, reach: 8, slow: 1.1 }
+  cane: { name: 'Клюка', dmg: 9.5, thr: 12, dur: 999, len: 96, reach: 44, slow: 1.05 },
+  rod: { name: 'Спиннинг', dmg: 5, thr: 5, dur: 99, len: 100, reach: 0 },
+  brick: { name: 'Кирпич', dmg: 15, thr: 24, dur: 4, len: 34, reach: 8, slow: 1.1 },
+  jet: { name: 'Пердоранец', wear: true, dmg: 0, thr: 0, dur: 1, len: 0, reach: 0 } // надевается на спину, руки свободны
 };
 const BUFFS = {
   stam: { name: 'Второе дыхание', text: 'Силы восстановлены', col: '#f0b83c' },
@@ -26,7 +29,26 @@ const BUFFS = {
   armor: { name: 'Анестезия', text: 'Урон по тебе −35%', col: '#cfe08a', time: 9 }
 };
 
+// Моча вместо бухла. Каждая выпитая бутылка добавляет 1 к «жадности», за GREED_T секунд единица выветривается.
+// Первая бутылка и редкие глотки безопасны, дальше риск растёт до потолка.
+const GREED_T = 13, SICK_T = 5, FUEL = 5;
+const pissRisk = g => clamp((g - .3) * .32, 0, .6);
+
+// Ранец: баллон с горохом, ремни и два сопла. (0,0) — середина спины, сопла внизу
+function drawJet(c, glow) {
+  c.save(); c.lineJoin = c.lineCap = 'round';
+  const body = () => { c.beginPath(); c.roundRect(-17, -30, 34, 52, 14); };
+  if (glow) { body(); c.strokeStyle = glow; c.lineWidth = 13; c.stroke(); }
+  for (const x of [-10, 10]) { c.beginPath(); c.moveTo(x - 4, 18); c.lineTo(x + 4, 18); c.lineTo(x + 8, 34); c.lineTo(x - 8, 34); c.closePath(); ink(c, '#8d8b94', 2.6); }
+  body(); ink(c, '#d8483a', 3.4);
+  c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.roundRect(-12, -23, 5, 32, 3); c.fill(); c.fillStyle = 'rgba(52,20,62,.25)'; c.beginPath(); c.roundRect(8, -26, 8, 44, 5); c.fill();
+  c.beginPath(); c.roundRect(-6, -39, 12, 10, 3); ink(c, '#f0b03c', 2.4); c.beginPath(); c.moveTo(-9, -40); c.lineTo(9, -40); c.strokeStyle = INK; c.lineWidth = 5; c.stroke();
+  c.save(); c.rotate(-.45); ell(c, 0, -3, 16, 7); ink(c, '#4f8f34', 2.2); for (const x of [-8, 0, 8]) { ell(c, x, -3, 3.8, 3.8); ink(c, '#a9dc5a', 1.4); } c.restore(); // гороховый стручок
+  c.restore();
+}
+
 function drawItem(c, it, glow) {
+  if (it.type === 'jet') return drawJet(c, glow);
   const T = ITEMS[it.type], o = 5;
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
   const bottle = () => {
@@ -40,7 +62,7 @@ function drawItem(c, it, glow) {
     path(); c.strokeStyle = INK; c.lineWidth = o; c.stroke();
     c.globalAlpha = it.empty ? .55 : 1; c.fillStyle = T.glass; c.fill(); c.globalAlpha = 1;
     c.save(); path(); c.clip();
-    if (!it.empty) { c.fillStyle = T.liq; c.fillRect(T.jar ? 6 : 14, -30, 90, 60); }
+    if (!it.empty) { c.fillStyle = it.risk ? '#e6d92e' : T.liq; c.fillRect(T.jar ? 6 : 14, -30, 90, 60); if (it.risk) { c.fillStyle = '#fffbe0'; for (let i = 0; i < 5; i++) { ell(c, 18 + i * 8 % 30, (i % 2 ? 5 : -5), 2 + i % 3, 2 + i % 3); c.fill(); } } }
     if (it.type === 'brine' && !it.empty) { for (const [x, y, a] of [[16, -8, .4], [27, 6, 1.3], [15, 9, 0]]) { ell(c, x, y, 9, 4.6, a); c.fillStyle = '#5d7d2a'; c.fill(); } }
     const lx = T.jar ? 12 : 26, lw = T.jar ? 17 : 19;
     c.fillStyle = T.label; c.fillRect(lx, T.jar ? -14 : -30, lw, T.jar ? 28 : 60);
@@ -66,6 +88,14 @@ function drawItem(c, it, glow) {
     line(); c.strokeStyle = INK; c.lineWidth = 13; c.stroke(); c.strokeStyle = '#6e4a33'; c.lineWidth = 7.6; c.stroke();
     c.strokeStyle = '#a3785272'; c.lineWidth = 2; c.stroke();
     for (const [x, y, a] of [[76, -28, -.8], [92, 20, .7], [102, -9, -.1]]) { ell(c, x, y, 9, 4.6, a); ink(c, '#d98a2c', 2); }
+  } else if (it.type === 'cane') {
+    const line = () => { c.beginPath(); c.moveTo(-8, -17); c.quadraticCurveTo(-24, -16, -22, -4); c.quadraticCurveTo(-18, 1, -6, 0); c.lineTo(88, 0); };
+    if (glow) { line(); c.strokeStyle = glow; c.lineWidth = 15; c.stroke(); }
+    line(); c.strokeStyle = INK; c.lineWidth = 11.5; c.stroke(); c.strokeStyle = '#a5662f'; c.lineWidth = 6.6; c.stroke(); c.strokeStyle = 'rgba(255,226,170,.5)'; c.lineWidth = 2; c.stroke();
+    c.beginPath(); c.roundRect(80, -6, 14, 12, 3); ink(c, '#3a2c34', 2.4);
+  } else if (it.type === 'rod') {
+    c.beginPath(); c.moveTo(-26, 2); c.quadraticCurveTo(50, 0, 100, -14); c.strokeStyle = INK; c.lineWidth = 8; c.stroke(); c.strokeStyle = '#4fa08a'; c.lineWidth = 4; c.stroke();
+    c.strokeStyle = '#c9a06a'; c.lineWidth = 6; c.beginPath(); c.moveTo(-26, 2); c.lineTo(4, 1); c.stroke(); ell(c, 14, 10, 8, 8); ink(c, '#d9dde2', 2.4);
   } else if (it.type === 'brick') {
     c.beginPath(); c.roundRect(-14, -12, 50, 24, 3); if (glow) { c.strokeStyle = glow; c.lineWidth = 12; c.stroke(); }
     ink(c, '#b5523a', 3.4); c.fillStyle = 'rgba(255,220,180,.25)'; c.fillRect(-11, -9, 44, 5); c.fillStyle = 'rgba(40,10,30,.4)';

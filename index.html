@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
-<meta name="claude:search" content="Браузерный 2D-файтинг один на один: уличные алкаши дерутся в стиле кунг-фу во дворе хрущёвки. Игрок бьёт руками и ногами, подбирает бутылки, пьёт, получает бонусы и пьяные помехи, бьёт арматурой, веткой и розочкой. Есть бот и режим на двоих за одной клавиатурой. Drunken fighting game, пародия на Street Fighter и Mortal Kombat.">
+<meta name="claude:search" content="Браузерный 2D-файтинг один на один: уличные алкаши дерутся в стиле кунг-фу во дворе хрущёвки. Игрок бьёт руками и ногами, подбирает бутылки, пьёт, получает бонусы и пьяные помехи, бьёт арматурой, веткой и розочкой. Есть бот, турнир на 16 бойцов и режим на двоих за одной клавиатурой. Drunken fighting game, пародия на Street Fighter и Mortal Kombat.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600&family=Russo+One&display=swap" rel="stylesheet">
@@ -36,10 +36,10 @@ small{display:block;font-size:14px;color:#dcc3bd;margin-top:18px;max-width:34em}
 #cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #cards button{padding:0;background:#6d3460;display:flex;flex-direction:column;position:relative;overflow:hidden}
 #cards button:hover,#cards button:focus-visible{background:var(--beer)}
-#cards canvas{width:100%;aspect-ratio:1/1.12;background:linear-gradient(#c65a5a,#f2995c)}
-#cards span{padding:10px 13px 13px;font:15px/1.35 Rubik,sans-serif}
+#cards canvas{width:100%;height:clamp(110px,21vh,200px);object-fit:cover;background:linear-gradient(#c65a5a,#f2995c)}
+#cards span{padding:7px 12px 9px;font:14px/1.3 Rubik,sans-serif}
 #cards b{display:block;font:400 20px/1.15 "Russo One",sans-serif;margin-bottom:3px}
-#cards i{font-style:normal;display:block;margin-bottom:6px;opacity:.85}
+#cards i{font-style:normal;display:block;margin-bottom:3px;opacity:.85}
 #cards em{position:absolute;top:8px;left:8px;font:400 15px "Russo One",sans-serif;background:var(--red);padding:4px 10px;color:var(--cream)}
 .row{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:18px}
 .keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 44px}
@@ -53,6 +53,28 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 #pause nav,#over nav{width:100%}
 #sum{display:grid;grid-template-columns:1fr auto auto;gap:7px 26px;margin:0 0 22px;font-size:17px}
 #sum b{font:400 19px "Russo One",sans-serif;text-align:right}
+#b-fight{background:var(--red);border-color:var(--red)}
+#b-fight:hover,#b-fight:focus-visible{background:var(--beer);border-color:var(--beer)}
+.scroll{overflow-x:auto}
+#net{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:26px;min-width:880px}
+#net>div{display:flex;flex-direction:column}
+#net h3{font-size:18px;color:var(--beer);margin-bottom:6px;text-align:center}
+#net section{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:5px}
+.duel{background:var(--ink);border:2px solid #5c2f58}
+.duel.me{border-color:var(--beer)}
+.duel p{margin:0;display:flex;align-items:center;gap:8px;height:clamp(24px,3.7vh,32px);font-size:14px;padding-right:9px;overflow:hidden}
+.duel p+p{border-top:1px solid #5c2f58}
+.duel img{width:36px;height:32px;flex:none;object-fit:cover;background:#8a4562}
+.duel span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.duel .you span{color:var(--beer);font-weight:600}
+.duel .out{opacity:.45}
+.duel b{font:400 16px "Russo One",sans-serif}
+#champ{background:linear-gradient(#3a1f4a,#c65a5a 60%,#f2995c)}
+#champ canvas{position:fixed;inset:0;width:100%;height:100%}
+#champ>div{position:relative;margin:auto auto 0;padding:22px;text-align:center}
+#champ h2{font-size:clamp(42px,8vw,96px);line-height:1;color:var(--beer);text-shadow:0 3px 0 var(--red),0 7px 0 var(--ink)}
+#champ p{margin:12px 0 0;font-size:18px;background:rgba(29,17,24,.8);padding:7px 16px}
+#champ .row{justify-content:center}
 @media(max-width:760px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.keys{grid-template-columns:minmax(0,1fr)}#menu{background:rgba(42,22,44,.82)}}
 </style>
 </head>
@@ -64,6 +86,7 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
   <p>Двор, осень, получка. Дерись руками и ногами, подбирай бутылки и пей: чем больше выпил, тем сильнее бьёшь и тем хуже понимаешь, где лево.</p>
   <nav>
     <button id="b-solo">Против бота</button>
+    <button id="b-cup">Турнир двора</button>
     <button id="b-duo">Вдвоём за клавиатурой</button>
     <button id="b-keys">Управление и напитки</button>
     <button id="b-mute"></button>
@@ -78,6 +101,14 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
   <div class="row" id="diff"></div>
   <div class="row"><button id="b-back">Назад</button></div>
 </section>
+
+<section class="screen panel" id="cup">
+  <h2 id="cup-t">Турнир двора</h2>
+  <div class="scroll"><div id="net"></div></div>
+  <div class="row"><button id="b-fight">В бой</button><button id="b-newcup">Новый турнир</button><button id="b-cupmenu">В меню</button></div>
+</section>
+
+<section class="screen" id="champ"><canvas id="party"></canvas><div><h2>Чемпион двора!</h2><p id="champ-p"></p><div class="row"><button id="b-net">Сетка турнира</button><button id="b-cagain">Новый турнир</button><button id="b-cmenu">В меню</button></div></div></section>
 
 <section class="screen panel" id="help">
   <h2>Управление и напитки</h2>

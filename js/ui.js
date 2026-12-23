@@ -4,7 +4,7 @@
   const $ = i => document.getElementById(i);
   let mode = 'solo', picks = [], diff = store.get('diff', 1), last = null, helpFrom = 'menu', cur = 'menu';
   const show = id => { cur = id; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); if (id) { const b = $(id).querySelector('button'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
-  const demo = () => { const a = Math.random() * 4 | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * 3 | 0)) % 4 }); };
+  const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
   // --- настройки ---
@@ -15,48 +15,90 @@
   $('b-mute').onclick = $('b-pmute').onclick = mute; $('b-soft').onclick = $('b-psoft').onclick = soft; labels();
 
   // --- карточки бойцов ---
-  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="426"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk}</span></button>`).join('');
+  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk}</span></button>`).join('');
   const cardCv = [...document.querySelectorAll('#cards canvas')];
   const drawCards = t => cardCv.forEach((cv, i) => {
-    const c = cv.getContext('2d'), hot = cv.parentNode.matches(':hover,:focus-visible'), p = Object.assign({}, hot ? POSE.crane : i % 2 ? POSE.drunk : POSE.guard); c.clearRect(0, 0, 380, 426);
-    c.fillStyle = 'rgba(29,17,24,.35)'; ell(c, 180, 400, 110, 15); c.fill(); c.save(); c.translate(172, 398); c.scale(1.32, 1.32);
+    const c = cv.getContext('2d'), hot = cv.parentNode.matches(':hover,:focus-visible'), p = Object.assign({}, hot ? POSE.crane : i % 2 ? POSE.drunk : POSE.guard); c.clearRect(0, 0, 380, 270);
+    c.fillStyle = 'rgba(29,17,24,.35)'; ell(c, 190, 256, 80, 9); c.fill(); c.save(); c.translate(182, 256); c.scale(.8, .8);
     p.hy += Math.sin(t * 2.4 + i) * 3; p.hFy += Math.sin(t * 2 + i) * 6; p.hBy += Math.cos(t * 2 + i) * 6; drawFighter(c, picks.length === 1 && picks[0] === i ? twin(CHARS[i]) : CHARS[i], p, { t: t + i, bac: hot ? 2 : .8, face: hot ? 'w' : 'n', openF: true, openB: true }); c.restore();
   });
-  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : 'Выбери бойца'; $('diff').style.display = m === 'solo' ? '' : 'none'; document.querySelectorAll('#cards em').forEach(e => e.remove()); show('select'); };
+  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : 'Выбери бойца'; $('diff').style.display = m === 'duo' ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); show('select'); };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
+    if (mode === 'cup') { newCup(i); return; }
     picks.push(i); const e = document.createElement('em'); e.textContent = picks.length === 1 ? (mode === 'duo' ? 'Игрок 1' : 'Ты') : (mode === 'duo' ? 'Игрок 2' : 'Соперник'); if (picks.length < 2) { $('c' + i).append(e); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
     begin({ mode, p1: picks[0], p2: picks[1], diff });
   });
   const begin = o => { last = o; Snd.init(); show(null); G.start(o); };
-  const drawDiff = () => { $('diff').innerHTML = '<span>Соперник:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { diff = i; store.set('diff', i); drawDiff(); $('d' + i).focus(); }); };
+  const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { diff = i; store.set('diff', i); drawDiff(); $('d' + i).focus(); }); };
   drawDiff();
 
   // --- справка ---
   const T = (h, rows) => `<div><h3>${h}</h3>${rows.map(([a, b]) => `<p><span>${a}</span><span>${b}</span></p>`).join('')}</div>`, k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ');
   $('keys').innerHTML = T('Один игрок и игрок 1', [['Влево, вправо', k('A D')], ['Прыжок', k('W')], ['Присесть', k('S')], ['Лёгкий удар', k('J')], ['Сильный удар', k('K')], ['Уворот', k('L')], ['Блок, держать', k('Shift')], ['Поднять, а с предметом в руке — бросить', k('I')], ['Выпить, из пустой сделать розочку', k('U')], ['Пауза', k('Esc')]])
     + T('Игрок 2', [['Движение', k('← →')], ['Прыжок, присесть', k('↑ ↓')], ['Лёгкий удар', k('[') + ' или ' + k('Num1')], ['Сильный удар', k(']') + ' или ' + k('Num2')], ['Уворот', k('\\') + ' или ' + k('Num3')], ['Блок', 'правый ' + k('Shift') + ' или ' + k('Num0')], ['Поднять, бросить', k("'") + ' или ' + k('Num4')], ['Выпить', k('Enter') + ' или ' + k('Num5')]])
-    + T('Удары зависят от положения', [['Стоя: серия из трёх', k('J J J')], ['На ходу: прямой ногой', k('D') + ' + ' + k('J')], ['Сидя: подсечка', k('S') + ' + ' + k('J')], ['В прыжке: удар ногой', k('W') + ' ' + k('J')], ['Стоя: вертушка', k('K')], ['На ходу: двойная ладонь', k('D') + ' + ' + k('K')], ['Апперкот с подскоком', k('W') + ' + ' + k('K')], ['В прыжке: пике ногой', k('W') + ' ' + k('K')], ['Сидя и от 0,8‰: перегар', k('S') + ' + ' + k('K')], ['Блок в последний миг', 'перехват']])
+    + T('Удары зависят от положения', [['Стоя: серия из трёх', k('J J J')], ['На ходу: прямой ногой', k('D') + ' + ' + k('J')], ['Сидя: подсечка', k('S') + ' + ' + k('J')], ['В прыжке: удар ногой', k('W') + ' ' + k('J')], ['Стоя: вертушка', k('K')], ['На ходу: двойная ладонь', k('D') + ' + ' + k('K')], ['Апперкот с подскоком', k('W') + ' + ' + k('K')], ['В прыжке: пике ногой', k('W') + ' ' + k('K')], ['Сидя и от 0,8‰: перегар', k('S') + ' + ' + k('K')], ['Блок точно под удар', 'урона нет совсем'], ['Блок чуть раньше', 'урона почти нет']])
+    + T('Приколы новых бойцов', [['Лёха Семечка', 'держи ' + k('S') + ' — лечится'], ['Дед Захар', k('I') + ' — кинуть клюку, вернётся сама'], ['Вован Электрик', k('K') + ' без оружия — удар током'], ['Кузьмич Рыбак', k('I') + ' без предмета — спиннинг']])
+    + T('Пердоранец', [['Надеть, когда лежит рядом', k('I')], ['Лететь, пока есть пар', 'держи ' + k('W')], ['Плюнуть рвотой вниз', k('J') + ' в полёте'], ['Залп посильнее', k('K') + ' в полёте'], ['Приземлиться', 'отпусти ' + k('W')], ['Игрок 2', k('↑') + ' и ' + k('[ ]')], ['Защита от рвоты', 'блок или уворот'], ['Сбить летуна', 'прыжок с ударом, ' + k('W') + ' + ' + k('K') + ', бросок']])
+    + T('Моча вместо бухла', [['Пьёшь редко', 'риска нет'], ['Пьёшь подряд', 'риск растёт до 60%'], ['Подождать 13 секунд', 'минус одна бутылка'], ['Где смотреть риск', 'жёлтая полоска под здоровьем'], ['Отравился', '5 секунд: медленнее, −8 здоровья'], ['Противоядие', 'рассол, он всегда честный']])
     + T('Что в бутылках', [['Пиво', '+0,45‰, выносливость'], ['Портвейн', '+0,8‰, скорость'], ['Водка', '+1,1‰, урон'], ['Самогон', '+1,6‰, крепкая шкура'], ['Рассол', '−2,2‰, трезвит'], ['От 1‰', 'задержка рук, икота'], ['От 1,6‰', 'пьяный мастер: сам уворачивается'], ['От 3‰', 'путает лево и право'], ['От 4‰', 'приходит белочка'], ['От 5‰', 'падает спать']]);
 
   // --- переходы ---
   const go = f => () => { Snd.init(); Snd.play('ok'); f(); };
-  $('b-solo').onclick = go(() => openSelect('solo')); $('b-duo').onclick = go(() => openSelect('duo'));
+  $('b-solo').onclick = go(() => openSelect('solo')); $('b-cup').onclick = go(() => { if (cup) openCup(); else openSelect('cup'); }); $('b-duo').onclick = go(() => openSelect('duo'));
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
   $('b-hback').onclick = go(() => show(helpFrom)); $('b-back').onclick = go(() => show('menu'));
   const resume = () => { Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { demo(); show('menu'); });
   $('b-again').onclick = go(() => begin(last)); $('b-pick').onclick = go(() => { demo(); openSelect(mode); });
   G.onEnd = w => {
-    const [a, b] = G.f; $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.id === 'zina' ? 'победила' : 'победил'}`;
+    const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
-    $('sum').innerHTML = r('', f => f.ch.name) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
+    $('sum').innerHTML = r('', f => f.ch.name) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
   };
+
+  // --- турнир: 16 бойцов (восемь и их двойники), 1/8 → 1/4 → полуфинал → финал ---
+  const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], LEVELS = [[0, 0, 1, 1], [0, 1, 1, 2], [1, 2, 2, 2]], BOOST = [1, 1, 1.05, 1.15];
+  let cup = store.get('cup', null), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
+  if (cup && !(cup.net && cup.net[0] && cup.net[0].length === 8)) cup = null;
+  const saveCup = () => store.set('cup', cup), winner = m => m[2] > m[3] ? m[0] : m[1], mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
+  const pairs = a => { const r = []; for (let i = 0; i < a.length; i += 2) r.push([a[i], a[i + 1], 0, 0]); return r; };
+  const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [pairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
+  const rest = () => { for (const m of cup.net[cup.stage]) if (m[2] + m[3] === 0) { const s = Math.random() < .5, l = Math.random() < .45 ? 1 : 0; m[2] = s ? 2 : l; m[3] = s ? l : 2; } }; // остальные бои — жребий
+  const advance = () => { rest(); const w = cup.net[cup.stage].map(winner); if (w.length === 1) cup.champ = w[0]; else { cup.stage++; cup.net.push(pairs(w)); } };
+  const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
+  const openCup = () => {
+    const over = cup.out || cup.champ !== null, m = over ? null : mine(), foe = m && (m[0] === cup.me ? m[1] : m[0]);
+    $('cup-t').textContent = cup.champ === cup.me ? 'Турнир выигран!' : cup.out ? `Вылет: ${cup.outAt}. Чемпион — ${who(cup.champ).name}` : `${STAGE[cup.stage]}: против тебя ${who(foe).name}`;
+    $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && winner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
+    $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup');
+  };
+  const cupEnd = (won, a, b) => {
+    const m = mine(), me = m[0] === cup.me ? 2 : 3; m[me] = a.wins; m[5 - me] = b.wins; for (const k of ['drunk', 'hits', 'broke']) cup.stats[k] += a.stats[k];
+    if (won) { advance(); if (cup.champ === cup.me) { store.set('titles', store.get('titles', 0) + 1); saveCup(); demo(); openChamp(); return; } }
+    else { cup.out = true; cup.outAt = STAGE[cup.stage]; while (cup.champ === null) advance(); }
+    saveCup(); demo(); openCup();
+  };
+  const openChamp = () => { const s = cup.stats, t = store.get('titles', 1); $('champ-p').textContent = `${who(cup.me).name}: 4 боя, 4 победы. Выпито бутылок: ${s.drunk}, попаданий: ${s.hits}, разбито посуды: ${s.broke}. Титулов всего: ${t}.`; show('champ'); Snd.play('cheer'); };
+  const conf = Array.from({ length: 90 }, () => [Math.random(), Math.random(), .05 + Math.random() * .12, Math.random() * TAU, pick(['#f0b03c', '#c8323a', '#8fd3ee', '#fff3dc', '#5fb06a'])]);
+  const drawParty = t => {
+    const cv = $('party'), W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1); if (cv.width !== (W * d | 0) || cv.height !== (H * d | 0)) { cv.width = W * d; cv.height = H * d; } const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
+    const k = Math.min(H * .5 / 300, W / 420), fl = H * .57, x = W / 2; c.save(); c.translate(x, fl - 160 * k); for (let i = 0; i < 16; i++) { c.rotate(TAU / 16); c.beginPath(); c.moveTo(0, 0); c.lineTo(-W * .1, -W); c.lineTo(W * .1, -W); c.fillStyle = `rgba(255,224,150,${.1 + .04 * Math.sin(t * 2 + i)})`; c.fill(); } c.restore();
+    c.save(); c.translate(x, fl); c.scale(k, k); c.lineJoin = 'round';
+    for (const [i, s] of [[-1, 1], [1, 2]]) { c.beginPath(); c.rect(i * 105 - 50, 34 - s * 4, 100, 80); ink(c, '#7a5a72', 4); } c.beginPath(); c.rect(-58, 0, 116, 120); ink(c, '#c8323a', 4); c.font = '46px ' + DISPLAY; c.textAlign = 'center'; c.fillStyle = '#fff3dc'; c.fillText('1', 0, 52);
+    const p = Object.assign({}, POSE.guard, { lean: -.06, fFx: 20, fBx: -20, hFx: 34, hFy: -78 + Math.sin(t * 4) * 5, hBx: -56, hBy: -52 + Math.cos(t * 4) * 7 }), o = { t, bac: 2, face: 'w', openB: true }; drawFighter(c, who(cup.me), p, o);
+    const [hx, hy] = o.hand; c.save(); c.translate(hx, hy - 6); c.rotate(Math.sin(t * 4) * .06); // кубок — золотая пивная кружка
+    c.beginPath(); c.moveTo(25, -52); c.quadraticCurveTo(52, -52, 46, -28); c.quadraticCurveTo(42, -12, 23, -14); c.strokeStyle = INK; c.lineWidth = 13; c.stroke(); c.strokeStyle = '#f0b03c'; c.lineWidth = 7; c.stroke();
+    c.beginPath(); c.moveTo(-28, -62); c.lineTo(28, -62); c.lineTo(23, 0); c.lineTo(-23, 0); c.closePath(); ink(c, '#f0b03c', 4); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-18, -54, 6, 46); c.beginPath(); for (const q of [-22, -8, 8, 22]) c.arc(q, -64, 11, Math.PI, 0); c.lineTo(30, -58); c.lineTo(-30, -58); c.closePath(); ink(c, '#fff8e8', 3.4); c.restore(); c.restore();
+    for (const q of conf) { const y = (q[1] + t * q[2]) % 1 * H, X = q[0] * W + Math.sin(t * 2 + q[3]) * 16; c.save(); c.translate(X, y); c.rotate(t * 2 + q[3]); c.fillStyle = q[4]; c.fillRect(-5, -3, 10, 6 * Math.cos(t * 5 + q[3])); c.restore(); }
+  };
+  $('b-fight').onclick = go(() => { const m = mine(), foe = m[0] === cup.me ? m[1] : m[0]; begin({ mode: 'cup', p1: cup.me, p2: foe, diff: LEVELS[cup.diff][cup.stage], stage: STAGE[cup.stage], boost: BOOST[cup.stage] }); });
+  $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(() => openCup());
 
   // --- клавиатура ---
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') show(helpFrom); else if (cur === 'select') show('menu'); return; }
+      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') show(helpFrom); else if (cur === 'select' || cur === 'cup' || cur === 'champ') show('menu'); return; }
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir) { const b = [...$(cur).querySelectorAll('button')].filter(x => x.offsetParent), i = b.indexOf(document.activeElement); b[(i + dir + b.length) % b.length].focus(); Snd.play('ui'); e.preventDefault(); }
       return;
@@ -77,7 +119,7 @@
     requestAnimationFrame(loop); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
     if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { G.step(DT); acc -= DT; } }
     if (cur !== 'help' || helpFrom !== 'menu') G.render(G.paused ? 0 : dt);
-    if (cur === 'select') drawCards(now / 1000);
+    if (cur === 'select') drawCards(now / 1000); if (cur === 'champ') drawParty(now / 1000);
   };
   requestAnimationFrame(loop);
 }

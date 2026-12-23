@@ -34,7 +34,7 @@ const CHARS = [
   {
     id: 'mihalych', name: 'Михалыч', style: 'Железная тельняшка',
     perk: 'Арматура, ветка и кирпич бьют на 25% больнее',
-    hp: 100, spd: 1, dmg: 1.1, tol: 1, wpn: 1.25, thr: 1,
+    hp: 100, spd: 1, dmg: 1.07, tol: 1, wpn: 1.25, thr: 1,
     skin: '#d18f70', top: '#eef0ee', legs: '#5d6642', shoe: '#2d2526', hair: '#8d8b8b',
     w: 27, belly: 9, arm: 1.2, leg: 1.05, L: 84, torso: 'telnyashka', shoes: 'boots',
     lines: ['Никто кроме нас!', 'Равняйсь! Смирно!', 'Я служил, сынок!', 'Упал, отжался!']
@@ -42,18 +42,50 @@ const CHARS = [
   {
     id: 'senya', name: 'Сеня Теплотрасса', style: 'Монастырь у бойлерной',
     perk: 'Закалён: минусы от алкоголя слабее на 40%',
-    hp: 100, spd: 1.06, dmg: 1.04, tol: .6, wpn: 1, thr: 1,
+    hp: 106, spd: 1.06, dmg: 1.04, tol: .6, wpn: 1, thr: 1,
     skin: '#c98d6f', top: '#7a5a40', legs: '#4b4550', shoe: '#5b3b29', hair: '#8f7a63',
     w: 22, belly: 4, arm: .98, leg: .92, L: 82, torso: 'coat', shoes: 'boots',
     lines: ['Есть чё мелочью?', 'Это моя лавочка!', 'Ом-м-м… ик!', 'Я познал дзен… и портвейн']
   },
   {
     id: 'zina', name: 'Тётя Зина', style: 'Тапок дракона',
-    perk: 'Быстрая. Брошенные предметы бьют на 40% больнее',
+    fem: true, perk: 'Быстрая. Брошенные предметы бьют на 40% больнее',
     hp: 98, spd: 1.14, dmg: 1.04, tol: 1, wpn: 1, thr: 1.4,
     skin: '#e8ab8f', top: '#b8396a', legs: '#c98b78', shoe: '#e0b040', hair: '#b5472a',
     w: 23, belly: 14, arm: .98, leg: .95, L: 76, torso: 'robe', shoes: 'slippers',
     lines: ['Где зарплата, ирод?!', 'Я тебе покажу рыбалку!', 'Опять нажрался!', 'Участковому позвоню!']
+  },
+  {
+    id: 'lyoha', name: 'Лёха Семечка', style: 'Школа корточек',
+    perk: 'Сидит на корточках (S) — лузгает семки и лечится',
+    hp: 110, spd: 1.08, dmg: 1.07, tol: 1, wpn: 1, thr: 1,
+    skin: '#e0a27e', top: '#1f2f63', legs: '#1f2f63', shoe: '#e8e4dc', hair: '#5a4332', hat: '#5b5f55',
+    w: 23, belly: 4, arm: 1, leg: .95, L: 80, torso: 'track', shoes: 'sneakers',
+    lines: ['Есть чё? А если найду?', 'Э, слышь, сюда иди!', 'Семки есть?', 'Ты с какого района?']
+  },
+  {
+    id: 'zahar', name: 'Дед Захар', style: 'Клюка мудрости',
+    perk: 'Клюка всегда при нём: бросил — сама вернётся в руку',
+    hp: 101, spd: .95, dmg: 1.02, tol: .8, wpn: 1, thr: 1, cane: true,
+    skin: '#dba58c', top: '#5d6350', legs: '#4a3f45', shoe: '#6a6660', hair: '#ece8e0', hat: '#b23a48',
+    w: 24, belly: 8, arm: 1.05, leg: .96, L: 76, torso: 'vatnik', shoes: 'boots',
+    lines: ['Вот в наше время дрались!', 'Молокосос!', 'Я ещё ого-го!', 'Уступи место, хамло!']
+  },
+  {
+    id: 'vovan', name: 'Вован Электрик', style: 'Двести двадцать',
+    perk: 'Сильный удар без оружия бьёт током раз в 7 секунд',
+    hp: 105, spd: 1.02, dmg: 1.05, tol: 1, wpn: 1, thr: 1, shock: true,
+    skin: '#d99c7c', top: '#2f6a9a', legs: '#2f6a9a', shoe: '#3a2c2a', hair: '#33262a', hat: '#f08a24',
+    w: 25, belly: 12, arm: 1.08, leg: 1, L: 81, torso: 'overall', shoes: 'boots',
+    lines: ['Не влезай — убью!', 'Фаза, ноль и в глаз!', 'Ща заземлю!', 'Кто пробки выкрутил?!']
+  },
+  {
+    id: 'kuzmich', name: 'Кузьмич Рыбак', style: 'Подсекающая щука',
+    perk: 'Пустыми руками (I) кидает спиннинг и тащит соперника к себе',
+    hp: 102, spd: .97, dmg: 1.02, tol: .85, wpn: 1, thr: 1, hook: true,
+    skin: '#cf8e6c', top: '#7c7a48', legs: '#4c5a3e', shoe: '#2f4a3c', hair: '#b0622e', hat: '#c9b98a',
+    w: 26, belly: 17, arm: 1.08, leg: 1.04, L: 80, torso: 'vest', shoes: 'boots',
+    lines: ['Во-от такая щука была!', 'Клюёт!', 'Тихо! Рыбу распугаешь!', 'За рыбалку!']
   }
 ];
 
@@ -62,9 +94,14 @@ const TWINS = {
   tolik: { name: 'Двойник Толика', top: '#2f9c8c', legs: '#7a2338', shoe: '#e0a030', hair: '#c9a24a' },
   mihalych: { name: 'Двойник Михалыча', stripe: '#d0302f', hat: '#a32a30', legs: '#39406e', shoe: '#6b4427', hair: '#4a3a34' },
   senya: { name: 'Двойник Сени', top: '#3d7088', legs: '#7a6a3a', shoe: '#2d2a38', scarf: '#efc03a', hat: '#a5482f', hair: '#c9c2b8' },
-  zina: { name: 'Сестра Зины', top: '#23877f', legs: '#c98b78', shoe: '#c8323a', hair: '#40304e' }
+  zina: { name: 'Сестра Зины', top: '#23877f', legs: '#c98b78', shoe: '#c8323a', hair: '#40304e' },
+  lyoha: { name: 'Двойник Лёхи', top: '#a3262f', legs: '#a3262f', shoe: '#2a2a30', hat: '#2b2b33', hair: '#c2a068' },
+  zahar: { name: 'Двойник Захара', top: '#3f5a78', legs: '#5a4a34', shoe: '#3a2c2a', hat: '#2f8a5a', hair: '#8f8a88' },
+  vovan: { name: 'Двойник Вована', top: '#c9582c', legs: '#c9582c', shoe: '#2d2a38', hat: '#e8e4dc', hair: '#a5482f' },
+  kuzmich: { name: 'Двойник Кузьмича', top: '#8a3f3a', legs: '#4a4658', shoe: '#6b4427', hat: '#5f7a52', hair: '#d8d2c8' }
 };
 const twin = ch => Object.assign({}, ch, TWINS[ch.id]);
+const who = n => n < CHARS.length ? CHARS[n] : twin(CHARS[n - CHARS.length]); // 0–7 бойцы, 8–15 их двойники
 
 /* ---------- позы ---------- */
 const BASE = {
@@ -96,6 +133,9 @@ const POSE = {
   crane: P({ hy: -6, lean: 0, fFx: 16, fFy: -74, fBx: 0, aF: .5, hFx: 62, hFy: -44, hBx: -62, hBy: -44 }),
   tuck: P({ hy: 22, lean: 1.0, hd: .7, fFx: 34, fFy: -26, fBx: 12, fBy: -20, hFx: 28, hFy: 40, hBx: 22, hBy: 44, w: .3 }),
   limbo: P({ hx: 14, hy: 34, lean: -1.12, hd: .4, fFx: 46, fBx: -8, hFx: -8, hFy: 46, hBx: -44, hBy: 30 }),
+  // полёт на ранце: ноги болтаются, корпус наклонён вниз
+  fly: P({ hy: -4, lean: .34, hd: .12, fFx: 14, fFy: -34, fBx: -34, fBy: -44, aF: .5, aB: .9, hFx: 46, hFy: 6, hBx: -34, hBy: 10 }),
+  puke: P({ hx: -8, hy: -8, lean: .86, hd: .3, fFx: -4, fFy: -40, fBx: -48, fBy: -56, aF: .7, aB: 1, hFx: 10, hFy: 52, hBx: -40, hBy: 20 }),
   pickup: P({ hy: 52, lean: .85, hd: -.3, fFx: 44, hFx: 34, hFy: 66, hBx: -20, hBy: 20, w: .1 })
 };
 
@@ -128,6 +168,10 @@ function limb(c, p, r, cols, dark) {
 const ell = (c, x, y, rx, ry, a = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, TAU); };
 function ink(c, fill, lw = 2.6) { if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = INK; c.lineWidth = lw; c.stroke(); }
 
+// отравился: зелёное лицо
+const _sick = {};
+const sickly = ch => _sick[ch.name] || (_sick[ch.name] = Object.assign({}, ch, { skin: '#9dc65a' }));
+
 /* ---------- голова ---------- */
 function drawHead(c, ch, face, t, bac) {
   const s = ch.skin, red = clamp(bac / 4, 0, 1);
@@ -146,7 +190,7 @@ function drawHead(c, ch, face, t, bac) {
   c.save(); c.clip();
   c.fillStyle = shade(s, .76); c.globalAlpha = .75; ell(c, -20, 8, 16, 34, .2); c.fill();
   c.globalAlpha = 1;
-  if (ch.id === 'tolik' || ch.id === 'mihalych') { // щетина
+  if (['tolik', 'mihalych', 'lyoha', 'vovan', 'kuzmich'].includes(ch.id)) { // щетина
     c.fillStyle = 'rgba(70,52,60,.36)';
     c.beginPath(); c.moveTo(-16, 6); c.quadraticCurveTo(0, 14, 8, 9); c.quadraticCurveTo(20, 6, 30, 12); c.lineTo(28, 36); c.lineTo(-20, 36); c.fill();
   }
@@ -232,6 +276,39 @@ function drawHead(c, ch, face, t, bac) {
     c.beginPath(); c.moveTo(14, -36); c.quadraticCurveTo(38, -52, 42, -34 + fl); c.quadraticCurveTo(34, -24, 22, -24); c.closePath(); ink(c, '#5a4334');
     c.beginPath(); c.moveTo(-29, -12); c.quadraticCurveTo(-30, -24, -20, -24); c.quadraticCurveTo(4, -30, 25, -24); c.quadraticCurveTo(33, -20, 29, -11); c.quadraticCurveTo(0, -18, -29, -12); c.closePath(); ink(c, '#7b5f49');
   }
+  if (ch.id === 'lyoha') {
+    c.beginPath(); c.moveTo(-22, -12); c.lineTo(-23, 4); c.lineTo(-17, 6); c.lineTo(-13, -10); c.closePath(); ink(c, ch.hair, 2);
+    c.beginPath(); c.moveTo(-27, -13); c.bezierCurveTo(-30, -36, 4, -42, 24, -25); c.lineTo(25, -15); c.quadraticCurveTo(0, -21, -27, -13); c.closePath(); ink(c, ch.hat);
+    c.beginPath(); c.moveTo(10, -25); c.quadraticCurveTo(30, -29, 37, -16); c.quadraticCurveTo(25, -17, 12, -15); c.closePath(); ink(c, shade(ch.hat, .72));
+    c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.6; c.beginPath(); for (const x of [-18, -8, 2]) { c.moveTo(x, -17); c.lineTo(x + 5, -33); } c.moveTo(-26, -21); c.quadraticCurveTo(-4, -31, 20, -24); c.stroke();
+    ell(c, 24, 21, 3.4, 1.9, .6); ink(c, '#2a2024', 1.2); ell(c, 9, 23, 3.2, 1.8, -.5); ink(c, '#2a2024', 1.2); // шелуха
+    if (face === 'a' || face === 'w') { c.fillStyle = '#ffd040'; c.fillRect(11, 14, 4, 4); }
+  }
+  if (ch.id === 'zahar') {
+    c.beginPath(); c.moveTo(-14, 8); c.quadraticCurveTo(-4, 16, 4, 13); c.quadraticCurveTo(16, 8, 27, 13); c.quadraticCurveTo(29, 26, 14, 39); c.quadraticCurveTo(-6, 34, -14, 8); c.closePath(); ink(c, ch.hair);
+    ell(c, 15, 19, face === 'a' || hurt ? 6 : 6, face === 'a' || hurt ? 5 : 1.6); c.fillStyle = '#5b1420'; c.fill();
+    c.strokeStyle = INK; c.lineWidth = 2.4; ell(c, 5, -4, 9, 8.4); c.fillStyle = 'rgba(200,232,240,.28)'; c.fill(); c.stroke(); ell(c, 21, -4, 7.4, 8); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-4, -4); c.lineTo(-14, -2); c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.moveTo(-5, -15); c.lineTo(9, -13); c.moveTo(15, -13); c.lineTo(28, -17); c.stroke(); c.strokeStyle = ch.hair; c.lineWidth = 4; c.stroke();
+    // шапка-петушок
+    c.beginPath(); c.moveTo(-26, -13); c.bezierCurveTo(-28, -40, -10, -44, -2, -44); c.lineTo(8, -58); c.lineTo(15, -44); c.bezierCurveTo(24, -38, 26, -26, 25, -15); c.quadraticCurveTo(0, -23, -26, -13); c.closePath(); ink(c, ch.hat);
+    c.strokeStyle = '#fff3dc'; c.lineWidth = 4; c.beginPath(); c.moveTo(-26, -24); c.quadraticCurveTo(0, -34, 24, -26); c.stroke(); ell(c, 8, -59, 6, 6); ink(c, '#fff3dc', 2.4);
+  }
+  if (ch.id === 'vovan') {
+    c.beginPath(); c.moveTo(-22, 4); for (const [x, y] of [[-32, -2], [-24, -6], [-35, -14], [-22, -15]]) c.lineTo(x, y); c.lineTo(-13, -10); c.lineTo(-15, 2); c.closePath(); ink(c, ch.hair, 2.2);
+    c.beginPath(); c.moveTo(-26, -14); c.bezierCurveTo(-28, -50, 22, -52, 26, -15); c.closePath(); ink(c, ch.hat);
+    c.beginPath(); c.moveTo(-31, -13); c.quadraticCurveTo(0, -22, 37, -13); c.lineTo(35, -8); c.quadraticCurveTo(0, -17, -30, -8); c.closePath(); ink(c, shade(ch.hat, .8));
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 3; c.beginPath(); c.moveTo(-15, -28); c.quadraticCurveTo(-10, -37, -1, -39); c.stroke();
+    c.beginPath(); c.moveTo(9, -39); c.lineTo(2, -27); c.lineTo(8, -27); c.lineTo(4, -17); c.lineTo(15, -30); c.lineTo(9, -30); c.lineTo(13, -39); c.closePath(); ink(c, '#ffe04a', 1.6);
+    c.fillStyle = 'rgba(35,24,34,.45)'; ell(c, -3, 12, 7, 4, .5); c.fill(); ell(c, 16, 9, 4, 2.6, -.4); c.fill();
+  }
+  if (ch.id === 'kuzmich') {
+    c.beginPath(); c.moveTo(-20, -8); c.lineTo(-22, 14); c.quadraticCurveTo(-12, 22, -7, 14); c.lineTo(-11, -8); c.closePath(); ink(c, ch.hair, 2.2);
+    c.beginPath(); c.moveTo(15, 9); c.quadraticCurveTo(26, 7, 33, 19); c.quadraticCurveTo(24, 23, 16, 15); c.quadraticCurveTo(8, 25, -2, 20); c.quadraticCurveTo(3, 9, 15, 9); c.closePath(); ink(c, ch.hair, 2.4);
+    c.beginPath(); c.moveTo(-20, -18); c.lineTo(-15, -39); c.quadraticCurveTo(2, -45, 17, -39); c.lineTo(22, -18); c.closePath(); ink(c, ch.hat);
+    c.beginPath(); c.moveTo(-34, -7); c.quadraticCurveTo(-22, -23, 0, -23); c.quadraticCurveTo(26, -23, 38, -8); c.quadraticCurveTo(4, -18, -34, -7); c.closePath(); ink(c, shade(ch.hat, .84));
+    c.beginPath(); c.moveTo(-17, -29); c.lineTo(19, -29); c.strokeStyle = '#6a4a34'; c.lineWidth = 4; c.stroke();
+    c.strokeStyle = '#e8eef0'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(10, -37); c.lineTo(10, -27); c.arc(6.5, -27, 3.5, 0, 2.6); c.stroke(); ell(c, -8, -32, 5, 3, .5); ink(c, '#e2503c', 1.6);
+  }
   if (ch.id === 'zina') {
     c.beginPath(); c.moveTo(-22, -2); c.bezierCurveTo(-30, -38, 22, -42, 26, -14); c.quadraticCurveTo(10, -22, -4, -14); c.quadraticCurveTo(-12, -10, -14, -2); c.closePath(); ink(c, ch.hair);
     for (const [x, y, a] of [[-24, -14, 1.2], [-14, -30, .6], [4, -36, 0], [20, -27, -.6]]) { // бигуди
@@ -275,6 +352,9 @@ function drawFoot(c, x, y, a, ch, dark) {
     c.strokeStyle = shade('#b33a3a', f); c.lineWidth = 2.6; c.beginPath(); c.moveTo(-8, -15); c.lineTo(8, -15); c.stroke();
     c.beginPath(); c.roundRect(-13, 4, 44, 7, 3); ink(c, shade('#22324e', f), 2.2);
     c.beginPath(); c.moveTo(5, 5); c.quadraticCurveTo(13, -13, 24, 4); c.closePath(); ink(c, col, 2.2);
+  } else if (ch.shoes === 'sneakers') {
+    c.beginPath(); c.moveTo(-10, -13); c.lineTo(8, -14); c.quadraticCurveTo(13, -5, 26, -3); c.quadraticCurveTo(31, 0, 30, 6); c.lineTo(-11, 6); c.closePath(); ink(c, col);
+    c.beginPath(); c.roundRect(-13, 4, 45, 7, 3); ink(c, shade('#f6f2ea', f), 2.2); c.strokeStyle = shade('#c23a4c', f); c.lineWidth = 2.4; c.beginPath(); for (const x of [-2, 4, 10]) { c.moveTo(x, 3); c.lineTo(x + 4, -7); } c.stroke();
   } else { // пушистые тапки
     c.beginPath(); c.roundRect(-12, 5, 42, 6, 3); ink(c, shade('#8a5a2a', f), 2.2);
     c.beginPath(); c.moveTo(-9, 6); c.quadraticCurveTo(-8, -9, 5, -9); c.quadraticCurveTo(30, -9, 30, 6); c.closePath(); ink(c, col);
@@ -312,6 +392,34 @@ function drawTorso(c, ch, t) {
     c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.moveTo(4, -L - 14); c.lineTo(13, 18); c.stroke();
     c.fillStyle = '#94453a'; c.save(); c.translate(-9, -26); c.rotate(.15); c.fillRect(-9, -9, 18, 18); c.strokeStyle = '#e8d6b6'; c.lineWidth = 1.6; c.setLineDash([3, 3]); c.strokeRect(-9, -9, 18, 18); c.restore();
   }
+  if (ch.torso === 'track') { // олимпийка
+    c.fillStyle = shade(ch.top, .7); c.beginPath(); c.moveTo(-60, -L * .72); c.lineTo(60, -L * .5); c.lineTo(60, -L - 30); c.lineTo(-60, -L - 30); c.fill();
+    c.strokeStyle = '#f2f0ea'; c.lineWidth = 3; for (const k of [0, 6]) { c.beginPath(); c.moveTo(-60, -L * .72 + k); c.lineTo(60, -L * .5 + k); c.stroke(); }
+    c.strokeStyle = '#d9dde2'; c.lineWidth = 3; c.setLineDash([4, 2]); c.beginPath(); c.moveTo(15, -L - 14); c.quadraticCurveTo(25, -L * .5, 17, 18); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = '#ffd040'; c.lineWidth = 3; c.beginPath(); c.moveTo(-4, -L - 2); c.quadraticCurveTo(12, -L + 22, 24, -L - 2); c.stroke();
+    c.fillStyle = shade(ch.top, .6); c.fillRect(-60, 5, 140, 14);
+  }
+  if (ch.torso === 'vatnik') { // стёганка
+    c.strokeStyle = 'rgba(25,14,28,.5)'; c.lineWidth = 2.2; for (let x = -30; x < 46; x += 11) { c.beginPath(); c.moveTo(x, -L - 20); c.quadraticCurveTo(x + 5, -L * .5, x, 18); c.stroke(); }
+    c.fillStyle = '#c9a24a'; c.fillRect(-9, -40, 15, 18); c.strokeStyle = '#ece3c8'; c.lineWidth = 1.5; c.setLineDash([3, 2]); c.strokeRect(-9, -40, 15, 18); c.setLineDash([]);
+    c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.moveTo(16, -L - 14); c.quadraticCurveTo(27, -L * .5, 19, 18); c.stroke(); for (const y of [-62, -44, -26, -8]) { ell(c, 21, y, 3, 3); ink(c, '#d9c9a0', 1.6); }
+    c.fillStyle = shade(ch.top, .6); c.beginPath(); c.moveTo(-6, -L - 20); c.quadraticCurveTo(12, -L + 14, 34, -L - 14); c.fill();
+  }
+  if (ch.torso === 'overall') { // комбинезон электрика
+    c.fillStyle = '#e8ded0'; c.beginPath(); c.moveTo(-60, -L * .62); c.lineTo(60, -L * .62); c.lineTo(60, -L - 30); c.lineTo(-60, -L - 30); c.fill();
+    c.strokeStyle = shade(ch.top, 1); c.lineWidth = 9; c.beginPath(); c.moveTo(-10, -L - 14); c.lineTo(-6, -L * .55); c.moveTo(18, -L - 12); c.lineTo(26, -L * .55); c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-60, -L * .62); c.lineTo(60, -L * .62); c.stroke();
+    c.fillStyle = '#f4e27a'; c.fillRect(-60, -L * .34, 140, 8); c.fillStyle = shade(ch.top, .66); c.fillRect(4, -L * .56, 24, 15);
+    c.fillStyle = '#c23a4c'; c.fillRect(8, -L * .68, 4, 15); c.fillStyle = '#ffd040'; c.fillRect(17, -L * .66, 4, 12);
+    c.fillStyle = '#6a4427'; c.fillRect(-60, 0, 140, 8); c.fillStyle = '#d9dde2'; c.fillRect(10, -1, 10, 10);
+  }
+  if (ch.torso === 'vest') { // рыбацкий жилет поверх свитера
+    c.fillStyle = '#c9c0ae'; c.beginPath(); c.moveTo(4, -L - 20); c.lineTo(16, 20); c.lineTo(42, 20); c.lineTo(34, -L - 14); c.fill();
+    c.strokeStyle = '#8f8778'; c.lineWidth = 2; for (let y = -L; y < 14; y += 8) { c.beginPath(); c.moveTo(2, y); c.lineTo(60, y - 3); c.stroke(); }
+    c.fillStyle = ch.top; c.beginPath(); c.moveTo(-60, -L - 30); c.lineTo(3, -L - 20); c.lineTo(14, 20); c.lineTo(-60, 20); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.moveTo(3, -L - 18); c.lineTo(14, 20); c.stroke();
+    for (const [x, y] of [[-17, -58], [-14, -28]]) { c.beginPath(); c.roundRect(x, y, 20, 18, 3); ink(c, shade(ch.top, .8), 2); c.beginPath(); c.moveTo(x, y + 6); c.lineTo(x + 20, y + 6); c.stroke(); }
+    ell(c, -5, -62, 5, 3); ink(c, '#e2503c', 1.6);
+  }
   if (ch.torso === 'robe') {
     flowers(c, [[-14, -58], [4, -38], [24, -52], [-10, -16], [16, -12], [32, -28], [8, -70]]);
     c.fillStyle = ch.skin; c.beginPath(); c.moveTo(2, -L - 18); c.lineTo(16, -L * .62); c.lineTo(32, -L - 10); c.fill(); c.strokeStyle = '#f5d9a8'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(0, -L - 14); c.lineTo(16, -L * .62); c.lineTo(20, 20); c.stroke();
@@ -344,11 +452,11 @@ function drawFighter(c, ch, p, o) {
   const armF = ik(shF[0], shF[1], sx + p.hFx, sy + p.hFy, 45, 43, 1), armB = ik(shB[0], shB[1], sx + p.hBx, sy + p.hBy, 45, 43, 1);
   const la = ch.leg, aa = ch.arm, lr = [18 * la, 14.5 * la, 10.5 * la], ar = [13 * aa, 10.5 * aa, 8.4 * aa];
   const bare = ch.torso === 'tank', robe = ch.torso === 'robe';
-  const armC = bare ? [ch.skin, ch.skin] : robe ? [ch.top, ch.skin] : [ch.top, ch.top];
+  const armC = bare ? [ch.skin, ch.skin] : robe ? [ch.top, ch.skin] : ch.torso === 'overall' ? ['#e8ded0', ch.skin] : ch.torso === 'vest' ? ['#c9c0ae', '#c9c0ae'] : [ch.top, ch.top];
   const legC = [ch.legs, ch.legs];
 
   const stripes = (l, dark) => {
-    if (ch.torso === 'tank') { // лампасы
+    if (ch.torso === 'tank' || ch.torso === 'track') { // лампасы
       c.strokeStyle = dark ? '#8f93a8' : '#f2f0ea'; c.lineWidth = 1.9; c.lineJoin = 'round';
       for (const k of [-4.6, 0, 4.6]) { c.beginPath(); c.moveTo(l[0] + (l.hx || 0) + k, l[1]); c.lineTo(l[2] + k, l[3]); c.lineTo(l[4] + k * .8, l[5] - 10); c.stroke(); }
     } else if (ch.torso === 'telnyashka') { // камуфляж
@@ -364,6 +472,7 @@ function drawFighter(c, ch, p, o) {
         for (const k of i ? [.18, .46, .74] : [.3, .58, .86]) { const x = a[i] + dx * k, y = a[i + 1] + dy * k; c.beginPath(); c.moveTo(x - nx, y - ny); c.lineTo(x + nx, y + ny); c.stroke(); }
       }
     }
+    if (ch.torso === 'track') { c.strokeStyle = dark ? '#8f93a8' : '#f2f0ea'; c.lineWidth = 1.8; c.lineJoin = 'round'; for (const k of [-3.6, 0, 3.6]) { c.beginPath(); c.moveTo(a[0], a[1] + k); c.lineTo(a[2], a[3] + k); c.lineTo(a[4], a[5] + k * .8); c.stroke(); } }
     if (bare && !dark) { // наколка
       c.strokeStyle = 'rgba(38,62,110,.75)'; c.lineWidth = 1.8; const x = (a[0] + a[2]) / 2, y = (a[1] + a[3]) / 2;
       c.beginPath(); c.arc(x, y - 4, 2.4, 0, TAU); c.moveTo(x, y - 1); c.lineTo(x, y + 8); c.moveTo(x - 5, y + 4); c.quadraticCurveTo(x, y + 12, x + 5, y + 4); c.moveTo(x - 4, y + 1); c.lineTo(x + 4, y + 1); c.stroke();
@@ -402,15 +511,18 @@ function drawFighter(c, ch, p, o) {
   // шея
   c.fillStyle = INK; capsule(c, sx, sy, 13, sx + 5, sy - 22, 12); c.fill();
   c.fillStyle = shade(ch.skin, .72); capsule(c, sx, sy, 10.4, sx + 5, sy - 22, 9.4); c.fill();
-  // торс
-  c.save(); c.translate(Hx, Hy); c.rotate(p.lean); drawTorso(c, ch, t); c.restore();
+  // ранец за спиной, торс, лямка
+  if (o.jet) { c.save(); c.translate(Hx, Hy); c.rotate(p.lean); c.translate(-ch.w - 13, -ch.L * .56); if (o.fly) c.translate(Math.sin(t * 70) * 1.2, Math.cos(t * 83) * 1.2); drawJet(c); c.restore(); }
+  c.save(); c.translate(Hx, Hy); c.rotate(p.lean); drawTorso(c, ch, t);
+  if (o.jet) for (const [w, col] of [[9, INK], [5, '#8a5a34']]) { c.beginPath(); c.moveTo(-ch.w * .8, -ch.L + 2); c.quadraticCurveTo(ch.w * .7, -ch.L * .86, ch.w * .1, -ch.L * .5); c.quadraticCurveTo(-ch.w * .3, -ch.L * .3, -ch.w * 1.05, -ch.L * .34); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
+  c.restore();
   if (ch.id === 'senya') { // шарф
     c.beginPath(); c.moveTo(sx - 20, sy - 9); c.quadraticCurveTo(sx + 4, sy + 6, sx + 26, sy - 8); c.lineTo(sx + 22, sy + 8); c.quadraticCurveTo(sx, sy + 17, sx - 20, sy + 5); c.closePath(); ink(c, ch.scarf || '#a33b32', 2.4);
     const s = Math.sin(t * 4) * 6; c.beginPath(); c.moveTo(sx - 14, sy + 2); c.quadraticCurveTo(sx - 34, sy + 12, sx - 40 + s, sy + 40); c.lineTo(sx - 27 + s, sy + 44); c.quadraticCurveTo(sx - 20, sy + 22, sx - 4, sy + 10); c.closePath(); ink(c, ch.scarf || '#a33b32', 2.4);
   }
   // голова
   c.save(); c.translate(sx + 6 + Math.sin(p.lean) * 26, sy - 36); c.rotate(p.lean * .5 + p.hd); c.scale(1.1, 1.1);
-  drawHead(c, ch, o.face || 'n', t, bac); c.restore();
+  drawHead(c, o.sick ? sickly(ch) : ch, o.face || 'n', t, bac); c.restore();
 
   // предмет и ближняя рука
   if (o.item) {
