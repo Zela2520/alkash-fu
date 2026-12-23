@@ -1,4 +1,4 @@
-// Один канал WebRTC на комнату. Только хозяин выполняет шаг боя.
+// Соединение WebRTC для дуэли. Только хозяин выполняет шаг боя.
 // Гостю передаём данные для рисования, без функций, Canvas и циклических ссылок.
 'use strict';
 
@@ -17,20 +17,26 @@ const NetFrame = (() => {
     return {
       t: 'frame', game: pack(gameFields, g), win: g.winner?.side, sounds,
       fighters: g.f.map(f => ({
-        data: pack(fields, f), pose: pack(PK, f.pose), stats: pack(stats, f.stats),
+        data: pack(fields, f.sayT > 0 ? f : { ...f, say:'' }), pose: pack(PK, f.pose), stats: pack(stats, f.stats),
         buffs: pack(buffNames, f.buffs), move: f.mv ? f.mvName : null,
         item: f.item, fuel: f.jet?.fuel, line: f.line && [f.line.x, f.line.y, !!f.line.d]
       })),
-      items: g.items.map(i => pack(itemFields, { ...i, owner: !!i.owner })),
+      items: g.items.map(i => {
+        const row = pack(itemFields, { ...i, owner: !!i.owner });
+        // У лежащего предмета часто нет дополнительных свойств.
+        if (!i.owner && i.by == null && !i.glass && !i.empty) row.length = 6;
+        return row;
+      }),
       clouds: g.clouds.map(({ x, y, t }) => ({ x, y, t })),
       puke: g.puke.map(({ x, y, vx, vy, r, k }) => ({ x, y, vx, vy, r, k })),
       // Ограничиваем косметику, чтобы кадр помещался в один пакет PeerJS JSON.
-      parts: g.parts.slice(-40).map(p => pack(partFields, p)),
+      parts: g.parts.slice(-10).map(p => pack(partFields, p)),
       pops: g.pops.slice(-10), granny: Stage.granny
     };
   }
 
   function apply(g, packet) {
+    g.netFrames = (g.netFrames || 0) + 1;
     const data = unpack(gameFields, packet.game);
     if (!['intro','fight','ko','over'].includes(data.phase)) throw Error('phase');
     Object.assign(g, data);
@@ -59,6 +65,45 @@ const NetFrame = (() => {
   return { capture, apply };
 })();
 
+// Устаревший снимок боя не требует повторной доставки. Договариваемся
+// о втором канале на том же WebRTC-соединении. До ответа на пробу и при
+// сбое работает обычный канал PeerJS. Команды и итог всегда идут по нему.
+function frameChannel(c, receive) {
+  let dc;
+  try {
+    dc = c.peerConnection.createDataChannel('frames', {
+      negotiated:true, id:44, ordered:false, maxRetransmits:0
+    });
+  } catch { return; }
+  let probe = -Infinity, ack = -Infinity;
+  dc.onmessage = ({ data }) => {
+    if (dc.readyState !== 'open') return;
+    if (data === '?') { if (dc.bufferedAmount < 4096) dc.send('!'); return; }
+    if (data === '!') { ack = performance.now(); return; }
+    if (typeof data !== 'string' || data.length > 16000) return;
+    let m;
+    try { m = JSON.parse(data); } catch { return; }
+    if (m?.t === 'frame') receive(m);
+  };
+  return frame => {
+    if (dc.readyState !== 'open') return false;
+    const now = performance.now();
+    try {
+      if (now - probe >= 1000) { dc.send('?'); probe = now; }
+      if (now - ack > 3000) return false;
+      if (dc.bufferedAmount >= 4096) return null;
+      dc.send(JSON.stringify(frame));
+      return true;
+    } catch { return false; }
+  };
+}
+
+function peerOptions() {
+  return { secure: true, config: { iceServers: [{ urls: [
+    'stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'
+  ] }] } };
+}
+
 class PeerRoom {
   static alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   static random(length) {
@@ -74,14 +119,20 @@ class PeerRoom {
     this.address = 'alkashfu-v2-' + this.code;
     this.hooks = hooks;
     this.token = this.host ? null : PeerRoom.random(24);
-    this.deadline = Date.now() + 20000;
+    this.lastCheck = Date.now();
+    this.deadline = this.lastCheck + 20000;
+    this.visibility = () => {
+      if (this.closed || !this.waitingForGuest) return;
+      if (document.hidden) this.suspended = true;
+      else this.check();
+    };
+    if (this.host && typeof document !== 'undefined') document.addEventListener('visibilitychange', this.visibility);
     this.timer = setInterval(() => this.check(), 500);
   }
+  get waitingForGuest() { return this.host && this.invited && !this.ever; }
   open() {
     // Без TURN: у соединения нет платного резервного маршрута.
-    const options = { secure: true, config: { iceServers: [{ urls: [
-      'stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'
-    ] }] } };
+    const options = peerOptions();
     let peer;
     try {
       peer = this.peer = this.host ? new Peer(this.address, options) : new Peer(options);
@@ -89,6 +140,7 @@ class PeerRoom {
     peer.on('open', () => {
       if (this.closed || this.peer !== peer) return;
       if (this.host && !this.token) {
+        this.invited = true;
         this.deadline = 0;
         this.hooks.invite(this.code);
       }
@@ -114,7 +166,7 @@ class PeerRoom {
       if (this.closed || this.peer !== peer || this.connected) return;
       if (e.type === 'peer-unavailable' && !this.ever) return this.fail('Двор не найден. Проверь код и попроси друга оставить комнату открытой.');
       if (e.type === 'unavailable-id') return this.fail('Этот код уже занят. Создай комнату ещё раз.');
-      if (peer.destroyed && !this.ever) this.fail('Не удалось связаться с PeerJS. Проверь интернет и попробуй снова.');
+      if (peer.destroyed && !this.ever && !this.waitingForGuest) this.fail('Не удалось связаться с PeerJS. Проверь интернет и попробуй снова.');
     });
   }
   connect() {
@@ -131,13 +183,14 @@ class PeerRoom {
     const active = () => this.channel === c && !this.closed;
     c.on('open', () => {
       if (!active()) return;
+      this.frames = frameChannel(c, receive);
       if (this.host) {
         this.token = c.metadata.token;
         c.send({ t: 'hello' });
         this.ready();
       }
     });
-    c.on('data', m => {
+    const receive = m => {
       if (!active() || !m || typeof m.t !== 'string') return;
       this.last = Date.now();
       if (m.t === 'bye') return this.fail('Соперник вышел из комнаты.');
@@ -150,7 +203,8 @@ class PeerRoom {
         console.error(e);
         this.fail('Не удалось прочитать данные матча. Обновите игру на обоих устройствах.');
       }
-    });
+    };
+    c.on('data', receive);
     c.on('close', () => { if (active()) this.lost(); });
     c.on('error', () => { if (active()) this.lost(); });
   }
@@ -171,7 +225,22 @@ class PeerRoom {
     }
   }
   check() {
+    if (this.closed) return;
     const now = Date.now();
+    // Мобильная ОС может заморозить и таймер, и событие visibilitychange.
+    // Возвращаем время на регистрацию прежнего кода только пустой комнате.
+    const slept = this.suspended || now - this.lastCheck > 5000;
+    this.lastCheck = now;
+    if (this.waitingForGuest) {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.suspended = true;
+        return;
+      }
+      this.suspended = false;
+      if ((slept && this.deadline) || (!this.deadline && (this.peer?.destroyed || this.peer?.disconnected))) {
+        this.deadline = now + 20000;
+      }
+    }
     if (this.deadline && now > this.deadline)
       return this.fail('Соединение не установлено. Попробуйте другую сеть или отключите VPN.');
     if (this.connected) {
@@ -184,10 +253,15 @@ class PeerRoom {
       try { this.peer.reconnect(); } catch { /* повтор по таймеру */ }
     }
   }
-  send(m) {
-    if (!this.connected || !this.channel?.open) return;
-    if (m.t === 'frame' && this.channel.dataChannel?.bufferedAmount > 32000 && m.game[2] !== 'over') return;
-    try { this.channel.send(m); } catch { if (!this.closed) this.lost(); }
+  send(m, realtime = false) {
+    if (!this.connected || !this.channel?.open) return false;
+    if (realtime) {
+      const sent = this.frames?.(m);
+      if (sent || sent === null) return !!sent;
+      if (this.channel.dataChannel?.bufferedAmount > 4096) return false;
+    }
+    try { this.channel.send(m); return true; }
+    catch { if (!this.closed) this.lost(); return false; }
   }
   fail(reason) {
     this.close(false);
@@ -197,6 +271,7 @@ class PeerRoom {
     if (this.closed) return;
     this.closed = true;
     clearInterval(this.timer);
+    if (this.host && typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.visibility);
     if (notify) this.send({ t: 'bye' });
     this.connected = false;
     const peer = this.peer;

@@ -5,6 +5,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
+  let sent = 0, received = 0;
   const inputs = [];
   const resetInput = () => {
     Keys.clear(); Touch.reset(); inputs.length = 0; heldMask = 0; lastMask = -1;
@@ -23,6 +24,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     $('room-title').textContent = title;
     $('room-msg').textContent = msg;
     for (const id of ['invite','room-start','lobby']) $(id).hidden = id !== section;
+    if (section === 'invite') $('lobby').hidden = false;
     $('room').scrollTop = 0;
     $('leave').textContent = room ? 'Выйти' : 'В меню';
     $('room-action').hidden = !action;
@@ -64,7 +66,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     ctx.fillStyle = '#1d1118';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
       if (qr.isDark(y, x)) ctx.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6);
-    page('Ждём второго бойца', 'Отправь другу ссылку или покажи QR-код. Не закрывай эту вкладку.', 'invite');
+    if (screen() !== 'select') lobby();
   }
   $('copy').onclick = async () => {
     const field = $('room-url');
@@ -91,19 +93,20 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (location.protocol === 'file:') return home('Открой игру по ссылке на GitHub Pages. Из локального файла приглашение работать не будет.');
     Snd.init();
     side = code ? 1 : 0;
+    sent = received = 0;
     stage = 'lobby'; choices = [null, null]; votes = [false,false]; holds = [false,false];
     room = new PeerRoom(code, {
       invite, message,
-      ready() { if (room.host) publish(); },
+      ready() { if (room.host) publish(true); },
       wait(msg) {
         resetInput();
         if (stage === 'fight') G.paused = true;
         page('Восстанавливаем связь', msg);
       },
       fail(reason) { room = null; leave(reason); },
-      ping(ms) { $('ping').textContent = $('net-hud').textContent = ms + ' мс'; }
+      ping(ms) { $('ping').textContent = ms + ' мс'; }
     });
-    page(code ? 'Ищем двор…' : 'Собираем двор…', 'Подключение через PeerJS');
+    page(code ? 'Ищем двор…' : 'Создаём комнату…', code ? 'Подключение через PeerJS' : 'Готовим ссылку для друга.');
     room.open();
   }
   function lobby() {
@@ -112,6 +115,12 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       $('choice' + i).textContent = CHARS[choices[i]]?.name || 'Выбирает бойца…';
     }
     const picked = valid(choices[side]);
+    if (room.host && !room.connected) {
+      $('choice1').textContent = 'Ждём друга…';
+      page('Ты в комнате · 1/2', 'Отправь другу ссылку или покажи QR-код. Оставь вкладку открытой.',
+        'invite', picked ? 'Сменить бойца' : 'Выбрать бойца', () => select('online'));
+      return;
+    }
     page('Оба на месте', picked ? 'Ждём выбора соперника. Бой начнётся автоматически.' : 'Выберите бойцов. На каждом устройстве своё управление.',
       'lobby', picked ? 'Сменить бойца' : 'Выбрать бойца', () => select('online'));
   }
@@ -132,15 +141,18 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     $('b-again').disabled = votes[side];
     $('b-again').textContent = votes[side] ? 'Ждём соперника…' : votes[1-side] ? 'Принять реванш' : 'Реванш';
   }
-  function snapshot() {
+  function snapshot(realtime = false) {
     const frame = NetFrame.capture(G, sounds);
+    frame.seq = ++sent;
     sounds = [];
-    room.send(frame);
+    if (room.send(frame, realtime)) G.netFrames++;
   }
   // Менять этап матча может только хозяин. При переподключении повторяем его целиком.
-  function publish() {
-    room.send({ t:'sync', stage, choices, votes, holds });
-    if (stage === 'lobby') lobby();
+  function publish(keepSelection = false) {
+    room.send({ t:'sync', stage, choices, votes, holds, after:sent });
+    if (stage === 'lobby') {
+      if (!keepSelection || screen() !== 'select') lobby();
+    }
     else {
       snapshot();
       if (stage === 'fight') syncPause();
@@ -153,7 +165,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (m.t === 'pick' && stage === 'lobby' && valid(m.id)) {
       choices[from] = m.id;
       if (choices.every(valid)) { stage = 'fight'; start(); }
-      publish();
+      publish(from !== side);
     } else if (m.t === 'pause' && stage === 'fight') {
       holds[from] = !!m.value;
       snapshot();
@@ -183,6 +195,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       const wasPicking = stage === 'lobby' && screen() === 'select';
       if (!['lobby','fight','over'].includes(m.stage) || m.choices.length !== 2 ||
           !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
+      if (Number.isSafeInteger(m.after)) received = Math.max(received, m.after);
       stage = m.stage; choices = m.choices; votes = m.votes; holds = m.holds;
       if (stage === 'lobby') {
         if (G.o.mode !== 'demo') demo();
@@ -196,6 +209,10 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     } else if (m.t === 'votes' && stage === 'over') {
       votes = m.votes; syncVotes();
     } else if (m.t === 'frame' && G.o.mode === 'online') {
+      if (m.seq != null) {
+        if (!Number.isSafeInteger(m.seq) || m.seq <= received || (stage === 'over' && m.game[2] !== 'over')) return;
+        received = m.seq;
+      }
       NetFrame.apply(G, m);
       if (G.phase === 'over') { stage = 'over'; results(G.winner); syncVotes(); }
     }
@@ -209,7 +226,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   const joinLink = () => {
-    if (!location.hash.startsWith('#room=') || room || screen() !== 'menu') return;
+    if (!location.hash.startsWith('#room=') || room || !['menu','room','league-setup'].includes(screen())) return;
     const code = PeerRoom.code(location.hash);
     if (code) open(code); else home('Ссылка повреждена. Попроси новое приглашение.');
   };
@@ -218,7 +235,14 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   return {
     home, leave, joinLink, lobby,
     get active() { return !!room; },
-    pick(id) { if (side) lobby(); command({ t:'pick', id }); },
+    pick(id) {
+      if (room?.host && !room.connected && stage === 'lobby' && valid(id)) {
+        choices[0] = id;
+        return lobby();
+      }
+      if (side) lobby();
+      command({ t:'pick', id });
+    },
     again() { command({ t:'again' }); },
     repick() { command({ t:'repick' }); },
     pause(value) { command({ t:'pause', value }); },
@@ -228,7 +252,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       Snd.events = sounds;
       try { G.step(dt); } finally { Snd.events = null; }
       if (G.phase === 'over') { stage = 'over'; publish(); }
-      else if (++frames % 2 === 0 || sounds.length) snapshot();
+      else if (++frames % 2 === 0) snapshot(true);
     }
   };
 }

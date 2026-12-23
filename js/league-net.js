@@ -1,0 +1,253 @@
+// Управление сеткой идёт через организатора. Бойцы открывают отдельный канал
+// друг к другу. Пока он недоступен, кадры и ввод идут через организатора.
+'use strict';
+class LeagueNet {
+  constructor({ code, size, name, fighter }, hooks) {
+    this.hooks = hooks;
+    this.owner = !code;
+    this.code = code || PeerRoom.random(10);
+    this.address = 'alkashfu-cup-' + this.code;
+    this.profile = { name, fighter, token:PeerRoom.random(24), kind:'cup' };
+    this.links = new Map();
+    if (this.owner) {
+      this.tree = new Bracket(size);
+      this.self = { id:fighter === null ? -1 : this.tree.add(name, fighter), watch:null };
+      this.links.set('self', this.self);
+    }
+  }
+  open() {
+    this.deadline = Date.now() + 20000;
+    this.timer = setInterval(() => this.tick(), 1000);
+    try {
+      this.peer = this.owner ? new Peer(this.address, peerOptions()) : new Peer(peerOptions());
+    } catch { return this.fail('Для участия нужен браузер с WebRTC.'); }
+    this.peer.on('open', () => {
+      if (this.closed) return;
+      if (this.owner) { this.deadline = 0; this.publish(); }
+      else this.dial();
+    });
+    this.peer.on('connection', c => {
+      if (this.closed || c.serialization !== 'json') return c.close();
+      if (this.owner && c.metadata?.kind === 'cup') this.accept(c);
+      else if (!this.owner && c.metadata?.kind === 'pair') this.pairChannel(c);
+      else c.close();
+    });
+    this.peer.on('error', e => {
+      if (this.closed) return;
+      if (e.type === 'peer-unavailable' && !this.state) this.fail('Турнир не найден. Проверь код и вкладку организатора.');
+      else if (e.type === 'unavailable-id' || this.peer.destroyed) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
+    });
+  }
+  send(c, m) {
+    if (!c?.open) return false;
+    if (m.t === 'frame' && !m.still) {
+      const sent = c.sendFrame?.(m);
+      if (sent || sent === null) return sent;
+      if (c.dataChannel?.bufferedAmount > 4096) return null;
+    }
+    try { c.send(m); return true; } catch { return false; }
+  }
+  dial() {
+    if (this.control || !this.peer.open || this.closed) return;
+    const c = this.peer.connect(this.address, { serialization:'json', reliable:true, metadata:this.profile });
+    if (!c) return;
+    this.control = c;
+    this.last = Date.now();
+    const lost = () => {
+      if (this.control !== c || this.closed) return;
+      this.control = null;
+      c.close();
+      if (!this.deadline) {
+        this.deadline = Date.now() + 30000;
+        this.hooks.wait('Восстанавливаем связь с организатором…');
+      }
+    };
+    const receive = m => {
+      if (c !== this.control || this.closed || !m) return;
+      this.last = Date.now();
+      if (m.t === 'bye') this.fail('Организатор закрыл турнир.');
+      if (m.t === 'full') this.fail('Состав уже собран. Можно войти зрителем.', true);
+      if (m.t === 'state') {
+        this.deadline = 0;
+        this.receiveState(m);
+      }
+      if (m.t === 'frame' || m.t === 'keys') this.receivePlay(m);
+    };
+    c.on('open', () => { c.sendFrame = frameChannel(c, receive); });
+    c.on('data', receive);
+    c.on('close', lost);
+    c.on('error', lost);
+    this.disconnect = lost;
+  }
+  accept(c) {
+    const { token, name, fighter } = c.metadata;
+    if (typeof token !== 'string' || token.length !== 24) return c.close();
+    const lost = () => {
+      const member = this.links.get(token);
+      if (this.closed || member?.c !== c) return;
+      member.c = null;
+      member.until = Date.now() + 30000;
+      if (member.id >= 0) this.tree.players[member.id].away = true;
+      c.close();
+      this.publish();
+    };
+    c.on('open', () => {
+      if (this.closed) return c.close();
+      let member = this.links.get(token);
+      if (!member) {
+        const id = fighter === null ? -1 : this.tree.add(name, fighter);
+        if (id < 0 && fighter !== null) {
+          this.send(c, { t:'full' });
+          setTimeout(() => c.close(), 500);
+          return;
+        }
+        member = { id, watch:null };
+        this.links.set(token, member);
+      }
+      c.sendFrame = frameChannel(c, receive);
+      const old = member.c;
+      Object.assign(member, { c, last:Date.now(), until:0, lost });
+      old?.close();
+      if (member.id >= 0) this.tree.players[member.id].away = false;
+      this.publish();
+    });
+    const receive = m => {
+      const member = this.links.get(token);
+      if (this.closed || member?.c !== c || !m) return;
+      member.last = Date.now();
+      if (m.t === 'heartbeat') this.send(c, { t:'heartbeat' });
+      else if (m.t === 'bye') this.remove(token, member);
+      else this.route(member, m);
+    };
+    c.on('data', receive);
+    c.on('close', lost);
+    c.on('error', lost);
+  }
+  remove(token, member) {
+    this.links.delete(token);
+    this.tree.drop(member.id);
+    member.c?.close();
+    this.publish();
+  }
+  tick() {
+    const now = Date.now();
+    if (this.deadline && now > this.deadline) return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
+    if (this.peer.disconnected && !this.peer.destroyed) {
+      try { this.peer.reconnect(); } catch { /* следующий цикл */ }
+    }
+    if (this.owner) {
+      for (const [k,p] of this.links) {
+        if (p.until && p.until <= now) this.remove(k,p);
+        else if (p.c && now - p.last > 9500) p.lost();
+      }
+    } else if (!this.control) this.dial();
+    else if (now - this.last > 9500) this.disconnect();
+    else this.send(this.control, { t:'heartbeat' });
+  }
+  publish() {
+    const matches = this.tree.rounds.flat();
+    const members = [...this.links.values()];
+    for (const p of members) {
+      if (p !== this.self && !p.c) continue;
+      const bout = matches.find(m => m.live && m.pair.includes(p.id));
+      if (bout || !matches.some(m => m.live && m.id === p.watch)) p.watch = null;
+    }
+    const viewers = members.filter(q => q.watch != null && !q.until);
+    for (const p of members) {
+      if (p !== this.self && !p.c) continue;
+      const bout = matches.find(m => m.live && m.pair.includes(p.id));
+      const other = bout && members.find(q => q !== p && bout.pair.includes(q.id));
+      const msg = { t:'state', tree:this.tree, me:p.id, watching:p.watch,
+        viewers:viewers.length,
+        stream:!!bout && viewers.some(q => q.watch === bout.id),
+        direct:p === this.self ? null : other?.c?.peer };
+      if (p === this.self) this.receiveState(JSON.parse(JSON.stringify(msg)));
+      else this.send(p.c, msg);
+    }
+  }
+  receiveState(m) {
+    this.state = m;
+    const bout = m.tree.rounds.flat().find(b => b.live && b.pair.includes(m.me));
+    const key = bout && m.direct ? bout.id + '/' + m.direct : '';
+    if (this.pairKey !== key) {
+      this.pairKey = key;
+      this.direct?.close();
+      this.direct = null;
+      if (key && bout.pair[1] === m.me) {
+        const c = this.peer.connect(m.direct, { serialization:'json', reliable:true, metadata:{ kind:'pair', id:bout.id } });
+        if (c) this.pairChannel(c);
+      }
+    }
+    this.hooks.state(m);
+  }
+  pairChannel(c) {
+    // Открытие канала может опередить сообщение с сеткой на несколько кадров.
+    const authorize = () => {
+      if (this.closed || !this.pairKey || this.pairKey !== c.metadata.id + '/' + c.peer) return c.close();
+      this.direct = c;
+      c.sendFrame = frameChannel(c, receive);
+    };
+    c.on('open', authorize);
+    const receive = m => {
+      if (this.direct === c && m?.id === c.metadata.id) this.receivePlay(m);
+    };
+    c.on('data', receive);
+    const lost = () => { if (this.direct === c) this.direct = null; };
+    c.on('error', lost);
+    c.on('close', lost);
+  }
+  receivePlay(m) {
+    const s = this.state;
+    const b = s?.tree.rounds.flat().find(x => x.live && x.id === m.id);
+    if (!b || this.deadline) return;
+    if (m.t === 'frame' && (b.pair[1] === s.me || s.watching === b.id)) this.hooks.frame(m);
+    if (m.t === 'keys' && b.pair[0] === s.me) this.hooks.keys(m);
+  }
+  play(m, broadcast = false) {
+    if (this.deadline || this.closed) return;
+    const direct = this.send(this.direct, m);
+    // null — канал перегружен, устаревающий кадр пропускаем и на запасном пути.
+    if (direct === false) return this.command({ ...m, direct:false, broadcast });
+    if (broadcast && this.state.stream) this.command({ ...m, direct:true, broadcast });
+    return direct;
+  }
+  route(p, m) {
+    if (m.t === 'watch') {
+      const bout = this.tree.match(m.id);
+      if (this.tree.rounds.flat().some(b => b.live && b.pair.includes(p.id))) return;
+      p.watch = bout?.live ? bout.id : null;
+      this.publish();
+    } else if (m.t === 'frame' || m.t === 'keys') {
+      const b = this.tree.match(m.id);
+      const side = m.t === 'frame' ? 0 : 1;
+      if (!b?.live || b.pair[side] !== p.id) return;
+      let delivered = false;
+      for (const q of this.links.values()) {
+        const target = !m.direct && q.id === b.pair[1-side];
+        if (!target && !(m.t === 'frame' && m.broadcast && q.watch === b.id)) continue;
+        if (q === this.self) this.receivePlay(m);
+        else if (this.send(q.c, m) && target) delivered = true;
+      }
+      return delivered;
+    } else if ((m.t === 'start' && p === this.self && this.tree.start()) || this.tree.action(p.id, m)) {
+      this.publish();
+    }
+  }
+  command(msg) {
+    if (this.closed) return;
+    if (this.owner) return this.route(this.self, msg);
+    return this.send(this.control, msg);
+  }
+  fail(msg, full = false) {
+    if (this.closed) return;
+    this.close(); this.hooks.fail(msg, full);
+  }
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    clearInterval(this.timer);
+    if (this.owner) for (const p of this.links.values()) this.send(p.c, { t:'bye' });
+    else this.send(this.control, { t:'bye' });
+    setTimeout(() => this.peer?.destroy(), 250);
+  }
+}

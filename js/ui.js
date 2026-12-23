@@ -65,12 +65,12 @@
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
   $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.lobby() : show('menu');
   $('b-back').onclick = go(back);
-  const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (online.active) return online.pause(true); G.paused = true; show('pause'); };
+  const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); demo(); show('menu'); });
   $('b-again').onclick = go(() => online.active ? online.again() : begin(last)); $('b-pick').onclick = go(() => { if (online.active) return online.repick(); demo(); openSelect(mode); });
   // «?» — та же справка: из меню или прямо из боя, тогда бой ждёт
   const closeHelp = () => helpFrom ? show(helpFrom) : resume();
-  $('b-info').onclick = go(() => { if (cur) helpFrom = cur; else { helpFrom = null; if (online.active) online.pause(true); else G.paused = true; } show('help'); $('help').scrollTop = 0; });
+  $('b-info').onclick = go(() => { if (league.active) return league.pause(); if (cur) helpFrom = cur; else { helpFrom = null; if (online.active) online.pause(true); else G.paused = true; } show('help'); $('help').scrollTop = 0; });
   $('b-stop').onclick = go(pause);
   for (const i of ['b-stop', 'b-info']) $(i).addEventListener('pointerup', e => { if (e.pointerType === 'touch' && !e.isPrimary) $(i).onclick(); }); // пока другой палец на стике, click не приходит
 
@@ -132,9 +132,13 @@
   $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(() => openCup());
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
+  const league = leagueUI({ show, screen: () => cur, demo, begin, face });
   // --- клавиатура ---
   addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || $('lg-dialog').open) return;
+    if (e.code === 'Escape' && (league.active || cur === 'league-setup')) {
+      e.preventDefault(); if (!e.repeat) league.escape(); return;
+    }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
       if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings'].includes(cur)) show('menu'); return; }
@@ -160,17 +164,38 @@
     Keys.add(e.code); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => Keys.delete(e.code));
-  addEventListener('blur', () => { Keys.clear(); Touch.reset(); if (!online.active) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active) pause(); } });
+  addEventListener('blur', () => { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
   // --- цикл ---
-  G.init($('out'), $('hud')); demo(); online.joinLink();
+  G.init($('out'), $('hud')); demo(); online.joinLink(); league.joinLink();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
+  let sample, rendered, packets, session, stage;
+  function showRates(now) {
+    const hud = $('net-hud');
+    if (session !== G.o || !sample) {
+      if (session !== G.o) stage = G.o.league ? hud.textContent : '';
+      session = G.o;
+      sample = now; rendered = 0; packets = G.netFrames;
+      hud.textContent = stage || $('ping').textContent || 'Онлайн';
+    }
+    rendered++;
+    const elapsed = now - sample;
+    if (elapsed < 1000) return;
+    const fps = Math.round(rendered * 1000 / elapsed);
+    const rate = Math.round((G.netFrames - packets) * 1000 / elapsed);
+    const label = stage || $('ping').textContent || 'Онлайн';
+    hud.textContent = label + ' · ' + fps + ' FPS · ' + (G.local ? '↓' : '↑') + rate + '/с';
+    sample = now; rendered = 0; packets = G.netFrames;
+  }
   const loop = now => {
     requestAnimationFrame(loop); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.mode === 'online') online.step(DT); else G.step(DT); acc -= DT; } }
-    if (!cur) G.tune((now - last60) / 1000); last60 = now;
+    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else G.step(DT); acc -= DT; } }
+    if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
+    last60 = now;
+    if (!cur && G.o.mode === 'online') showRates(now);
+    else sample = 0;
     if (cur !== 'help' || helpFrom !== 'menu') G.render(G.paused ? 0 : dt);
     if (cur === 'select') drawCards(now / 1000); if (cur === 'champ') drawParty(now / 1000);
   };

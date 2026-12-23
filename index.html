@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
-<meta name="claude:search" content="Браузерный 2D-файтинг один на один: уличные алкаши дерутся в стиле кунг-фу во дворе хрущёвки. Игрок бьёт руками и ногами, подбирает бутылки, пьёт, получает бонусы и пьяные помехи, бьёт арматурой, веткой и розочкой. Есть бот, турнир на 16 бойцов и режим на двоих за одной клавиатурой, на телефоне — экранные кнопки. Drunken fighting game, пародия на Street Fighter и Mortal Kombat.">
+<meta name="claude:search" content="Браузерный 2D-файтинг один на один: уличные алкаши дерутся в стиле кунг-фу во дворе хрущёвки. Игрок бьёт руками и ногами, подбирает бутылки, пьёт, получает бонусы и пьяные помехи, бьёт арматурой, веткой и розочкой. Есть бот, турнир с ботами, онлайн-турниры до 32 бойцов с режимом зрителя и режим на двоих за одной клавиатурой, на телефоне — экранные кнопки. Drunken fighting game, пародия на Street Fighter и Mortal Kombat.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <meta name="theme-color" content="#1d1118">
@@ -189,6 +189,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 }
 </style>
 <link rel="stylesheet" href="js/room.css">
+<link rel="stylesheet" href="js/league.css">
 </head>
 <body data-cur="menu">
 <div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
@@ -200,16 +201,51 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <p>Двор, осень, получка.</p>
   <nav>
     <button id="b-online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4 6q8 4 16 0M4 18q8-4 16 0"/></svg><span>Играть онлайн<small>Позови собутыльника</small></span></button>
+    <button id="b-league"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6v6H2zM2 15h6v6H2zM16 9h6v6h-6zM8 6h4v12H8m4-6h4"/></svg><span>Онлайн-турнир</span></button>
     <button id="b-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v6c0 3-3 5-3 7H8c0-3-5-5-5-8a2 2 0 0 1 2-3h6a2 2 0 0 1 0 4H8M9 7v3M13 7v4M17 8v3"/></svg><span>Против бота</span></button>
-    <button id="b-cup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6m-5 1h10"/></svg><span>Турнир двора</span></button>
+    <button id="b-cup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6m-5 1h10"/></svg><span>Турнир с ботами</span></button>
     <button id="b-duo" class="desk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M9 9h.1M13 9h.1M17 9h1M5 12h.1M9 12h.1M13 12h.1M17 12h1M8 15h8"/></svg><span>За одной клавиатурой</span></button>
   </nav>
   <div class="tools">
     <button id="b-keys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.1"/></svg>Управление</button>
     <button id="b-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Настройки</button>
   </div>
-  <small class="credit">В игре перепой портит экран, в жизни — здоровье.<br><a href="studio.html">Студии</a> · Версия 2.0</small>
+  <small class="credit">В игре перепой портит экран, в жизни — здоровье.<br><a href="studio.html">Студии</a> · Версия 2.1</small>
 </div></section>
+
+<section class="screen league" id="league-setup"><div class="ticket">
+  <div class="strap">Онлайн-турнир · На вылет</div>
+  <h2>Стрелка района</h2>
+  <div class="league-tabs"><button id="lg-new">Создать</button><button id="lg-enter">Войти</button></div>
+  <form id="lg-form">
+    <div id="lg-size"><b>Мест в сетке</b><div class="league-tabs"><button type="button">4</button><button type="button">8</button><button type="button">16</button><button type="button">32</button></div></div>
+    <input id="lg-code" autocomplete="off" placeholder="Код или ссылка на турнир" aria-label="Код или ссылка на турнир" maxlength="512">
+    <label class="lg-role"><input type="checkbox" id="lg-observe"> Только смотреть</label>
+    <div id="lg-profile">
+      <input id="lg-name" autocomplete="nickname" aria-label="Твой ник" placeholder="Твой ник" maxlength="16">
+      <div id="lg-fighter"><button type="button" aria-label="Предыдущий боец">‹</button><img alt=""><div><b></b><small></small></div><button type="button" aria-label="Следующий боец">›</button></div>
+    </div>
+    <p id="lg-note" role="status"></p>
+    <div class="lg-actions"><button type="button" class="back" id="lg-back">В меню</button><button class="main" id="lg-submit">Создать турнир</button></div>
+  </form>
+</div></section>
+<section class="screen league" id="league"><div class="lg-board">
+  <header><div><div class="lg-eyebrow" id="lg-status"></div><h2>Стрелка района</h2></div><button id="lg-leave">Выйти</button></header>
+  <div id="lg-invite">
+    <button id="lg-link">Пригласить игроков</button><button id="lg-watch-link">Ссылка для зрителей</button>
+    <span id="lg-number"></span><input id="lg-url" aria-label="Ссылка на турнир" readonly hidden>
+  </div>
+  <div id="lg-notice" role="status"></div>
+  <div id="lg-next"><div><b id="lg-title"></b><span id="lg-guide"></span></div><button id="lg-action" hidden></button></div>
+  <div id="lg-list"></div>
+  <div id="lg-tree" hidden></div>
+</div></section>
+<section class="screen" id="spectate"><div id="lg-feed"><b>В эфире</b><span id="lg-caption"></span><button id="lg-return">К сетке</button></div></section>
+<section class="screen league" id="league-hold"><div class="ticket"><div class="strap">Стрелка района</div>
+  <h2 id="lg-hold-title"></h2><p id="lg-hold-text"></p>
+  <div class="lg-actions"><button id="lg-resume" class="main">Продолжить</button><button id="lg-stop">Сдаться</button></div>
+</div></section>
+<dialog id="lg-dialog"><h3 id="lg-question"></h3><div class="lg-actions"><button id="lg-cancel">Отмена</button><button id="lg-confirm"></button></div></dialog>
 
 <section class="screen" id="settings"><div class="ticket">
   <h2>Настройки</h2>
@@ -272,6 +308,9 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script src="js/vendor/qrcode.min.js"></script>
 <script src="js/online.js"></script>
 <script src="js/match.js"></script>
+<script src="js/bracket.js"></script>
+<script src="js/league-net.js"></script>
+<script src="js/league.js"></script>
 <script charset="utf-8" src="js/ui.js"></script>
 </body>
 </html>

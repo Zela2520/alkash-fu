@@ -11,32 +11,40 @@ const G = {
 
   init(out, hud) {
     this.scene = document.createElement('canvas'); this.c = this.scene.getContext('2d', { alpha: false });
-    this.hud = hud; this.h = hud.getContext('2d'); this.out = out; Post.init(out, this.scene); Stage.build();
+    this.hud = hud; this.h = hud.getContext('2d'); this.out = out; out.before(this.scene); this.scene.hidden = true; Post.init(out, this.scene); Stage.build();
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 350)); // Safari отдаёт новый размер с опозданием
   },
   resize() {
     const w = innerWidth, h = innerHeight, asp = clamp(w / h, 1.25, 2.3);
     let cw = w, chh = w / asp; if (chh > h) { chh = h; cw = h * asp; }
-    this.vw = 720 * asp; const dpr = devicePixelRatio || 1, ph = Math.min(chh * dpr, Touch.on ? QUALITY[this.low] : 1000) | 0;
+    this.vw = 720 * asp; const dpr = devicePixelRatio || 1, ph = Math.min(chh * dpr, Touch.on || this.low ? QUALITY[this.low] : 1000) | 0;
     this.scale = ph / 720; this.scene.height = ph; this.scene.width = Math.round(ph * asp);
-    const hh = Math.min(chh * dpr, Touch.on ? 1080 : 1440) | 0; this.hs = hh / 720; this.hud.height = hh; this.hud.width = Math.round(hh * asp);
-    for (const e of [this.out, this.hud]) { e.style.width = cw + 'px'; e.style.height = chh + 'px'; }
+    const hh = Math.min(chh * dpr, this.low ? 720 : Touch.on ? 1080 : 1440) | 0; this.hs = hh / 720; this.hud.height = hh; this.hud.width = Math.round(hh * asp);
+    for (const e of [this.scene, this.out, this.hud]) { e.style.width = cw + 'px'; e.style.height = chh + 'px'; }
     // вырезы экрана, в единицах HUD, и место для экранных кнопок
     const cs = getComputedStyle(document.getElementById('safe')), u = chh / 720, side = (w - cw) / 2, n = v => Math.max(0, (parseFloat(v) || 0) - side) / u;
     this.inL = n(cs.paddingLeft); this.inR = n(cs.paddingRight); this.gap = null; if (Touch.on && w > h) { const k = clamp(u * 1.9, 1, 1.3); this.gap = [this.inL + (140 * k - side) / u, this.vw - this.inR - (230 * k - side) / u]; } // где внизу нет кнопок
     this.fs = Touch.on ? clamp(.72 / u, 1, 1.4) : 1;
     const css = document.documentElement.style; css.setProperty('--u', u); css.setProperty('--ch', chh + 'px');
   },
-  // телефон не успевает — уменьшаем кадр; не помогло (экономия заряда режет частоту) — возвращаем
+  // При просадках на телефоне или ПК сначала убираем копирование Canvas в WebGL.
+  // Два подряд медленных интервала отличают перегрузку от разового подвисания.
   tune(dt) {
-    if (!Touch.on || this.tuned || dt > .25) return; const q = this.tq = this.tq || { t: 0, n: 0, was: 0 }; q.t += dt; q.n++; if (q.t < 2) return;
-    const ms = q.t / q.n * 1000; q.t = q.n = 0;
-    if (q.was && ms > q.was * .92) { this.low--; this.tuned = true; } else if (ms > 21 && this.low < QUALITY.length - 1) { q.was = ms; this.low++; } else { q.was = 0; return; }
+    if (this.low >= QUALITY.length - 1 || document.hidden || dt > 1) return;
+    const q = this.tq ||= { t:0, n:0, slow:0 };
+    q.t += dt; q.n++;
+    if (q.t < 1) return;
+    const fps = q.n / q.t;
+    q.t = q.n = 0;
+    q.slow = fps < (this.low ? 25 : 35) ? q.slow + 1 : 0;
+    if (q.slow < 2) return;
+    q.slow = 0;
+    this.low++;
     this.resize();
   },
 
   start(o) {
-    this.o = o; this.local = o.local || 0; this.winner = null;
+    this.netFrames = 0; this.o = o; this.local = o.local || 0; this.winner = null;
     const lv = o.diff ?? 1; this.solo = o.mode === 'solo' || o.mode === 'cup';
     const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'online' ? o.remote : o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
     this.f = [new Fighter(who(o.p1), 0, r1), new Fighter(Object.assign({}, who(o.p1 === o.p2 ? o.p2 + CHARS.length : o.p2)), 1, r2)];
@@ -47,7 +55,15 @@ const G = {
   nextRound() {
     this.winner = null; this.round++; for (const f of this.f) f.reset();
     this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = 7;
-    for (const [t, x] of [['beer', -330], ['vodka', 340], ['branch', -560], ['wine', -30], ['rebar', 590], ['brick', 90], ['beer', 480], ['samogon', -700]]) this.items.push({ type: t, x: x + rnd(-40, 40), y: 0, vx: 0, vy: 0, rot: ITEMS[t].drink ? Math.PI / 2 : 0, rest: true });
+    // Один случайный сдвиг на пару. От обоих стартов до каждого предмета
+    // на своей половине одинаковое расстояние, включая сильные усиления.
+    const weapon = pick(['branch', 'rebar']);
+    for (const [type, distance] of [['brick', 80], ['beer', 330], ['vodka', 510], [weapon, 690]]) {
+      const x = distance + rnd(-25, 25);
+      for (const sign of [-1, 1]) this.items.push({
+        type, x:sign * x, y:0, vx:0, vy:0, rot:ITEMS[type].drink ? Math.PI / 2 : 0, rest:true
+      });
+    }
   },
 
   /* ---------- события боя ---------- */
@@ -257,7 +273,7 @@ const G = {
     for (const f of this.f) { const s = clamp(1 + f.y / 500, .4, 1), l = ['down', 'ko', 'pass'].includes(f.st) ? 1.7 : 1; ell(c, f.x - 6, 3, 62 * s * l, 11 * s); c.fill(); }
     for (const i of this.items) { ell(c, i.x, 3, 24, 5); c.fill(); }
     const who = this.o.mode === 'duo' ? this.f : [this.f[this.local]];
-    const hot = demo ? [] : who.filter(f => !f.item || (this.near(f) || {}).type === 'jet').map(f => this.near(f)).filter(Boolean);
+    const hot = demo || this.o.watching ? [] : who.filter(f => !f.item || (this.near(f) || {}).type === 'jet').map(f => this.near(f)).filter(Boolean);
     for (const i of this.items) this.paintItem(c, i, t, hot.includes(i));
     const order = a.st === 'attack' || b.st === 'ko' || b.st === 'down' ? [b, a] : [a, b];
     for (const f of order) this.paintFighter(c, f, t);
@@ -266,9 +282,14 @@ const G = {
     this.paintParts(c); c.restore();
     Stage.drawFront(c, this.cam, vw, t, dt);
     // насколько мутно
-    let e = demo ? 0 : this.o.mode === 'duo' ? Math.max(a.eff, b.eff) * .62 : this.f[this.local].eff; let v = clamp((e - .3) / 4, 0, 1); v = Math.pow(v, .85); if (!demo && (this.solo || this.o.mode === 'online') && this.f[this.local].st === 'pass') v = 1; if (this.soft) v *= .3;
+    let e = demo || this.o.watching ? 0 : this.o.mode === 'duo' ? Math.max(a.eff, b.eff) * .62 : this.f[this.local].eff; let v = clamp((e - .3) / 4, 0, 1); v = Math.pow(v, .85); if (!demo && !this.o.watching && (this.solo || this.o.mode === 'online') && this.f[this.local].st === 'pass') v = 1; if (this.soft) v *= .3;
     this.vis += (v - this.vis) * Math.min(1, dt * 1.6); Snd.drunk = this.vis * 4;
-    Post.draw(this.vis, t, this.soft ? 0 : this.hitFx);
+    const simple = this.low > 0 || !!Post.lost;
+    if (this.out.hidden !== simple) {
+      this.out.hidden = simple;
+      this.scene.hidden = !simple;
+    }
+    if (!simple) Post.draw(this.vis, t, this.soft ? 0 : this.hitFx);
     this.paintHud(dt);
   },
   paintItem(c, i, t, hot) {
@@ -300,9 +321,9 @@ const G = {
     const q = m && m.foot ? f.o.foot : f.o.hand, spin = Math.cos(p.spin), ext = wpn && m && !m.foot ? ITEMS[wpn.type].len * .8 : 0;
     if (q) { const y0 = -HIP + p.hy, X = (q[0] + Math.cos(p.w) * ext - p.hx) * spin, Y = q[1] + Math.sin(p.w) * ext - y0, cs = Math.cos(p.rot), sn = Math.sin(p.rot); (f.trail = f.trail || []).push([f.x + f.dir * 1.04 * (p.hx + X * cs - Y * sn), f.y + 1.04 * (p.dy + y0 + X * sn + Y * cs)]); if (f.trail.length > 8) f.trail.shift(); }
     if (this.o.mode !== 'demo' && this.phase === 'fight' && this.pt > .8 && f.sayT <= 0 && !this.pops.some(p => p.t < .65 && Math.abs(p.x - f.x) < 70 && Math.abs(p.y - f.y + 300) < 55) && !['ko', 'win'].includes(f.st)) { // метка: кто есть кто
-      const s = this.o.mode === 'duo' ? 'Игрок ' + (f.side + 1) : f.side === this.local ? 'Ты' : this.o.mode === 'online' ? 'Соперник' : 'Бот', y = f.y - (['down', 'pass'].includes(f.st) ? 120 : 306) + Math.sin(t * 4 + f.side) * 3, col = f.side ? '#8fd3ee' : '#ffcf4a';
+      const s = this.o.watching ? this.o.names[f.side] : this.o.mode === 'duo' ? 'Игрок ' + (f.side + 1) : f.side === this.local ? 'Ты' : this.o.mode === 'online' ? 'Соперник' : 'Бот', y = f.y - (['down', 'pass'].includes(f.st) ? 120 : 306) + Math.sin(t * 4 + f.side) * 3, col = f.side ? '#8fd3ee' : '#ffcf4a';
       c.beginPath(); c.moveTo(f.x - 10, y + 14); c.lineTo(f.x + 10, y + 14); c.lineTo(f.x, y + 27); c.closePath(); ink(c, col, 3);
-      c.font = '20px ' + DISPLAY; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 5; c.strokeStyle = INK; c.strokeText(s, f.x, y); c.fillStyle = col; c.fillText(s, f.x, y);
+      c.font = '20px ' + DISPLAY; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 5; c.strokeStyle = INK; c.strokeText(s, f.x, y, 118); c.fillStyle = col; c.fillText(s, f.x, y, 118);
     }
     if (f.st === 'stun') for (let i = 0; i < 4; i++) { const w = t * 5 + i * 1.57; starPath(c, f.x + Math.cos(w) * 42, f.y - 268 + Math.sin(w) * 11, 9, 4, 5); ink(c, '#ffd84a', 2); }
     if (f.master && f.st !== 'ko') { c.globalAlpha = .75; for (let i = 0; i < 3; i++) { const q2 = (t * .6 + i / 3) % 1; ell(c, f.x + Math.sin(t * 2 + i * 2) * 26, f.y - 262 - q2 * 46, 5 + q2 * 5, 5 + q2 * 5); c.strokeStyle = '#ffe0a0'; c.lineWidth = 2; c.globalAlpha = (1 - q2) * .8; c.stroke(); } c.globalAlpha = 1; }
@@ -350,7 +371,7 @@ const G = {
       for (let i = 0; i < 2; i++) { const x = X + W - 22 - i * 30; starPath(h, x, 80, 12, 10, 14); h.fillStyle = i < f.wins ? '#e8b83a' : 'rgba(29,17,24,.75)'; h.fill(); h.strokeStyle = INK; h.lineWidth = 3; h.stroke(); }
       h.restore();
       const al = f.side ? 'right' : 'left', mx = v => f.side ? vw - inR - v : inL + v;
-      txt(f.ch.name, mx(X + 4), 17, 19, '#fff3dc', al); txt(`${s[1]} · ${f.bac.toFixed(1)}‰`, mx(X - 14), 119, 17, s[2], al);
+      txt(this.o.names?.[f.side] || f.ch.name, mx(X + 4), 17, 19, '#fff3dc', al); txt(`${s[1]} · ${f.bac.toFixed(1)}‰`, mx(X - 14), 119, 17, s[2], al);
       let bx = X - 14; for (const k in f.buffs) if (f.buffs[k] > 0) { txt(`${BUFFS[k].name} ${Math.ceil(f.buffs[k])}`, mx(bx), 119 + 24 * fs, 16, BUFFS[k].col, al); bx += 130 * fs; }
       // отравление, риск мочи, топливо ранца
       let row = 119 + 24 * fs + (bx > X - 14 ? 24 * fs : 0); const holds = f.item && ITEMS[f.item.type].bac > 0 && !f.item.empty, meter = (s, v, col) => { txt(s, mx(X - 14), row, 16, col, al); h.save(); if (f.side) { h.translate(vw - inR, 0); h.scale(-1, 1); } else h.translate(inL, 0); bar(X - 14 + 160 * fs, row - 6, 110, 12, v, col, 0); h.restore(); row += 24 * fs; };
@@ -367,6 +388,7 @@ const G = {
     if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big('Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
     if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
     if (this.phase === 'ko') { const w = this.winner, l = w && this.f.find(f => f !== w); this.pt < 1.25 ? big(!w ? 'Ничья!' : this.clock <= 0 ? 'Время!' : 'Готов!', 128, '#ff6a4a', this.pt) : w && big(l.ch.name + (l.ch.fem ? ' прилегла' : ' прилёг'), Math.min(68, vw / 16), '#fff3dc', this.pt - 1.25); }
+    if (this.o.watching) return;
     // белочка
     const seer = this.o.mode === 'duo' ? null : this.f[this.local]; if (seer && seer.bac >= 4 && this.phase === 'fight') squirrel(h, vw, this.time);
     // что делать, когда перебрал

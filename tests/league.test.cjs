@@ -1,0 +1,205 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+
+const src = ['bracket','league-net'].map(file =>
+  fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
+const load = new Function('CHARS','Peer','PeerRoom','peerOptions','setInterval','clearInterval','setTimeout','frameChannel',
+  src + '\nreturn {Bracket, LeagueNet};');
+const chars = Array(8).fill({});
+const { Bracket } = load(chars);
+
+function seed(size) {
+  const b = new Bracket(size);
+  for (let i=0; i<size; i++) {
+    assert.equal(b.start(), false);
+    assert.equal(b.add('Игрок', i%8), i);
+  }
+  assert.equal(new Set(b.players.map(p => p.name)).size, size);
+  assert.ok(b.start());
+  assert.equal(b.start(), false);
+  assert.equal(b.add('Новый', 0), -1);
+  return b;
+}
+
+for (const size of [4,8,16,32]) test('От жеребьёвки до чемпиона при числе участников ' + size, () => {
+  const b = seed(size);
+  assert.equal(b.rounds.flat().length, size - 1);
+  assert.equal(new Set(b.rounds[0].flatMap(m => m.pair)).size, size);
+  for (const [r, round] of b.rounds.entries()) {
+    for (const m of round) {
+      assert.ok(m.pair.every(i => b.players[i]));
+      for (const id of m.pair) assert.ok(b.action(id, { t:'ready', id:m.id, value:true }));
+    }
+    assert.equal(b.rounds.flat().filter(m => m.live).length, round.length);
+    for (const m of round) {
+      const score = m.id % 2 ? [1,2] : [2,0];
+      assert.ok(b.action(m.pair[0], { t:'result', id:m.id, score }));
+      assert.equal(m.winner, m.pair[m.id % 2]);
+      assert.equal(b.action(m.pair[0], { t:'giveup', id:m.id }), false);
+    }
+    if (b.rounds[r+1]) assert.deepEqual(b.rounds[r+1].flatMap(m => m.pair), round.map(m => m.winner));
+  }
+  assert.ok(b.players[b.rounds.at(-1)[0].winner]);
+});
+
+test('Сетка отклоняет посторонние команды и невозможный счёт', () => {
+  assert.throws(() => new Bracket(3));
+  const b = seed(4), [m, other] = b.rounds[0], [a,c] = m.pair;
+  const ready = { t:'ready', id:m.id, value:true };
+  for (const p of [-1, other.pair[0]]) assert.equal(b.action(p, ready), false);
+  assert.ok(b.action(a, ready));
+  assert.ok(b.action(a, {...ready, value:false}));
+  assert.ok(b.action(c, ready));
+  assert.equal(m.live, false);
+  const win = { t:'result', id:m.id, score:[2,1] };
+  assert.equal(b.action(a, win), false);
+  assert.ok(b.action(a, ready));
+  for (const score of [null, [1,1], [2,2], [-1,2], [3,0], [2], ['2',0]]) {
+    assert.equal(b.action(a, {...win,score}), false);
+  }
+  for (const p of [-1,c,other.pair[1]]) assert.equal(b.action(p, win), false);
+  assert.ok(b.action(a, win));
+});
+
+test('Выход до старта освобождает место, после старта даёт техническую победу даже в следующем круге', () => {
+  const lobby = new Bracket(4);
+  lobby.drop(lobby.add('Имя', 1));
+  assert.equal(lobby.add('Новое имя', 2), 0);
+  const b = seed(4), [a,c] = b.rounds[0], final = b.rounds[1][0];
+  b.drop(a.pair[0]);
+  b.drop(a.pair[1]);
+  assert.equal(final.winner, null);
+  b.action(c.pair[0], { t:'giveup', id:c.id });
+  assert.equal(final.winner, c.pair[1]);
+});
+
+// PeerJS с очередью сообщений и отдельной JSON-копией данных у каждого адресата.
+function network(size) {
+  const queue = [], peers = new Map();
+  let next = 0, largest = 0;
+  const flush = () => { while (queue.length) queue.shift()(); };
+  class Peer extends EventEmitter {
+    constructor(id) {
+      super();
+      this.id = typeof id === 'string' ? id : 'p' + ++next;
+      peers.set(this.id, this);
+      queue.push(() => { this.open = true; this.emit('open'); });
+    }
+    connect(id, { metadata,serialization }) {
+      const a = new EventEmitter(), b = new EventEmitter();
+      for (const [from,to,peer] of [[a,b,id],[b,a,this.id]]) {
+        Object.assign(from,{metadata,serialization,peer});
+        from.send = m => {
+          const wire = JSON.stringify(m);
+          largest = Math.max(largest, Buffer.byteLength(wire));
+          queue.push(() => to.emit('data', JSON.parse(wire)));
+        };
+        from.close = () => {
+          if (!from.open) return;
+          from.open = to.open = false;
+          from.emit('close');
+          to.emit('close');
+        };
+      }
+      queue.push(() => {
+        peers.get(id).emit('connection',b);
+        a.open = b.open = true;
+        b.emit('open'); a.emit('open');
+      });
+      return a;
+    }
+  }
+  const nop = () => {};
+  const { LeagueNet } = load(chars,Peer,{random: n => String(++next).padStart(n,'0')},nop,nop,nop,nop,nop);
+  function join(fighter, code) {
+    const frames = [], keys = [], errors = [];
+    const net = new LeagueNet({size, code, name:'Я'.repeat(16), fighter}, {
+      state:nop, wait:nop, fail:e => errors.push(e), frame:m => frames.push(m), keys:m => keys.push(m)
+    });
+    net.open(); flush();
+    return Object.assign(net, {frames,keys,errors});
+  }
+  const host = join(null), clients = Array.from({length:size}, (_,i) => join(i%8,host.code));
+  const viewer = join(null,host.code);
+  viewer.command({t:'start'}); flush();
+  assert.equal(host.tree.rounds.length,0);
+  host.command({t:'start'}); flush();
+  function start(m) {
+    for (const i of m.pair) clients[i].command({t:'ready', id:m.id,value:true});
+    flush();
+    assert.ok(m.live);
+    return m.pair.map(i => clients[i]);
+  }
+  return {host,clients,viewer,flush,start,largest:()=>largest};
+}
+
+test('Прямой бой, два зрителя, изоляция другого матча и резервный канал', () => {
+  const {host,clients,viewer,flush,start} = network(4);
+  const [m, other] = host.tree.rounds[0];
+  const [a,b] = start(m), [c] = start(other);
+  assert.ok(a.direct?.open && b.direct?.open);
+  const id = m.id;
+  for (const v of [host,viewer]) v.command({t:'watch',id});
+  flush();
+  assert.equal(a.state.viewers,2);
+  assert.equal(a.state.stream,true);
+  assert.equal(c.state.stream,false);
+  viewer.command({t:'keys',id,mask:1});
+  viewer.command({t:'result',id,score:[2,0]});
+  a.play({t:'frame',id,seq:1});
+  a.play({t:'frame',id,seq:2},true);
+  b.play({t:'keys',id,mask:4});
+  c.play({t:'frame',id:other.id,seq:3},true);
+  flush();
+  assert.deepEqual(a.keys.map(k => k.mask),[4]);
+  assert.deepEqual(b.frames.map(f => f.seq),[1,2]);
+  for (const v of [host,viewer]) assert.deepEqual(v.frames.map(f => f.seq),[2]);
+  a.direct.close();
+  a.play({t:'frame',id,seq:4},true);
+  b.play({t:'keys',id,mask:0});
+  flush();
+  assert.equal(b.frames.at(-1).seq,4);
+  assert.equal(a.keys.at(-1).mask,0);
+  a.command({t:'result',id,score:[0,2]}); flush();
+  assert.equal(viewer.state.watching,null);
+  assert.equal(m.winner,b.state.me);
+  for (const p of clients) assert.deepEqual(p.errors,[]);
+});
+
+test('Обрыв ставит бой на ожидание, повторное соединение сохраняет место, тайм-аут завершает бой', () => {
+  const {host,flush,start} = network(4);
+  const m = host.tree.match(0), [a,b] = start(m), seat = a.state.me;
+  b.command({t:'pause',id:0,value:true}); flush();
+  assert.deepEqual(a.state.tree.rounds[0][0].paused,[false,true]);
+  a.control.close(); flush();
+  assert.ok(b.state.tree.players[seat].away);
+  a.tick(); flush();
+  assert.equal(a.state.me,seat);
+  assert.equal(b.state.tree.players[seat].away,false);
+  assert.ok(m.live);
+  a.control.close();
+  host.links.get(a.profile.token).until = Date.now()-1;
+  host.tick(); flush();
+  assert.equal(m.winner,b.state.me);
+  assert.equal(m.live,false);
+  host.close(); flush();
+  assert.match(b.errors[0],/закрыл/);
+});
+
+test('32 клиента и зритель получают итоги всех 31 боёв, пакеты сетки меньше 16 КБ', () => {
+  const {host,clients,viewer,flush,start,largest} = network(32);
+  for (const round of host.tree.rounds) {
+    const pairs = round.map(start);
+    for (const [i,[a]] of pairs.entries()) a.command({ t:'result', id:round[i].id, score:[2,1] });
+    flush();
+  }
+  const champion = host.tree.rounds.at(-1)[0].winner;
+  for (const net of [...clients,viewer]) {
+    assert.equal(net.state.tree.rounds.at(-1)[0].winner,champion);
+    assert.equal(net.state.tree.rounds.flat().filter(b => b.score).length,31);
+  }
+  assert.ok(largest() < 16000);
+});

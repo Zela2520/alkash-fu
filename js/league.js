@@ -1,0 +1,358 @@
+// «Стрелка района». Один экземпляр игры на вкладку — бой, просмотр или сетка.
+'use strict';
+function leagueUI({ show, screen, demo, begin, face }) {
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  const portrait = p => {
+    const img = el('img','');
+    img.src = face(p.fighter);
+    img.alt = '';
+    return img;
+  };
+  const name = $('lg-name'), code = $('lg-code'), observe = $('lg-observe');
+  const picker = $('lg-fighter'), dialog = $('lg-dialog');
+  const sizeButtons = [...$('lg-size').querySelectorAll('button')];
+  let net, state, joining, fighter = 0, size = 4;
+  let active, notice = '', paused, feed, seq, lastSeq, held, lastSent, ticks, sounds;
+  const inputs = [], local = human(SOLO);
+  const reset = () => { Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
+  const matches = () => state.tree.rounds.flat();
+  const myMatch = () => state.me < 0 ? null : matches().find(b => b.winner === null && b.pair.includes(state.me));
+  const away = b => b.pair.some(i => state.tree.players[i]?.away);
+  const gameName = b => b.pair.map(i => state.tree.players[i].name).join(' — ');
+  const command = (t,id,value) => net?.command({ t,id,value });
+
+  function setup(join = false, reason = '') {
+    joining = join;
+    $('lg-new').setAttribute('aria-pressed', !join);
+    $('lg-enter').setAttribute('aria-pressed', join);
+    $('lg-size').hidden = join;
+    code.hidden = !join;
+    $('lg-profile').hidden = observe.checked;
+    $('lg-note').textContent = reason || (join ? 'Введи код или вставь ссылку. Боец остаётся с тобой до конца турнира.' :
+      'Веди сетку в этой вкладке до финала. Закроешь её — турнир завершится для всех.');
+    $('lg-submit').textContent = !join ? 'Создать турнир' : observe.checked ? 'Смотреть' : 'Войти в турнир';
+    sizeButtons.forEach(b => b.setAttribute('aria-pressed', Number(b.textContent) === size));
+    const c = CHARS[fighter];
+    picker.querySelector('img').src = face(fighter);
+    picker.querySelector('b').textContent = c.name;
+    picker.querySelector('small').textContent = c.perk;
+    if (screen() !== 'league-setup') show('league-setup');
+  }
+  function home() {
+    Snd.init(); Snd.play('ok');
+    observe.checked = false; code.value = '';
+    name.value = store.get('nickname','');
+    setup();
+  }
+  $('b-league').onclick = home;
+  $('lg-new').onclick = () => setup();
+  $('lg-enter').onclick = () => setup(true);
+  observe.onchange = () => setup(joining);
+  sizeButtons.forEach(b => b.onclick = () => { size = Number(b.textContent); setup(joining); });
+  picker.querySelectorAll('button').forEach((b,i) => b.onclick = () => {
+    fighter = (fighter + CHARS.length + (i ? 1 : -1)) % CHARS.length;
+    setup(joining);
+  });
+  const cleanHash = () => {
+    if (/^#(cup|watch)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  };
+  function leave(reason) {
+    if (dialog.open) dialog.close();
+    net?.close(); net = state = active = null; document.body.classList.remove('in-league');
+    reset(); cleanHash();
+    $('lg-notice').textContent = notice = '';
+    $('lg-url').hidden = true;
+    if (G.o.mode !== 'demo') demo();
+    if (reason) setup(joining, reason);
+    else show('menu');
+  }
+  function confirmAction(question, label, action) {
+    $('lg-question').textContent = question;
+    $('lg-confirm').textContent = label;
+    $('lg-confirm').onclick = () => { dialog.close(); action(); };
+    dialog.showModal();
+  }
+  function exit() {
+    if (!net || !state) return leave();
+    if (net.owner) confirmAction('Закрыть турнир для всех участников?', 'Закрыть турнир', () => leave());
+    else if (myMatch()) confirmAction('Выйти из турнира и уступить место сопернику?', 'Выйти', () => leave());
+    else leave();
+  }
+  $('lg-cancel').onclick = () => dialog.close();
+  $('lg-leave').onclick = $('lg-back').onclick = exit;
+
+  function hold(title, text, canResume = false, canGiveUp = false) {
+    $('lg-hold-title').textContent = title;
+    $('lg-hold-text').textContent = text;
+    $('lg-resume').hidden = !canResume;
+    $('lg-stop').textContent = canGiveUp ? 'Сдаться' : 'Выйти';
+    $('lg-stop').onclick = canGiveUp ? () => {
+      const id = active.id;
+      confirmAction('Уступить этот бой и перейти к просмотру?', 'Сдаться', () => command('giveup', id));
+    } : exit;
+    if (screen() !== 'league-hold') show('league-hold');
+  }
+  function connect() {
+    if (net) return;
+    if (location.protocol === 'file:') return setup(joining, 'Для турнира открой игру через HTTPS или localhost.');
+    const raw = code.value.trim();
+    const id = joining ? PeerRoom.code(raw.split(/#(?:cup|watch)=/).pop()) : '';
+    if (joining && !id) return setup(true, 'Проверь код. В нём 10 латинских букв и цифр.');
+    if (joining && raw.includes('#watch=')) observe.checked = true;
+    if (!observe.checked) store.set('nickname', name.value.trim());
+    Snd.init();
+    document.body.classList.add('in-league');
+    net = new LeagueNet({ code:id, size, name:name.value, fighter:observe.checked ? null : fighter }, {
+      state:update, frame:receiveFrame, keys:receiveKeys,
+      fail(msg, full) { if (full) observe.checked = true; leave(msg); },
+      wait(msg) { reset(); paused = true; hold('Связь прервалась', msg); }
+    });
+    hold('Собираем двор…', 'Подключаемся через PeerJS.');
+    net.open();
+  }
+  $('lg-form').onsubmit = e => { e.preventDefault(); connect(); };
+  function joinLink() {
+    const m = location.hash.match(/^#(cup|watch)=(.*)$/);
+    if (!m || net || !(['menu','league-setup'].includes(screen()) || (screen() === 'room' && !$('room-start').hidden))) return;
+    code.value = m[2]; name.value = store.get('nickname','');
+    observe.checked = m[1] === 'watch';
+    setup(true);
+    if (observe.checked) connect();
+  }
+  addEventListener('hashchange', joinLink);
+  addEventListener('pagehide', e => { if (!e.persisted) net?.close(); });
+
+  function invitation(watch) {
+    const url = new URL(location.href);
+    url.hash = (watch ? 'watch=' : 'cup=') + net.code;
+    $('lg-url').value = url.href;
+    $('lg-url').hidden = false;
+  }
+  async function share(watch) {
+    invitation(watch);
+    const field = $('lg-url');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      $('lg-notice').textContent = watch ? 'Ссылка для зрителей скопирована.' : 'Приглашение скопировано.';
+    } catch { field.focus(); field.select(); $('lg-notice').textContent = 'Скопируй выделенную ссылку.'; }
+  }
+  $('lg-url').onclick = e => e.target.select();
+  $('lg-link').onclick = () => share(false);
+  $('lg-watch-link').onclick = () => share(true);
+
+  function renderTree() {
+    const { tree, me } = state, root = $('lg-tree');
+    const scroll = [root.scrollLeft, root.scrollTop];
+    const focused = document.activeElement?.dataset.bout;
+    root.replaceChildren();
+    tree.rounds.forEach((round, r) => {
+      const column = el('section','lg-round');
+      column.style.setProperty('--span', 2 ** r);
+      column.append(el('h3','',Bracket.title(round.length)));
+      for (const b of round) {
+        const mine = me >= 0 && b.pair.includes(me);
+        const box = el('div', 'lg-match' + (mine ? ' me' : ''));
+        b.pair.forEach((id,side) => {
+          const p = tree.players[id], won = p && b.winner === id;
+          const row = el('div','lg-player' + (won ? ' won' : !p || b.winner !== null ? ' muted' : ''));
+          if (p) row.append(portrait(p));
+          row.append(el('span','', p ? p.name + (id === me ? ' (ты)' : '') : id === -1 ? 'Нет участника' : 'Ждём победителя'));
+          row.append(el('b','', b.score ? b.score[side] : won ? '✓' : p?.out ? 'Вышел' : p?.away ? 'Нет сети' : b.ready[side] && b.winner === null && !b.live ? 'Готов' : ''));
+          box.append(row);
+        });
+        if (b.live && !mine) {
+          const btn = el('button','', b.paused.some(Boolean) || away(b) ? 'На паузе · Смотреть' : '● Смотреть бой');
+          btn.dataset.bout = b.id;
+          btn.setAttribute('aria-label', 'Смотреть бой ' + gameName(b));
+          btn.onclick = () => { Snd.init(); command('watch', b.id); };
+          box.append(btn);
+        } else {
+          const text = b.winner !== null ? (b.score ? 'Завершён' : 'Технический исход') :
+            b.pair.includes(null) ? 'Ожидание' : mine ? 'Твой бой' : 'Подготовка';
+          box.append(el('footer','',text));
+        }
+        const cell = el('div','lg-cell');
+        cell.append(box); column.append(cell);
+      }
+      root.append(column);
+    });
+    root.scrollLeft = scroll[0]; root.scrollTop = scroll[1];
+    if (focused) root.querySelector('[data-bout="' + focused + '"]')?.focus({ preventScroll:true });
+  }
+  function board(previous, changed) {
+    const { tree, me, viewers } = state, started = tree.rounds.length > 0;
+    const seats = tree.players.filter(Boolean).length, mine = myMatch(), champion = tree.rounds.at(-1)?.[0].winner;
+    const entering = screen() !== 'league';
+    if (entering) show('league');
+    if (entering && net.owner && !started) invitation(false);
+    $('lg-status').textContent = (net.owner ? 'Организатор' : me < 0 ? 'Зритель' : tree.players[me].name) +
+      ' · ' + seats + '/' + tree.size + ' бойцов · Смотрят ' + viewers;
+    $('lg-leave').textContent = net.owner ? 'Закрыть турнир' : 'Выйти';
+    $('lg-number').textContent = 'Код ' + net.code;
+    $('lg-link').hidden = started;
+    $('lg-link').textContent = net.owner ? 'Копировать ссылку игрока' : 'Пригласить игроков';
+    $('lg-list').hidden = started;
+    $('lg-tree').hidden = !started;
+    $('lg-notice').textContent = notice;
+    const action = $('lg-action');
+    action.hidden = true; action.disabled = false;
+    let title, guide;
+    if (!started) {
+      $('lg-list').replaceChildren(...tree.players.map((p,i) => {
+        const seat = el('div', 'lg-seat' + (!p ? ' empty' : i === me ? ' me' : ''));
+        if (!p) seat.textContent = (i + 1) + ' · Свободно';
+        else {
+          const text = el('div','');
+          text.append(el('b','',p.name + (i === me ? ' (ты)' : '')), el('small','',p.away ? 'Нет связи' : CHARS[p.fighter].name));
+          seat.append(portrait(p), text);
+        }
+        return seat;
+      }));
+      title = seats < tree.size ? 'Собираем участников' : 'Все места заняты';
+      guide = net.owner ? 'Когда все подключатся, запусти жеребьёвку. Оставь вкладку открытой до финала.' : 'Организатор запустит жеребьёвку, когда все будут в сборе.';
+      if (net.owner) {
+        action.hidden = false; action.textContent = 'Начать турнир';
+        action.disabled = tree.players.some(p => !p || p.away);
+        action.onclick = () => command('start');
+      }
+    } else {
+      if (entering || changed) renderTree();
+      guide = 'Выбери «Смотреть бой» под любой парой, которая уже дерётся.';
+      if (champion !== null) {
+        title = champion < 0 ? 'Турнир окончен' : 'Чемпион двора — ' + tree.players[champion].name;
+        guide = champion === me && me >= 0 ? 'Двор твой! Все соперники повержены.' : 'Итоговая сетка турнира';
+      } else if (mine && !mine.pair.includes(null)) {
+        const other = mine.pair.find(i => i !== me);
+        const ready = mine.ready[mine.pair.indexOf(me)];
+        title = 'Твой соперник — ' + tree.players[other].name;
+        guide = away(mine) ? 'Ждём восстановления связи.' : ready ? 'Ждём готовности соперника.' : 'Подтверди готовность. Бой до двух побед в раундах.';
+        action.hidden = false; action.disabled = away(mine);
+        action.textContent = ready ? 'Отменить готовность' : 'В бой';
+        action.onclick = () => { Snd.init(); command('ready', mine.id, !ready); };
+        if (previous !== mine.id) $('lg-tree').querySelectorAll('.me').item(rIndex(mine))?.scrollIntoView({block:'nearest',inline:'nearest'});
+      } else title = mine ? 'Ждём соперника' : me < 0 ? 'Ты на трибуне' : 'Ты выбыл из турнира';
+    }
+    $('lg-title').textContent = title;
+    $('lg-guide').textContent = guide;
+    if (entering) {
+      const target = !action.hidden && !action.disabled ? action : started ? $('lg-watch-link') : $('lg-link');
+      target.focus({preventScroll:true});
+    }
+  }
+  function rIndex(m) { return state.tree.rounds.findIndex(r => r.includes(m)); }
+
+  function update(next) {
+    const previous = state && myMatch()?.id;
+    // При подключении очередного зрителя сохраняем текущие кнопки и прокрутку.
+    const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
+    if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
+    state = next;
+    const mine = myMatch();
+    const bout = mine?.live ? mine : matches().find(m => m.id === state.watching && m.live);
+    if (active && active.id !== bout?.id) {
+      if (dialog.open) dialog.close();
+      const last = matches().find(m => m.id === active.id);
+      if (last.winner !== null) {
+        notice = last.winner < 0 ? 'Бой завершён без победителя.' :
+          'Победитель — ' + state.tree.players[last.winner].name + (last.score ? ' · ' + last.score.join(' : ') : ' · Техническая победа');
+        Snd.play(last.winner === state.me ? 'cheer' : 'gong');
+      }
+      active = null; reset(); demo();
+    }
+    if (!bout) return board(previous, changed);
+    const side = bout.pair.indexOf(state.me);
+    const watching = side < 0;
+    const fresh = !active;
+    if (fresh) {
+      if (dialog.open) dialog.close();
+      active = { id:bout.id, side };
+      seq = ticks = 0; lastSeq = -1; sounds = []; feed = false;
+      const players = bout.pair.map(id => state.tree.players[id]);
+      begin({ mode:'online', league:true, watching, names:players.map(p => p.name),
+        p1:players[0].fighter, p2:players[1].fighter, local:side === 1 ? 1 : 0, remote:remoteInput });
+      $('net-hud').textContent = Bracket.title(state.tree.rounds[rIndex(bout)].length);
+    }
+    const stopped = away(bout) || bout.paused.some(Boolean);
+    if (fresh || paused !== stopped) reset();
+    paused = G.paused = stopped;
+    if (watching) {
+      if (screen() !== 'spectate') show('spectate');
+      $('lg-caption').textContent = gameName(bout);
+      $('lg-feed').querySelector('b').textContent = stopped ? 'Пауза' : feed ? 'В эфире' : 'Подключение';
+      if (mine && !mine.pair.includes(null)) $('lg-caption').textContent += ' · Твой бой готов';
+    } else if (stopped) {
+      // Зрителям, вошедшим во время паузы, нужен снимок арены и счёта.
+      if (side === 0 && state.stream) queueMicrotask(() => {
+        if (active?.id === bout.id && paused) net.play({ ...NetFrame.capture(G,[]), still:true, id:bout.id, seq:++seq }, true);
+      });
+      hold('Перекур', away(bout) ? 'Ждём возвращения игрока.' : bout.paused[side] ? 'Игра на паузе.' : 'Соперник поставил бой на паузу.', bout.paused[side], true);
+    } else {
+      if (screen() || fresh) show(null);
+      if (G.phase === 'over' && side === 0) report();
+    }
+  }
+  function remoteInput() {
+    if (inputs.length) held = inputs.shift();
+    return Object.fromEntries(KEYS.map((k,i) => [k, !!(held & 1 << i)]));
+  }
+  function receiveKeys(m) {
+    if (!active || paused || active.side !== 0 || !Number.isInteger(m.mask) || m.mask < 0 || m.mask >= 1024 ||
+        !Number.isSafeInteger(m.seq) || m.seq <= lastSeq) return;
+    lastSeq = m.seq;
+    if (inputs.length >= 8) inputs.shift();
+    inputs.push(m.mask);
+  }
+  function receiveFrame(m) {
+    if (!active || m.id !== active.id || active.side === 0 || !Number.isSafeInteger(m.seq) || m.seq <= lastSeq) return;
+    lastSeq = m.seq;
+    try { NetFrame.apply(G,m); }
+    catch { return leave('Повреждён кадр матча. Проверьте версии игры.'); }
+    if (!feed && active.side < 0 && !paused) $('lg-feed').querySelector('b').textContent = 'В эфире';
+    feed = true;
+  }
+  function report() { net.command({ t:'result', id:active.id, score:G.f.map(f => f.wins) }); }
+  function sendKeys(mask) {
+    lastSent = mask;
+    net.play({ t:'keys', id:active.id, mask, seq:++seq });
+  }
+  function step(dt) {
+    if (!active || active.side < 0 || paused) return;
+    ticks++;
+    if (active.side === 1) {
+      const keys = local();
+      const mask = KEYS.reduce((v,k,i) => keys[k] ? v | (1 << i) : v, 0);
+      if (mask !== lastSent || ticks % 12 === 0) sendKeys(mask);
+      return;
+    }
+    Snd.events = sounds;
+    try { G.step(dt); } finally { Snd.events = null; }
+    if (G.phase === 'over') { report(); return; }
+    if (ticks % 2 === 0) {
+      const data = NetFrame.capture(G,sounds);
+      if (net.play({ ...data, id:active.id, seq:++seq }, ticks % 4 === 0 || sounds.length > 0)) G.netFrames++;
+      sounds = [];
+    }
+  }
+  function pause() {
+    if (!active || active.side < 0) return;
+    command('pause', active.id, true);
+  }
+  function escape() {
+    if (active?.side < 0) return command('watch', null);
+    if (!active) return exit();
+    if (!paused) pause();
+    else if (!$('lg-resume').hidden) command('pause', active.id, false);
+  }
+  $('lg-resume').onclick = () => command('pause', active.id, false);
+  $('lg-return').onclick = () => command('watch', null);
+  const release = () => { if (active?.side === 1) sendKeys(0); };
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  return { joinLink, escape, pause, step, get active() { return !!net; } };
+}

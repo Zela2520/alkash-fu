@@ -14,7 +14,7 @@ function game(extra = {}) {
   });
   return vm.runInContext(code + `
     Stage.granny = { say: '', t: 0 };
-    ({ G, Keys, NetFrame, PeerRoom, onlineMatch })
+    ({ G, Keys, NetFrame, frameChannel, PeerRoom, onlineMatch })
   `, context);
 }
 const DT = 1 / 60;
@@ -90,7 +90,7 @@ test('Сетевой кадр не содержит циклических сс�
 // Два изолированных экземпляра игры и канал с сериализацией, без публичного сервиса.
 test('Вход по приглашению, ввод гостя, пауза, разрыв, восстановление, реванш и смена бойцов', () => {
   const pending = [], peers = new Map(), timers = [];
-  let channel;
+  let channel, previousFrame;
   const flush = () => { while (pending.length) pending.shift()(); };
   class Peer extends EventEmitter {
     constructor(id) {
@@ -104,6 +104,7 @@ test('Вход по приглашению, ввод гостя, пауза, р�
         from.serialization = 'json'; from.open = true; from.metadata = metadata;
         from.send = msg => {
           const wire = JSON.stringify(msg);
+          if (msg.t === 'frame') previousFrame = wire;
           assert.ok(Buffer.byteLength(wire) < 16000);
           pending.push(() => to.emit('data', JSON.parse(wire)));
         };
@@ -137,11 +138,25 @@ test('Вход по приглашению, ввод гостя, пауза, р�
     flush();
     return { G, Keys, match, elements, screen: () => screen };
   }
-  const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
-  host.match.pick(0); guest.match.pick(6); flush();
+  const host = browser('');
+  assert.equal(host.screen(), 'room');
+  assert.equal(host.elements.lobby.hidden, false);
+  assert.equal(host.elements.invite.hidden, false);
+  assert.match(host.elements.p0.textContent, /Ты/);
+  const link = host.elements['room-url'].value;
+  host.match.pick(0);
+  assert.equal(host.elements['room-url'].value, link);
+  const guest = browser(new URL(link).hash);
+  assert.equal(guest.elements.choice0.textContent, host.G.f[0].ch.name);
+  guest.match.pick(6); flush();
   const tick = n => { while (n--) { guest.match.step(DT); flush(); host.match.step(DT); flush(); } };
   assert.equal(guest.G.local, 1);
   tick(130);
+  const stale = JSON.parse(previousFrame);
+  tick(4);
+  const before = guest.G.time;
+  channel.emit('data', stale);
+  assert.equal(guest.G.time, before);
   guest.Keys.add('KeyA'); tick(70);
   guest.Keys.clear(); guest.Keys.add('KeyK'); tick(35);
   assert.ok(host.G.f[0].hp < host.G.f[0].ch.hp);
@@ -170,4 +185,128 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   guest.match.repick(); flush();
   assert.equal(host.screen(), 'room');
   assert.equal(guest.screen(), 'room');
+});
+
+test('Канал кадров пропускает очередь и переходит на PeerJS без ответа', () => {
+  let now = 0;
+  const { frameChannel } = game({performance:{now:()=>now}});
+  const wire = [], received = [];
+  const dc = { readyState:'open', bufferedAmount:0, send:value => wire.push(value) };
+  const peerConnection = { createDataChannel(name, opts) {
+    assert.equal(opts.ordered,false);
+    assert.equal(opts.maxRetransmits,0);
+    assert.equal(opts.negotiated,true);
+    return dc;
+  } };
+  const send = frameChannel({peerConnection}, m => received.push(m));
+  const packet = {t:'frame', seq:1};
+  assert.equal(send(packet),false);
+  assert.deepEqual(wire,['?']);
+  dc.onmessage({data:'!'});
+  assert.equal(send(packet),true);
+  dc.onmessage({data:wire.at(-1)});
+  dc.onmessage({data:'{"t":"bye"}'});
+  assert.equal(received.length,1);
+  assert.equal(received[0].seq,1);
+  dc.bufferedAmount = 8000;
+  assert.equal(send(packet),null);
+  assert.equal(wire.length,2);
+  now = 3500;
+  dc.bufferedAmount = 0;
+  assert.equal(send(packet),false);
+  dc.readyState = 'closed';
+  assert.equal(send(packet),false);
+});
+
+test('При устойчивых 2 FPS графика упрощается, одиночная задержка не снижает качество', () => {
+  const { G } = game({document:{hidden:false}});
+  let resized = 0;
+  G.resize = () => resized++;
+  G.tune(.5);
+  for (let i=0; i<120; i++) G.tune(1/60);
+  assert.equal(resized,0);
+  for (let i=0; i<6; i++) G.tune(.5);
+  assert.equal(G.low,1);
+  for (let i=0; i<8; i++) G.tune(.5);
+  assert.equal(G.low,2);
+  assert.equal(resized,2);
+});
+
+function waitingRoom() {
+  let now = 0, onVisibility;
+  const peers = [], codes = [], failures = [];
+  class Peer extends EventEmitter {
+    constructor(id) { super(); this.id = id; this.retries = 0; peers.push(this); }
+    reconnect() { this.retries++; }
+    destroy() { this.destroyed = true; }
+  }
+  const doc = {
+    hidden:false,
+    addEventListener(name, fn) { if (name === 'visibilitychange') onVisibility = fn; },
+    removeEventListener(name, fn) { if (fn === onVisibility) onVisibility = null; }
+  };
+  const { PeerRoom } = game({Peer, document:doc, Date:{now:()=>now}, setInterval(){},clearInterval(){}});
+  const room = new PeerRoom('',{ invite:code=>codes.push(code), wait(){}, fail:msg=>failures.push(msg) });
+  room.open();
+  const peer = room.peer;
+  peer.emit('open');
+  peer.disconnected = true;
+  peer.emit('disconnected');
+  return {room, peer, codes, failures, peers,
+    advance(ms) { now += ms; room.check(); },
+    visible(v) { doc.hidden = !v; onVisibility?.(); }
+  };
+}
+
+test('Сон дольше срока PeerJS даёт ожидающему хозяину ещё 20 секунд с прежним кодом', () => {
+  const {room,peer,codes,failures,advance} = waitingRoom();
+  assert.equal(room.deadline,20000);
+  advance(90000); // ОС приостановила вызовы таймера без события видимости
+  assert.equal(room.deadline,110000);
+  assert.equal(peer.retries,1);
+  assert.equal(room.closed,undefined);
+  peer.disconnected = false;
+  peer.emit('open');
+  assert.equal(room.deadline,0);
+  assert.deepEqual(codes,[room.code,room.code]);
+  assert.deepEqual(failures,[]);
+});
+
+test('Скрытая вкладка не теряет приглашение, уничтоженный Peer создаётся с прежним адресом', () => {
+  const {room,peer,codes,peers,visible,advance} = waitingRoom();
+  visible(false);
+  peer.destroyed = true;
+  peer.emit('error',{type:'network'});
+  for (let i=0; i<60; i++) advance(500);
+  assert.equal(peers.length,1);
+  visible(true);
+  assert.equal(room.deadline,50000);
+  assert.equal(peers.length,2);
+  assert.equal(room.peer.id,peer.id);
+  room.peer.emit('open');
+  assert.deepEqual(codes,[room.code,room.code]);
+});
+
+test('Обычный тайм-аут и срок восстановления начатого боя не продлеваются', () => {
+  const lobby = waitingRoom();
+  for (let i=0; i<42; i++) lobby.advance(500);
+  assert.equal(lobby.failures.length,1);
+  const match = waitingRoom();
+  match.room.ever = true;
+  match.room.deadline = 30000;
+  match.advance(31000);
+  assert.equal(match.failures.length,1);
+});
+
+test('В каждом раунде предметы и расстояния до зеркальных стартов совпадают', () => {
+  const {G} = game();
+  G.start({mode:'duo',p1:0,p2:0});
+  for (let i=0; i<100; i++) {
+    assert.equal(G.items.length,8);
+    const half = side => G.items.filter(it => Math.sign(it.x) === (side ? 1 : -1))
+      .map(it => [it.type, Math.abs(it.x), Math.abs(it.x - G.f[side].x), it.y, it.rest]);
+    assert.deepEqual(half(0),half(1));
+    assert.equal(half(0).filter(([t])=>t==='vodka').length,1);
+    G.nextRound();
+  }
 });

@@ -72,7 +72,7 @@
  #menu nav{grid-template-columns:1fr 1fr;width:94%;gap:7px}
  #menu nav button,#menu #b-online{min-height:42px;font-size:15px;padding:5px 9px;gap:7px}
  #menu nav svg,#menu #b-online svg{width:19px;height:19px}
- #menu #b-online,.touch #menu #b-solo{grid-column:span 2}
+ #menu #b-online,.touch #menu #b-league{grid-column:span 2}
  #b-online small{display:inline;margin-left:10px;font-size:12px}
  #b-online:after{font-size:24px}
  #menu .tools{margin-top:6px;gap:12px}#menu .tools button{font-size:13px;min-height:38px}
@@ -86,3 +86,14 @@
 }
 @media(orientation:portrait){.touch #menu>div{padding-top:72px}.touch #menu h1{font-size:15vw}}
 @media(prefers-reduced-motion:reduce){#menu nav button{transition:none}}
+#invite:not([hidden])+#lobby{margin-top:14px}
+@media(max-height:520px) and (orientation:landscape){
+ #room:has(#invite:not([hidden])) .ticket{width:min(760px,100%);display:grid;grid-template-columns:1fr 1.25fr;gap:6px 16px;align-items:center}
+ #room:has(#invite:not([hidden])) .strap{display:none}
+ #invite:not([hidden]){grid-column:2;grid-row:1/4;grid-template-columns:min(13vw,112px) 1fr;gap:8px}
+ #invite:not([hidden]) #qr{width:100%}
+ #invite:not([hidden])+#lobby{margin:0;padding:8px;font-size:13px}
+ #invite:not([hidden])~#room-actions{grid-column:1/-1}
+ #room:has(#invite:not([hidden])) #room-msg{margin:0}
+ #invite button{font-size:13px;padding:5px}
+}

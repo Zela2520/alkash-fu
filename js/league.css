@@ -1,0 +1,110 @@
+#menu #b-league{background:#713349}
+#menu #b-league:is(:hover,:focus-visible){background:var(--gold)}
+.league{background:linear-gradient(120deg,#1b101aec,#49233bd9);padding:clamp(14px,4vh,42px) max(16px,var(--r,0px)) clamp(16px,4vh,42px) max(16px,var(--l,0px))}
+.league .ticket{flex-shrink:0}
+.league-tabs,.lg-actions,#lg-invite,.lg-board header,#lg-next,#lg-fighter,#lg-feed{display:flex;align-items:center;gap:10px}
+.lg-actions,.lg-board header,#lg-next{justify-content:space-between}
+.league-tabs{margin:14px 0 20px}
+.league-tabs button{flex:1;padding:6px;text-align:center;min-height:42px}
+#lg-size{display:flex;align-items:center;justify-content:space-between;gap:16px}
+#lg-size .league-tabs{margin:0;flex:1;gap:6px}
+#lg-form .lg-role{display:flex;gap:10px;align-items:center;cursor:pointer;margin:12px 0;color:var(--paper)}
+#lg-observe{accent-color:var(--gold);width:19px;height:19px;margin:0}
+#lg-fighter{margin-top:12px;background:#1f1220;border-radius:8px;padding:8px}
+#lg-fighter button{font-size:30px;padding:0 10px}
+#lg-fighter img{width:64px;flex-shrink:0;background:#80455a;border-radius:50%}
+#lg-fighter div{flex:1}#lg-fighter b{font:18px 'Russo One',sans-serif;color:var(--gold)}
+#lg-fighter small{font-size:13px;margin:1px 0;line-height:1.25}
+#lg-note,#lg-guide,#lg-notice{font-size:14px;color:#f3dccb}
+.lg-board{width:min(1160px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.lg-board header{padding:0 3px}
+.lg-board h2{font-size:clamp(26px,4.4vw,50px);color:var(--gold);line-height:1.08;text-shadow:0 4px #1c111b}
+.lg-eyebrow,#lg-number,#lg-feed b{font:600 13px Rubik,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.lg-eyebrow{margin-bottom:7px;color:var(--sky)}
+.lg-board button,#lg-feed button,#lg-dialog button{font-size:15px;min-height:40px;padding:7px 14px;border:2px solid #170d18;border-radius:6px;box-shadow:0 3px #160e16}
+#lg-invite{flex-wrap:wrap}
+#lg-number{margin:0 8px;color:var(--gold);user-select:all;cursor:text}
+#lg-url{flex:1;min-width:180px;padding:8px}
+#lg-notice:empty{display:none}
+#lg-next{border:3px solid #150d18;background:linear-gradient(105deg,#7f3649,#46243f);padding:14px 18px;border-radius:9px;box-shadow:0 4px #1b101b}
+#lg-next b{display:block;font:clamp(17px,2.1vw,25px) 'Russo One',sans-serif}
+#lg-next span{display:block;margin-top:3px}
+#lg-next button,#lg-confirm{background:var(--gold);color:var(--ink);flex:none}
+#lg-next button:hover,#lg-confirm:hover{background:var(--paper)}
+#lg-next button:disabled{opacity:.5;cursor:default}
+#lg-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px;padding-bottom:24px}
+.lg-seat,.lg-player{display:flex;align-items:center;gap:9px}
+.lg-seat{background:#311a30;border:2px solid #71445e;border-radius:7px;padding:8px 12px;min-height:68px}
+.lg-seat.empty{border-style:dashed;color:#c9a6b0;background:#23122280}
+.lg-seat img,.lg-player img{width:48px;flex:none;border-radius:50%;background:#814359}
+.lg-seat b,.lg-player span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg-seat small{margin:0;font-size:13px}
+.lg-seat.me,.lg-match.me{border-color:var(--gold)}
+#lg-tree{display:flex;position:relative;gap:22px;overflow:auto;min-height:180px;padding:0 4px 18px;scrollbar-color:#b06476 #281726;overscroll-behavior:contain}
+.lg-round{flex:1 0 202px;display:flex;flex-direction:column;height:max-content;min-height:100%}
+.lg-round h3{position:sticky;top:0;z-index:1;background:#251526;text-align:center;padding:7px;font-size:15px;color:var(--gold);border-radius:5px}
+.lg-cell{display:grid;align-items:center;position:relative;height:calc(132px * var(--span))}
+.lg-round:not(:last-child) .lg-cell:after,.lg-round:not(:first-child) .lg-cell:before{content:'';position:absolute;right:-12px;width:10px;border:solid #a66a7c;border-width:2px 2px 0 0;top:50%;height:50%}
+.lg-round:not(:last-child) .lg-cell:nth-child(odd):after{top:0;border-width:0 2px 2px 0}
+.lg-round:not(:first-child) .lg-cell:before{right:100%;height:0;border-width:2px 0 0}
+.lg-match{border-radius:7px;border:2px solid #6b405c;background:#301c31;box-shadow:0 3px #1b101b;overflow:hidden}
+.lg-player{height:36px;font:600 14px Rubik,sans-serif;padding:3px 8px}
+.lg-player img{width:30px}
+.lg-player+.lg-player{border-top:1px solid #66425a}
+.lg-player b{margin-left:auto;flex:none}
+.lg-player.muted{color:#baa0aa}
+.lg-player.won{color:var(--gold)}
+.lg-match footer,.lg-match button{display:block;text-align:center;width:100%;border:0;border-radius:0;background:#1d1020;font-size:13px;line-height:32px;min-height:32px;padding:0;color:#dac4ce}
+.lg-match button{background:#bb3542;color:var(--cream)}
+.lg-match button:is(:hover,:focus-visible){background:var(--gold);color:var(--ink)}
+#lg-feed{margin:auto auto max(16px,var(--b,0px));background:#200f20ee;border-radius:9px;padding:6px 12px;font-size:14px}
+#lg-feed b{color:#ff9187;flex:none}#lg-feed button{flex:none}
+#lg-dialog{background:#3a2036;border:3px solid #170d18;border-radius:8px;color:var(--paper);width:min(380px,93%);padding:24px}
+#lg-dialog::backdrop{background:#160b18bc}
+#lg-dialog h3{margin-bottom:18px}
+@media(max-width:600px){
+ .lg-board{gap:11px}.lg-board button{font-size:13px;padding:6px 9px}
+ #lg-invite{gap:6px}#lg-next{flex-wrap:wrap;padding:12px}#lg-next button{width:100%}
+ #lg-fighter{gap:4px;padding:4px}#lg-fighter img{width:36px}
+ #lg-fighter b{font-size:14px}#lg-fighter small{font-size:11px}
+ .lg-eyebrow{font-size:11px}#lg-feed{font-size:12px;max-width:96%}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .league{padding-block:8px}.lg-board{gap:8px}
+ .lg-board h2{font-size:23px}.lg-eyebrow{margin:0;font-size:11px}
+ #lg-next{padding:6px 12px}#lg-next b{font-size:16px}
+ #lg-form{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;align-items:center}
+ #league-setup .ticket{width:min(760px,100%)}
+ #lg-profile{grid-row:1/4;grid-column:2}
+ #lg-form .lg-actions{grid-column:1/-1}
+ #lg-fighter img{width:36px}#lg-fighter b{font-size:14px}
+ #lg-fighter small{font-size:11px}#lg-fighter{gap:4px;padding:4px}
+ #lg-size{font-size:13px;gap:6px}.league-tabs{margin:6px 0 10px}
+ #lg-form .lg-role,#lg-note{margin:0}#lg-note{font-size:12px}
+ #lg-invite{gap:6px}.lg-board button{font-size:13px;min-height:34px}
+}
+body[data-cur=fight]:has(#lg-dialog[open]) #pad{pointer-events:none}
+body.in-league #b-info{display:none}
+body.in-league:not(.touch)[data-cur=fight] #b-stop{display:grid;right:14px;bottom:14px}
+.touch #menu #b-online,.touch #menu #b-league{grid-column:1/-1}
+.touch #menu #b-solo,.touch #menu #b-cup{padding-inline:7px;gap:6px;font-size:clamp(12px,3.2vw,15px)}
+.touch #menu #b-solo svg,.touch #menu #b-cup svg{width:18px}
+#lg-caption,#lg-title,.lg-eyebrow{overflow-wrap:anywhere}
+#lg-leave{flex:none}
+#lg-list{overflow:auto}
+.lg-board .lg-match button{padding:0 6px;min-height:36px}
+@media(max-width:450px){
+ #lg-size{display:block}#lg-size .league-tabs{margin-top:5px}
+ .lg-board header{flex-wrap:wrap}
+ .lg-board header h2{font-size:21px}
+ .lg-board header>div{flex:1}
+ #lg-leave{max-width:100px}
+ .lg-actions button{font-size:14px;padding-inline:8px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #lg-tree{min-height:162px}
+ #lg-next span,#lg-notice{font-size:12px}
+ .lg-board #lg-invite button{padding:4px 10px}
+ #lg-list{min-height:110px}
+ #lg-fighter button{padding:0 8px}
+}
