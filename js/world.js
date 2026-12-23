@@ -115,7 +115,7 @@ function seeded(s) { return () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9
 
 const BAG = ['Куда на лавку в обуви!', 'Я тебе полежу тут!', 'Сумкой его, сумкой!']; // бабушка бьёт прилетевшего
 const Stage = {
-  place: 'yard',
+  place: 'yard', PLACES: ['yard', 'station', 'market'],
   build(season = 'autumn', place = 'yard') {
     this.season = season; this.place = place; const look = this.look = Season.LOOK[season], winter = season === 'winter';
     this.sky = layer(1200, (c, h) => {
@@ -157,7 +157,7 @@ const Stage = {
   paintNear(c, h) {
     const r = seeded(99), snow = (...a) => this.season === 'winter' && Season.snow(c, ...a);
     this.tv = [];
-    if (this.place === 'station') Station.paint(c, h, r, this.look, snow); else this.paintYard(c, h, r, snow);
+    if (this.place === 'station') Station.paint(c, h, r, this.look, snow); else if (this.place === 'market') Market.paint(c, h, r, this.look, snow); else this.paintYard(c, h, r, snow);
     this.paintGround(c, h, r, snow);
   },
   paintYard(c, h, r, snow) {
@@ -285,7 +285,7 @@ const Stage = {
   },
   // анимированные детали (координаты мира)
   drawLive(c, t, dt) {
-    if (this.place === 'yard') this.drawYard(c, t);
+    if (this.place === 'yard') this.drawYard(c, t); else if (this.place === 'market') Market.live(c, t);
     this.drawGranny(c, t, dt);
   },
   drawYard(c, t) {
