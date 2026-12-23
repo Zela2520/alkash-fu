@@ -3,7 +3,7 @@
 {
   const $ = i => document.getElementById(i);
   let mode = 'solo', picks = [], diff = store.get('diff', 1), last = null, helpFrom = 'menu', cur = 'menu';
-  const show = id => { cur = id; for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); if (id) { const b = $(id).querySelector('button'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  const show = id => { cur = id; document.body.dataset.cur = id || 'fight'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); if (id) { const b = $(id).querySelector('button'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
@@ -15,7 +15,7 @@
   $('b-mute').onclick = $('b-pmute').onclick = mute; $('b-soft').onclick = $('b-psoft').onclick = soft; labels();
 
   // --- карточки бойцов ---
-  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk}</span></button>`).join('');
+  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk.replace(/ \([A-Z]\)/, '<u class="desk">$&</u>')}</span></button>`).join('');
   const cardCv = [...document.querySelectorAll('#cards canvas')];
   const drawCards = t => cardCv.forEach((cv, i) => {
     const c = cv.getContext('2d'), hot = cv.parentNode.matches(':hover,:focus-visible'), p = Object.assign({}, hot ? POSE.crane : i % 2 ? POSE.drunk : POSE.guard); c.clearRect(0, 0, 380, 270);
@@ -34,22 +34,50 @@
 
   // --- справка ---
   const T = (h, rows) => `<div><h3>${h}</h3>${rows.map(([a, b]) => `<p><span>${a}</span><span>${b}</span></p>`).join('')}</div>`, k = s => s.split(' ').map(x => `<kbd>${x}</kbd>`).join(' ');
-  $('keys').innerHTML = T('Один игрок и игрок 1', [['Влево, вправо', k('A D')], ['Прыжок', k('W')], ['Присесть', k('S')], ['Лёгкий удар', k('J')], ['Сильный удар', k('K')], ['Уворот', k('L')], ['Блок, держать', k('Shift')], ['Поднять, а с предметом в руке — бросить', k('I')], ['Выпить, из пустой сделать розочку', k('U')], ['Пауза', k('Esc')]])
+  const deskKeys = () => T('Один игрок и игрок 1', [['Влево, вправо', k('A D')], ['Прыжок', k('W')], ['Присесть', k('S')], ['Лёгкий удар', k('J')], ['Сильный удар', k('K')], ['Уворот', k('L')], ['Блок, держать', k('Shift')], ['Поднять, а с предметом в руке — бросить', k('I')], ['Выпить, из пустой сделать розочку', k('U')], ['Пауза', k('Esc')]])
     + T('Игрок 2', [['Движение', k('← →')], ['Прыжок, присесть', k('↑ ↓')], ['Лёгкий удар', k('[') + ' или ' + k('Num1')], ['Сильный удар', k(']') + ' или ' + k('Num2')], ['Уворот', k('\\') + ' или ' + k('Num3')], ['Блок', 'правый ' + k('Shift') + ' или ' + k('Num0')], ['Поднять, бросить', k("'") + ' или ' + k('Num4')], ['Выпить', k('Enter') + ' или ' + k('Num5')]])
     + T('Удары зависят от положения', [['Стоя: серия из трёх', k('J J J')], ['На ходу: прямой ногой', k('D') + ' + ' + k('J')], ['Сидя: подсечка', k('S') + ' + ' + k('J')], ['В прыжке: удар ногой', k('W') + ' ' + k('J')], ['Стоя: вертушка', k('K')], ['На ходу: двойная ладонь', k('D') + ' + ' + k('K')], ['Апперкот с подскоком', k('W') + ' + ' + k('K')], ['В прыжке: пике ногой', k('W') + ' ' + k('K')], ['Сидя и от 0,8‰: перегар', k('S') + ' + ' + k('K')], ['Блок точно под удар', 'урона нет совсем'], ['Блок чуть раньше', 'урона почти нет']])
     + T('Приколы новых бойцов', [['Лёха Семечка', 'держи ' + k('S') + ' — лечится'], ['Дед Захар', k('I') + ' — кинуть клюку, вернётся сама'], ['Вован Электрик', k('K') + ' без оружия — удар током'], ['Кузьмич Рыбак', k('I') + ' без предмета — спиннинг']])
     + T('Пердоранец', [['Надеть, когда лежит рядом', k('I')], ['Лететь, пока есть пар', 'держи ' + k('W')], ['Плюнуть рвотой вниз', k('J') + ' в полёте'], ['Залп посильнее', k('K') + ' в полёте'], ['Приземлиться', 'отпусти ' + k('W')], ['Игрок 2', k('↑') + ' и ' + k('[ ]')], ['Защита от рвоты', 'блок или уворот'], ['Сбить летуна', 'прыжок с ударом, ' + k('W') + ' + ' + k('K') + ', бросок']])
-    + T('Моча вместо бухла', [['Пьёшь редко', 'риска нет'], ['Пьёшь подряд', 'риск растёт до 60%'], ['Подождать 13 секунд', 'минус одна бутылка'], ['Где смотреть риск', 'жёлтая полоска под здоровьем'], ['Отравился', '5 секунд: медленнее, −8 здоровья'], ['Противоядие', 'рассол, он всегда честный']])
+    + helpRest();
+  const helpRest = () => T('Моча вместо бухла', [['Пьёшь редко', 'риска нет'], ['Пьёшь подряд', 'риск растёт до 60%'], ['Подождать 13 секунд', 'минус одна бутылка'], ['Где смотреть риск', 'жёлтая полоска под здоровьем'], ['Отравился', '5 секунд: медленнее, −8 здоровья'], ['Противоядие', 'рассол, он всегда честный']])
     + T('Что в бутылках', [['Пиво', '+0,45‰, выносливость'], ['Портвейн', '+0,8‰, скорость'], ['Водка', '+1,1‰, урон'], ['Самогон', '+1,6‰, крепкая шкура'], ['Рассол', '−2,2‰, трезвит'], ['От 1‰', 'задержка рук, икота'], ['От 1,6‰', 'пьяный мастер: сам уворачивается'], ['От 3‰', 'путает лево и право'], ['От 4‰', 'приходит белочка'], ['От 5‰', 'падает спать']]);
+
+  // на телефоне те же правила, но короче и с экранными кнопками вместо клавиш
+  const b = s => [...s].map(x => `<kbd>${Touch.icon(x)}${Touch.NAMES[x]}</kbd>`).join(' '), st = s => `<kbd>стик ${s}</kbd>`;
+  const padKeys = () => T('Кнопки на экране', [['Ходить', st('← →')], ['Прыгнуть, присесть', st('↑') + ' ' + st('↓')], ['Лёгкий удар, серия из трёх', b('L')], ['Сильный удар', b('H')], ['Уворот, со стиком — сквозь соперника', b('D')], ['Блок, держать', b('B')], ['Поднять или бросить', b('E')], ['Выпить, из пустой сделать розочку', b('Q')]])
+    + T('Стик и удар вместе', [['Прямой ногой', st('→') + ' ' + b('L')], ['Двойная ладонь', st('→') + ' ' + b('H')], ['Подсечка', st('↓') + ' ' + b('L')], ['Перегар, от 0,8‰', st('↓') + ' ' + b('H')], ['Апперкот', st('↑') + ' ' + b('H')], ['Удар ногой в прыжке', st('↑') + ' ' + b('L')], ['Блок точно под удар', 'урона нет совсем']])
+    + T('Приколы бойцов', [['Лёха Семечка', 'держи ' + st('↓') + ' — лечится'], ['Дед Захар', b('E') + ' — кинуть клюку'], ['Вован Электрик', b('H') + ' — удар током'], ['Кузьмич Рыбак', b('E') + ' — спиннинг']])
+    + T('Пердоранец', [['Надеть, когда лежит рядом', b('E')], ['Лететь, пока есть пар', 'держи ' + st('↑')], ['Блевать вниз', b('LH')], ['Защита от рвоты', b('BD')]])
+    + helpRest();
+  const fillKeys = () => { $('keys').innerHTML = Touch.on ? padKeys() : deskKeys(); $('b-info').title = Touch.on ? 'Кнопки управления' : 'Клавиши управления'; $('b-info').setAttribute('aria-label', $('b-info').title); };
+  Touch.init($('pad'), () => { fillKeys(); if (G.c) G.resize(); });
 
   // --- переходы ---
   const go = f => () => { Snd.init(); Snd.play('ok'); f(); };
   $('b-solo').onclick = go(() => openSelect('solo')); $('b-cup').onclick = go(() => { if (cup) openCup(); else openSelect('cup'); }); $('b-duo').onclick = go(() => openSelect('duo'));
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
-  $('b-hback').onclick = go(() => show(helpFrom)); $('b-back').onclick = go(() => show('menu'));
+  $('b-hback').onclick = go(() => closeHelp()); $('b-back').onclick = go(() => show('menu'));
   const resume = () => { Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { demo(); show('menu'); });
   $('b-again').onclick = go(() => begin(last)); $('b-pick').onclick = go(() => { demo(); openSelect(mode); });
+  // «?» — та же справка: из меню или прямо из боя, тогда бой ждёт
+  const closeHelp = () => helpFrom ? show(helpFrom) : resume();
+  $('b-info').onclick = go(() => { if (cur) helpFrom = cur; else { helpFrom = null; G.paused = true; } show('help'); $('help').scrollTop = 0; });
+  $('b-stop').onclick = go(pause);
+  for (const i of ['b-stop', 'b-info']) $(i).addEventListener('pointerup', e => { if (e.pointerType === 'touch' && !e.isPrimary) $(i).onclick(); }); // пока другой палец на стике, click не приходит
+
+  // --- телефон: полный экран по желанию, поворот ---
+  const root = document.documentElement, full = () => document.fullscreenElement || document.webkitFullscreenElement, canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  const fullLabel = () => { for (const i of ['b-full', 'b-pfull']) { $(i).hidden = !canFull; $(i).textContent = full() ? 'Свернуть экран' : 'Во весь экран'; } G.c && G.resize(); };
+  $('b-full').onclick = $('b-pfull').onclick = async () => {
+    try {
+      if (full()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { await (root.requestFullscreen || root.webkitRequestFullscreen).call(root); await screen.orientation.lock('landscape'); }
+    } catch { } // поворот умеют не все, это не страшно
+  };
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
+  matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
   G.onEnd = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
@@ -97,8 +125,9 @@
   // --- клавиатура ---
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') show(helpFrom); else if (cur === 'select' || cur === 'cup' || cur === 'champ') show('menu'); return; }
+      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select' || cur === 'cup' || cur === 'champ') show('menu'); return; }
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir) { const b = [...$(cur).querySelectorAll('button')].filter(x => x.offsetParent), i = b.indexOf(document.activeElement); b[(i + dir + b.length) % b.length].focus(); Snd.play('ui'); e.preventDefault(); }
       return;
@@ -108,16 +137,17 @@
     Keys.add(e.code); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => Keys.delete(e.code));
-  addEventListener('blur', () => { Keys.clear(); pause(); });
-  document.addEventListener('visibilitychange', () => document.hidden && pause());
+  addEventListener('blur', () => { Keys.clear(); Touch.reset(); pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); pause(); } });
 
   // --- цикл ---
   G.init($('out'), $('hud')); demo();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
-  let prev = 0, acc = 0; const DT = 1 / 60;
+  let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
   const loop = now => {
     requestAnimationFrame(loop); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
     if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { G.step(DT); acc -= DT; } }
+    if (!cur) G.tune((now - last60) / 1000); last60 = now;
     if (cur !== 'help' || helpFrom !== 'menu') G.render(G.paused ? 0 : dt);
     if (cur === 'select') drawCards(now / 1000); if (cur === 'champ') drawParty(now / 1000);
   };

@@ -105,7 +105,7 @@ function drawItem(c, it, glow) {
 }
 
 /* ---------- двор ---------- */
-const LS = 1.4, LTOP = -210, LH = 1000;
+const LS = matchMedia('(pointer: coarse)').matches ? 1 : 1.4, LTOP = -210, LH = 1000;
 function layer(half, paint) {
   const cv = document.createElement('canvas'); cv.width = half * 2 * LS; cv.height = LH * LS;
   const c = cv.getContext('2d'); c.scale(LS, LS); c.translate(half, -LTOP); c.lineJoin = 'round';

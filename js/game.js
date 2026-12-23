@@ -2,24 +2,37 @@
 'use strict';
 
 const SPAWN = ['beer', 'beer', 'beer', 'wine', 'wine', 'vodka', 'vodka', 'samogon', 'brine', 'rebar', 'branch', 'brick', 'brick'];
+const QUALITY = [720, 600, 480]; // высота кадра на телефоне
 const BODY = 122; // ближе бойцы не сходятся
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('alkashfu.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('alkashfu.' + k, JSON.stringify(v)); } catch { } } };
 
 const G = {
-  phase: 'off', time: 0, items: [], parts: [], pops: [], clouds: [], puke: [], stop: 0, slow: 0, shakeV: 0, hitFx: 0, cam: { x: 0, z: 1 }, vis: 0, paused: false, soft: false,
+  phase: 'off', time: 0, items: [], parts: [], pops: [], clouds: [], puke: [], stop: 0, slow: 0, shakeV: 0, hitFx: 0, cam: { x: 0, z: 1 }, vis: 0, paused: false, soft: false, low: 0, inL: 0, inR: 0, fs: 1,
 
   init(out, hud) {
     this.scene = document.createElement('canvas'); this.c = this.scene.getContext('2d', { alpha: false });
     this.hud = hud; this.h = hud.getContext('2d'); this.out = out; Post.init(out, this.scene); Stage.build();
-    this.resize(); addEventListener('resize', () => this.resize());
+    this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 350)); // Safari отдаёт новый размер с опозданием
   },
   resize() {
     const w = innerWidth, h = innerHeight, asp = clamp(w / h, 1.25, 2.3);
     let cw = w, chh = w / asp; if (chh > h) { chh = h; cw = h * asp; }
-    this.vw = 720 * asp; const dpr = devicePixelRatio || 1, ph = Math.min(chh * dpr, 1000) | 0;
+    this.vw = 720 * asp; const dpr = devicePixelRatio || 1, ph = Math.min(chh * dpr, Touch.on ? QUALITY[this.low] : 1000) | 0;
     this.scale = ph / 720; this.scene.height = ph; this.scene.width = Math.round(ph * asp);
-    const hh = Math.min(chh * dpr, 1440) | 0; this.hs = hh / 720; this.hud.height = hh; this.hud.width = Math.round(hh * asp);
+    const hh = Math.min(chh * dpr, Touch.on ? 1080 : 1440) | 0; this.hs = hh / 720; this.hud.height = hh; this.hud.width = Math.round(hh * asp);
     for (const e of [this.out, this.hud]) { e.style.width = cw + 'px'; e.style.height = chh + 'px'; }
+    // вырезы экрана, в единицах HUD, и место для экранных кнопок
+    const cs = getComputedStyle(document.getElementById('safe')), u = chh / 720, side = (w - cw) / 2, n = v => Math.max(0, (parseFloat(v) || 0) - side) / u;
+    this.inL = n(cs.paddingLeft); this.inR = n(cs.paddingRight); this.gap = null; if (Touch.on && w > h) { const k = clamp(u * 1.9, 1, 1.3); this.gap = [this.inL + (140 * k - side) / u, this.vw - this.inR - (230 * k - side) / u]; } // где внизу нет кнопок
+    this.fs = Touch.on ? clamp(.72 / u, 1, 1.4) : 1;
+    const css = document.documentElement.style; css.setProperty('--u', u); css.setProperty('--ch', chh + 'px');
+  },
+  // телефон не успевает — уменьшаем кадр; не помогло (экономия заряда режет частоту) — возвращаем
+  tune(dt) {
+    if (!Touch.on || this.tuned || dt > .25) return; const q = this.tq = this.tq || { t: 0, n: 0, was: 0 }; q.t += dt; q.n++; if (q.t < 2) return;
+    const ms = q.t / q.n * 1000; q.t = q.n = 0;
+    if (q.was && ms > q.was * .92) { this.low--; this.tuned = true; } else if (ms > 21 && this.low < QUALITY.length - 1) { q.was = ms; this.low++; } else { q.was = 0; return; }
+    this.resize();
   },
 
   start(o) {
@@ -195,7 +208,7 @@ const G = {
   /* ---------- рисование ---------- */
   render(dt) {
     const c = this.c, [a, b] = this.f, t = this.time, vw = this.vw;
-    const demo = this.o.mode === 'demo', d = Math.abs(a.x - b.x), fly = a.st === 'fly' || b.st === 'fly', z = Math.min(fly ? .9 : 2, demo ? .98 : clamp(vw / (d + 640), .84, 1.16)), half = vw / 2 / z, lim = Math.max(0, 1240 - half);
+    const demo = this.o.mode === 'demo', d = Math.abs(a.x - b.x), fly = a.st === 'fly' || b.st === 'fly', z = Math.min(fly ? .9 : 2, demo ? .98 : clamp(vw / (d + 640), .84, 1.16), Touch.on && !demo ? Math.max(.74, (vw - 620) / (d + 1)) : 2), half = vw / 2 / z, lim = Math.max(0, 1240 - half);
     const tx = clamp((a.x + b.x) / 2 - (demo && vw > 900 ? half * .4 : 0), -lim, lim), k = 1 - Math.exp(-5 * dt); this.cam.x += (tx - this.cam.x) * k; this.cam.z += (z - this.cam.z) * k;
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0); c.translate(rnd(-1, 1) * this.shakeV, rnd(-1, 1) * this.shakeV * .7);
     Stage.drawBack(c, this.cam, vw, t);
@@ -283,10 +296,10 @@ const G = {
   paintHud(dt) {
     const h = this.h, vw = this.vw; h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, this.hud.width, this.hud.height); if (this.o.mode === 'demo') return;
     h.setTransform(this.hs, 0, 0, this.hs, 0, 0); h.lineJoin = 'round';
-    const W = Math.min(520, vw / 2 - 150);
-    const txt = (s, x, y, z, col, al = 'left', o = 5) => { h.font = z + 'px ' + DISPLAY; h.textAlign = al; h.textBaseline = 'middle'; if (o) { h.lineWidth = o; h.strokeStyle = INK; h.strokeText(s, x, y); } h.fillStyle = col; h.fillText(s, x, y); };
+    const { inL, inR, fs } = this, W = Math.min(520, vw / 2 - 150 - Math.max(inL, inR));
+    const txt = (s, x, y, z, col, al = 'left', o = 5) => { if (z < 25) z *= fs; h.font = z + 'px ' + DISPLAY; h.textAlign = al; h.textBaseline = 'middle'; if (o) { h.lineWidth = o; h.strokeStyle = INK; h.strokeText(s, x, y); } h.fillStyle = col; h.fillText(s, x, y); };
     for (const f of this.f) {
-      h.save(); if (f.side) { h.translate(vw, 0); h.scale(-1, 1); }
+      h.save(); if (f.side) { h.translate(vw - inR, 0); h.scale(-1, 1); } else h.translate(inL, 0);
       const X = 112, bar = (x, y, w, hh, v, col, gh) => { const sk = hh * .4, path = (a, b) => { h.beginPath(); h.moveTo(a, y); h.lineTo(b, y); h.lineTo(b - sk, y + hh); h.lineTo(a - sk, y + hh); h.closePath(); }; path(x, x + w); h.fillStyle = 'rgba(29,17,24,.82)'; h.fill(); if (gh > v) { path(x, x + w * clamp(gh, 0, 1)); h.fillStyle = '#fff0d0'; h.fill(); } if (v > 0) { path(x, x + w * clamp(v, 0, 1)); h.fillStyle = col; h.fill(); h.save(); h.clip(); h.fillStyle = 'rgba(255,255,255,.25)'; h.fillRect(x - 20, y, w + 40, hh * .34); h.restore(); } path(x, x + w); h.strokeStyle = INK; h.lineWidth = 4; h.stroke(); };
       const p = f.hp / f.ch.hp; bar(X, 30, W, 30, p, p > .5 ? '#d8433c' : p > .25 ? '#e2662c' : (Math.sin(this.time * 12) > 0 ? '#ff8a3a' : '#c22a2a'), f.ghost / f.ch.hp);
       if (p > 1) bar(X, 30, W * clamp((p - 1) * 3, 0, 1), 9, 1, '#8fd3ee', 0);
@@ -298,17 +311,17 @@ const G = {
       // победы — пивные крышки
       for (let i = 0; i < 2; i++) { const x = X + W - 22 - i * 30; starPath(h, x, 80, 12, 10, 14); h.fillStyle = i < f.wins ? '#e8b83a' : 'rgba(29,17,24,.75)'; h.fill(); h.strokeStyle = INK; h.lineWidth = 3; h.stroke(); }
       h.restore();
-      const al = f.side ? 'right' : 'left', mx = v => f.side ? vw - v : v;
+      const al = f.side ? 'right' : 'left', mx = v => f.side ? vw - inR - v : inL + v;
       txt(f.ch.name, mx(X + 4), 17, 19, '#fff3dc', al); txt(`${s[1]} · ${f.bac.toFixed(1)}‰`, mx(X - 14), 119, 17, s[2], al);
-      let bx = X - 14; for (const k in f.buffs) if (f.buffs[k] > 0) { txt(`${BUFFS[k].name} ${Math.ceil(f.buffs[k])}`, mx(bx), 143, 16, BUFFS[k].col, al); bx += 130; }
+      let bx = X - 14; for (const k in f.buffs) if (f.buffs[k] > 0) { txt(`${BUFFS[k].name} ${Math.ceil(f.buffs[k])}`, mx(bx), 119 + 24 * fs, 16, BUFFS[k].col, al); bx += 130 * fs; }
       // отравление, риск мочи, топливо ранца
-      let row = 143 + (bx > X - 14 ? 24 : 0); const holds = f.item && ITEMS[f.item.type].bac > 0 && !f.item.empty, meter = (s, v, col) => { txt(s, mx(X - 14), row, 16, col, al); h.save(); if (f.side) { h.translate(vw, 0); h.scale(-1, 1); } bar(X + 146, row - 6, 110, 12, v, col, 0); h.restore(); row += 24; };
+      let row = 119 + 24 * fs + (bx > X - 14 ? 24 * fs : 0); const holds = f.item && ITEMS[f.item.type].bac > 0 && !f.item.empty, meter = (s, v, col) => { txt(s, mx(X - 14), row, 16, col, al); h.save(); if (f.side) { h.translate(vw - inR, 0); h.scale(-1, 1); } else h.translate(inL, 0); bar(X - 14 + 160 * fs, row - 6, 110, 12, v, col, 0); h.restore(); row += 24 * fs; };
       if (f.sick > 0) meter('Отравлен', f.sick / SICK_T, '#b7d94a');
       if (f.risk > 0) meter(`Риск мочи ${Math.round(f.risk * 100)}%`, f.risk, holds && Math.sin(this.time * 9) > 0 ? '#fff6b0' : '#f2e23a');
       if (f.jet) meter('Пар в ранце', f.jet.fuel / FUEL, '#c9d98a');
       const gim = f.ch.shock ? (f.zap > 0 ? ['Ток через ' + Math.ceil(f.zap), '#b9c4c9'] : ['Ток заряжен', '#ffe04a']) : f.ch.id === 'lyoha' ? ['Семки: ' + Math.ceil(f.seeds), '#b9e08a'] : null; if (gim) txt(gim[0], mx(X - 14), row, 16, gim[1], al);
       if (f.item) { h.save(); h.translate(mx(34), 134); h.rotate(f.side ? Math.PI + .5 : -.5); h.scale(.62, .62); drawItem(h, f.item); h.restore(); }
-      if (f.combo > 1 && f.comboT > 0) { const x = f.side ? vw - 40 : 40; txt(f.combo + ' подряд', x, 232, 40 + Math.max(0, f.comboT - 1) * 90, '#ffcf4a', al, 9); }
+      if (f.combo > 1 && f.comboT > 0) { const x = mx(40); txt(f.combo + ' подряд', x, 232, 40 + Math.max(0, f.comboT - 1) * 90, '#ffcf4a', al, 9); }
       if (f.inverted > 0) txt('Лево ⇄ право', mx(40), 280, 24, '#ea5a3c', al, 6);
     }
     txt(Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt((this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
@@ -319,14 +332,14 @@ const G = {
     // белочка
     const seer = this.o.mode === 'duo' ? null : this.f[0]; if (seer && seer.bac >= 4 && this.phase === 'fight') squirrel(h, vw, this.time);
     // что делать, когда перебрал
-    if (this.solo && this.phase === 'fight') { const f = this.f[0], m = f.st === 'pass' ? 'Уснул! Жми любые клавиши, чтобы проснуться' : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: S + K' : ''; if (m) txt(m, vw / 2, 640, 24, '#ffcf4a', 'center', 7); }
+    if (this.solo && this.phase === 'fight') { const f = this.f[0], m = f.st === 'pass' ? (Touch.on ? 'Уснул! Стучи по экрану, чтобы проснуться' : 'Уснул! Жми любые клавиши, чтобы проснуться') : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: ' + (Touch.on ? 'стик вниз + Сильный' : 'S + K') : ''; if (m) txt(m, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7); }
     // подсказки: в одиночку внизу по центру, вдвоём у каждого с его стороны и только про ранец и мочу
     if (this.phase === 'fight') for (const f of this.o.mode === 'duo' ? this.f : [this.f[0]]) {
-      const duo = this.o.mode === 'duo', i = f.item, T = i && ITEMS[i.type], n = this.near(f), jetNear = n && n.type === 'jet', full = T && T.drink && !i.empty, wet = full && T.bac > 0 && f.risk > 0, K = duo && f.side ? { u: '↑', L: '[', H: ']', E: "'", Q: 'Enter' } : { u: 'W', L: 'J', H: 'K', E: 'I', Q: 'U' };
-      const s = f.st === 'fly' ? `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q} — выпить, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
-        : !i ? (n ? 'I — поднять: ' + ITEMS[n.type].name : f.ch.hook ? 'I — закинуть спиннинг' : f.ch.id === 'lyoha' && f.hp < f.ch.hp * .8 && f.seeds > 0 ? 'S — на корточки, погрызть семки' : '') : full ? 'U — выпить   I — бросить   J / K — бить' : i.empty && T.bottle ? 'U — сделать розочку   I — бросить' : 'J / K — бить   I — бросить';
+      const duo = this.o.mode === 'duo', i = f.item, T = i && ITEMS[i.type], n = this.near(f), jetNear = n && n.type === 'jet', full = T && T.drink && !i.empty, wet = full && T.bac > 0 && f.risk > 0, K = duo && f.side ? { u: '↑', L: '[', H: ']', E: "'", Q: 'Enter' } : Touch.on ? { u: 'Стик вверх,', d: 'Стик вниз', ...Touch.NAMES } : { u: 'W', d: 'S', L: 'J', H: 'K', E: 'I', Q: 'U' };
+      const s = f.st === 'fly' ? Touch.on ? `${K.u} держать   ${K.L} — блевать вниз` : `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q}${Touch.on ? '' : ' — выпить'}, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
+        : !i ? (n ? K.E + ' — поднять: ' + ITEMS[n.type].name : f.ch.hook ? K.E + ' — закинуть спиннинг' : f.ch.id === 'lyoha' && f.hp < f.ch.hp * .8 && f.seeds > 0 ? K.d + ' — на корточки, погрызть семки' : '') : full ? `${K.Q}${Touch.on ? '' : ' — выпить'}   ${K.E} — бросить${Touch.on ? '' : `   ${K.L} / ${K.H} — бить`}` : i.empty && T.bottle ? `${K.Q} — сделать розочку   ${K.E} — бросить` : `${K.L} / ${K.H} — бить   ${K.E} — бросить`;
       if (!s) continue;
-      h.font = `600 ${duo ? 16 : 18}px Rubik, sans-serif`; h.textAlign = 'center'; h.textBaseline = 'middle'; const w = h.measureText(s).width + 36, x = duo ? vw * (f.side ? .75 : .25) : vw / 2; h.beginPath(); h.roundRect(x - w / 2, 672, w, 34, 17); h.fillStyle = 'rgba(29,17,24,.82)'; h.fill(); h.fillStyle = wet ? '#f2e23a' : '#fff3dc'; h.fillText(s, x, 690);
+      h.font = `600 ${duo ? 16 : 18 * fs}px Rubik, sans-serif`; h.textAlign = 'center'; h.textBaseline = 'middle'; let w = h.measureText(s).width + 36, x = duo ? vw * (f.side ? .75 : .25) : vw / 2; const g = !duo && this.gap; if (g) { if (w > g[1] - g[0]) { h.font = `600 ${18 * fs * (g[1] - g[0]) / w}px Rubik, sans-serif`; w = g[1] - g[0]; } x = clamp(x, g[0] + w / 2, g[1] - w / 2); } h.beginPath(); h.roundRect(x - w / 2, 672, w, 34, 17); h.fillStyle = 'rgba(29,17,24,.82)'; h.fill(); h.fillStyle = wet ? '#f2e23a' : '#fff3dc'; h.fillText(s, x, 690);
     }
   }
 };
