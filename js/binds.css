@@ -1,0 +1,8 @@
+#binds{background:#201024b8}
+#binds .ticket{width:min(100%,640px)}
+#binds-note{margin:8px 0 12px;min-height:2.7em;line-height:1.35}
+#binds-list{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:12px}
+#binds-list button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:6px 12px;font-size:16px;text-align:left}
+#binds-list kbd{min-width:34px;text-align:center}
+#binds-list .wait{outline:3px solid var(--gold);outline-offset:2px}
+@media(max-width:560px){#binds-list{grid-template-columns:1fr}}
