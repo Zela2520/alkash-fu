@@ -15,7 +15,7 @@ const NetFrame = (() => {
 
   function capture(g, sounds) {
     return {
-      t: 'frame', game: pack(gameFields, g), win: g.winner?.side, sounds,
+      t: 'frame', ack:g.inputAck, game: pack(gameFields, g), win: g.winner?.side, sounds,
       fighters: g.f.map(f => ({
         data: pack(fields, f.sayT > 0 ? f : { ...f, say:'' }), pose: pack(PK, f.pose), stats: pack(stats, f.stats),
         buffs: pack(buffNames, f.buffs), move: f.mv ? f.mvName : null,
@@ -60,6 +60,7 @@ const NetFrame = (() => {
     g.parts = packet.parts.map(p => unpack(partFields, p));
     g.pops = packet.pops;
     Stage.granny = packet.granny;
+    (g.netView ||= new NetView()).receive(g,packet.ack);
     for (const name of packet.sounds.slice(0, 12)) Snd.play(name);
   }
   return { capture, apply };
@@ -75,14 +76,22 @@ function frameChannel(c, receive) {
       negotiated:true, id:44, ordered:false, maxRetransmits:0
     });
   } catch { return; }
-  let probe = -Infinity, ack = -Infinity;
+  let probe = -Infinity, ack = -Infinity, compact = false;
   dc.onmessage = ({ data }) => {
     if (dc.readyState !== 'open') return;
-    if (data === '?') { if (dc.bufferedAmount < 4096) dc.send('!'); return; }
+    if (data === '?') {
+      // Старый клиент по-прежнему получает JSON-объекты и обычное подтверждение.
+      if (dc.bufferedAmount < 4096) { dc.send('!'); dc.send('compact1'); }
+      return;
+    }
+    if (data === 'compact1') { compact = true; return; }
     if (data === '!') { ack = performance.now(); return; }
     if (typeof data !== 'string' || data.length > 16000) return;
     let m;
-    try { m = JSON.parse(data); } catch { return; }
+    try {
+      m = JSON.parse(data);
+      if (Array.isArray(m)) m = FrameCodec.decode(m);
+    } catch { return; }
     if (m?.t === 'frame') {
       c.quality?.observe(m.wire, performance.now(), true);
       delete m.wire;
@@ -97,7 +106,8 @@ function frameChannel(c, receive) {
       if (now - ack > 3000) return false;
       if (dc.bufferedAmount >= 4096) return null;
       const wire = c.quality && c.quality.sent + 1;
-      dc.send(JSON.stringify({ ...frame, wire }));
+      const packet = { ...frame, wire };
+      dc.send(JSON.stringify(compact ? FrameCodec.encode(packet) : packet));
       if (c.quality) c.quality.sent = wire;
       return true;
     } catch { return false; }
