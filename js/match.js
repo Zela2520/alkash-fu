@@ -5,19 +5,28 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
-  let sent = 0, received = 0;
+  let sent = 0, received = 0, inputSeq = 0;
   const inputs = [];
   const resetInput = () => {
+    G.netView?.reset();
     Keys.clear(); Touch.reset(); inputs.length = 0; heldMask = 0; lastMask = -1;
   };
   const remote = () => {
-    if (inputs.length) heldMask = inputs.shift();
+    if (inputs.length) {
+      const input = inputs.shift();
+      heldMask = input.mask;
+      G.inputAck = input.seq;
+    }
     return Object.fromEntries(KEYS.map((k, i) => [k, !!(heldMask & (1 << i))]));
   };
   const guestInput = () => {
     const keys = localInput();
     const mask = KEYS.reduce((m, k, i) => keys[k] ? m | (1 << i) : m, 0);
-    if (mask !== lastMask) room.send({ t: 'keys', mask });
+    if (mask !== lastMask) {
+      inputSeq++;
+      G.netView?.press(G,keys,inputSeq);
+      room.send({ t:'keys', mask, seq:inputSeq });
+    }
     lastMask = mask;
   };
   function page(title, msg, section, label, action) {
@@ -187,7 +196,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (room.host) {
       if (m.t === 'keys' && stage === 'fight' && !G.paused && Number.isInteger(m.mask) && m.mask >= 0 && m.mask < 1024) {
         if (inputs.length >= 8) inputs.shift();
-        inputs.push(m.mask);
+        inputs.push({mask:m.mask,seq:Number.isSafeInteger(m.seq) ? m.seq : 0});
       } else command(m, 1);
       return;
     }
@@ -219,7 +228,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   }
   const release = () => {
     if (side && stage === 'fight' && room?.connected) {
-      room.send({ t:'keys', mask:0 });
+      G.netView?.reset();
+      room.send({ t:'keys', mask:0, seq:++inputSeq });
       lastMask = 0;
     }
   };

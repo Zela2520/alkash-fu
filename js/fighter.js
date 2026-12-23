@@ -205,20 +205,21 @@ class Fighter {
       }
       if (use('E')) { const n = G.near(this); if (n && ITEMS[n.type].wear) { this.set('pickup'); return; } if (this.item) return this.attack('toss'); if (G.near(this)) { this.set('pickup'); return; } if (this.ch.hook) return this.attack('hook'); }
     } else if (use('E') && this.item) return this.attack('toss');
-    const it = this.item, rose = it && it.type === 'rose';
-    if (use('H')) {
-      if (!on) return this.attack(c.u && !it && this.t < .15 ? 'upper' : 'dive');
-      if (c.d) return this.attack(this.bac >= .8 ? 'breath' : 'sweep');
-      if (it) return this.attack(rose ? 'lungeStab' : 'smash');
-      if (c.u) return this.attack('upper');
-      return this.attack(mx === this.dir ? 'palms' : 'tornado');
+    if (use('H')) return this.attack(this.strikeName(true,c,on,mx));
+    if (use('L')) return this.attack(this.strikeName(false,c,on,mx));
+  }
+  // Одинаковый выбор замаха для симуляции хозяина и предпросмотра гостя.
+  strikeName(heavy, c, on, mx) {
+    if (!on) {
+      if (!heavy) return 'airkick';
+      return c.u && !this.item && this.t < .15 ? 'upper' : 'dive';
     }
-    if (use('L')) {
-      if (!on) return this.attack('airkick');
-      if (c.d) return this.attack('sweep');
-      if (it) return this.attack(rose ? 'stab' : 'swing');
-      return this.attack(mx === this.dir ? 'front' : 'jab');
-    }
+    if (c.d) return heavy && this.bac >= .8 ? 'breath' : 'sweep';
+    if (this.item?.type === 'rose') return heavy ? 'lungeStab' : 'stab';
+    if (this.item) return heavy ? 'smash' : 'swing';
+    if (!heavy) return mx === this.dir ? 'front' : 'jab';
+    if (c.u) return 'upper';
+    return mx === this.dir ? 'palms' : 'tornado';
   }
   // Полёт на ранце: вверх (держать) — парить, лёгкий и сильный удар — блевать, топливо тратится только в воздухе
   fly(dt, foe, G, c, sp) {
