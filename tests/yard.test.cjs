@@ -30,6 +30,7 @@ test('Прилетел к лавочке: бабушка бьёт сумкой �
 test('Один раз за полёт, не добивает и не трогает того, кто перелетел сверху или летит к середине', () => {
   assert.equal(fling(200, 1).pops.filter(p => p === 'В бак!').length, 1);
   assert.equal(fling(200, 1, { hp: 3 }).b.hp, 1);
+  assert.equal(fling(200, 1, { hp: .4 }).b.hp, .4, 'и не лечит');
   assert.equal(fling(200, 1, { up: -1300, vx: 700 }).b.hp, 80);
   assert.equal(fling(500, -1).b.hp, 80);
 });

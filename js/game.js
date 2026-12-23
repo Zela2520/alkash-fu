@@ -197,7 +197,7 @@ const G = {
   crash(f, from) {
     if (f.st !== 'air') { f.crashed = false; return; }
     const side = Math.sign(f.vx), at = 345; if (f.crashed || f.y < -170 || from * side >= at || f.x * side < at) return;
-    f.crashed = true; f.hp = Math.max(1, f.hp - 5); f.hurtT = .4; f.flash = .1; f.vx *= .25; this.shake(8); this.stop = .07;
+    f.crashed = true; f.hp = Math.min(f.hp, Math.max(1, f.hp - 5)); f.hurtT = .4; f.flash = .1; f.vx *= .25; this.shake(8); this.stop = .07;
     this.pop(f.x, f.y - 190, side > 0 ? 'В бак!' : 'Сумкой!', '#ffcf4a', 38); this.part('burst', f.x, f.y - 90, 0, 0, '#ffcf4a');
     if (side < 0) { Snd.play('wood'); this.granny(pick(BAG)); return; }
     Snd.play('clang'); this.sparks(f.x, f.y - 90, 8, '#c9d2d9');
