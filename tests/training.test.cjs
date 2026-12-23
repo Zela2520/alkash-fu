@@ -78,3 +78,24 @@ test('Подсказка говорит о клавишах или об экра
   assert.match(Training.hint(false), /A.*D/);
   assert.match(Training.hint(true), /[Сс]тик/);
 });
+
+for (const side of [1, -1]) test(`Уворот сквозь соперника выполним у ${side > 0 ? 'правого' : 'левого'} края двора`, () => {
+  const { G, Training, run, until } = school(), [me, foe] = G.f;
+  while (Training.lesson.id !== 'dodge') Training.skip();
+  foe.x = 800 * side; me.x = 678 * side;
+  until('drink', 15, () => {
+    const dx = foe.x - me.x, to = dx > 0 ? 'KeyD' : 'KeyA';
+    if (Math.abs(dx) > 135) run(.05, to); else { run(.1, to, 'KeyL'); run(.9); }
+  });
+});
+
+for (const side of [1, -1]) test(`Дед не загораживает бутылку игроку у ${side > 0 ? 'правого' : 'левого'} края`, () => {
+  const { G, Training, run, until } = school(), [me, foe] = G.f;
+  while (Training.lesson.id !== 'drink') Training.skip();
+  me.x = 703 * side; foe.x = 581 * side;
+  until('throw', 15, () => {
+    if (me.item) return run(1.2, me.item.type === 'beer' ? 'KeyU' : 'KeyI');
+    const beer = G.items.filter(i => i.type === 'beer').sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0], dx = beer.x - me.x;
+    if (Math.abs(dx) > 40) run(.05, dx > 0 ? 'KeyD' : 'KeyA'); else { run(.05, 'KeyI'); run(.5); }
+  });
+});

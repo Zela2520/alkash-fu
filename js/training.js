@@ -15,7 +15,7 @@ const Training = {
       done: me => me.mvName === 'sweep' && me.did },
     { id: 'block', name: 'Блок', n: 2, attack: true, keys: 'держи <Shift>, пока он бьёт', touch: 'держи <Блок>, пока он бьёт',
       done(me, foe, s) { const hit = foe.st === 'attack' && foe.did && me.st === 'block', fresh = hit && !s.hit; s.hit = hit; return fresh; } },
-    { id: 'dodge', name: 'Уворот сквозь соперника', n: 1, keys: 'иди на него и жми <L>', touch: '<Стик> в его сторону и <Уворот>',
+    { id: 'dodge', name: 'Уворот сквозь соперника', n: 1, room: true, keys: 'иди на него и жми <L>', touch: '<Стик> в его сторону и <Уворот>',
       done(me, foe, s) { const side = Math.sign(foe.x - me.x); if (me.st !== 'dodge') { s.side = side; return false; } return me.dv && side === -s.side; } },
     { id: 'drink', name: 'Подними и выпей', n: 1, beer: true, keys: 'у бутылки <I>, потом <U>', touch: 'у бутылки <Предмет>, потом <Выпить>',
       done(me, foe, s) { s.drunk ??= me.stats.drunk; return me.stats.drunk > s.drunk; } },
@@ -28,7 +28,7 @@ const Training = {
   start(p1) {
     G.start({ mode: 'train', stage: 'Тренировка', tag: 'Урок', p1, p2: 5 });
     const foe = G.f[1]; foe.botDmg = .3; foe.ch = { ...foe.ch, cane: false }; foe.item = null; // дед учит без клюки
-    foe.read = (f, me) => { const o = nope(); if (this.lesson?.attack && G.phase === 'fight') this.spar(o, f, me); return o; };
+    foe.read = (f, me) => { const o = nope(); if (G.phase === 'fight') { if (this.lesson?.attack) this.spar(o, f, me); else this.makeRoom(o, f, me); } return o; };
     this.active = true; this.ready = false; this.i = 0; this.begin();
   },
   begin() { this.n = 0; this.wait = 0; this.state = {}; this.swing = 1.2; this.onStep(); },
@@ -37,6 +37,16 @@ const Training = {
     const dx = me.x - f.x;
     if (Math.abs(dx) > 135) { o[dx > 0 ? 'r' : 'l'] = true; return; }
     if ((this.swing -= 1 / 60) <= 0) { o.L = true; if (this.swing < -.05) this.swing = 1.5; }
+  },
+  // дед перекатывается, если мешает уроку: стоит спиной к краю двора или загораживает бутылку
+  makeRoom(o, f, me) {
+    const l = this.lesson, dx = f.x - me.x; let to = 0;
+    if (l?.room && Math.abs(f.x) > 620) to = -Math.sign(f.x);
+    if (l?.beer && !me.item && Math.abs(dx) < 135) {
+      const beer = G.items.filter(i => i.type === 'beer').map(i => i.x - me.x).sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+      if (beer * dx > 0 && Math.abs(beer) > 60) to = -Math.sign(dx);
+    }
+    if (to && G.time % .2 < .1) o.D = o[to > 0 ? 'r' : 'l'] = true;
   },
   step(dt) {
     if (!this.active || G.phase !== 'fight') return;
