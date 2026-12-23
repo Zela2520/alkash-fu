@@ -3,7 +3,7 @@
 {
   const $ = i => document.getElementById(i);
   let mode = 'solo', picks = [], diff = store.get('diff', 1), last = null, helpFrom = 'menu', cur = 'menu';
-  const show = id => { cur = id; document.body.dataset.cur = id || 'fight'; $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); if (id) { const b = $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  const show = id => { cur = id; document.body.dataset.cur = id || 'fight'; $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const b = $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
@@ -53,7 +53,7 @@
     + T('Приколы бойцов', [['Лёха Семечка', 'держи ' + st('↓') + ' — лечится'], ['Дед Захар', b('E') + ' — кинуть клюку'], ['Вован Электрик', b('H') + ' — удар током'], ['Кузьмич Рыбак', b('E') + ' — спиннинг']])
     + T('Пердоранец', [['Надеть, когда лежит рядом', b('E')], ['Лететь, пока есть пар', 'держи ' + st('↑')], ['Блевать вниз', b('LH')], ['Защита от рвоты', b('BD')]])
     + helpRest();
-  const fillKeys = () => { $('keys').innerHTML = Touch.on ? padKeys() : deskKeys(); $('b-info').title = Touch.on ? 'Кнопки управления' : 'Клавиши управления'; $('b-info').setAttribute('aria-label', $('b-info').title); };
+  const fillKeys = () => { $('keys').innerHTML = Touch.on ? padKeys() : deskKeys(); $('b-info').title = Touch.on ? 'Кнопки управления' : 'Клавиши управления'; paintCoach(); $('b-info').setAttribute('aria-label', $('b-info').title); };
   Touch.init($('pad'), () => { fillKeys(); if (G.c) G.resize(); });
 
   // --- переходы ---
@@ -61,18 +61,33 @@
   $('b-online').onclick = go(() => online.home());
   $('b-settings').onclick = go(() => show('settings'));
   $('settings-back').onclick = go(() => show('menu'));
-  $('b-solo').onclick = go(() => openSelect('solo')); $('b-cup').onclick = go(() => { if (cup) openCup(); else openSelect('cup'); }); $('b-duo').onclick = go(() => openSelect('duo'));
+  $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => { if (cup) openCup(); else openSelect('cup'); }); $('b-duo').onclick = go(() => openSelect('duo'));
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
   $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.lobby() : show('menu');
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
-  $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); demo(); show('menu'); });
+  $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
   $('b-again').onclick = go(() => online.active ? online.again() : begin(last)); $('b-pick').onclick = go(() => { if (online.active) return online.repick(); demo(); openSelect(mode); });
   // «?» — та же справка: из меню или прямо из боя, тогда бой ждёт
   const closeHelp = () => helpFrom ? show(helpFrom) : resume();
   $('b-info').onclick = go(() => { if (league.active) return league.pause(); if (cur) helpFrom = cur; else { helpFrom = null; if (online.active) online.pause(true); else G.paused = true; } show('help'); $('help').scrollTop = 0; });
   $('b-stop').onclick = go(pause);
   for (const i of ['b-stop', 'b-info']) $(i).addEventListener('pointerup', e => { if (e.pointerType === 'touch' && !e.isPrimary) $(i).onclick(); }); // пока другой палец на стике, click не приходит
+
+  // --- тренировка ---
+  function paintCoach() {
+    const l = Training.lesson; $('coach').hidden = !l || !Training.ready || !!cur; if (!l) return;
+    const ok = Training.wait > 0; $('coach').classList.toggle('ok', ok);
+    $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.LESSONS.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
+    $('coach-t').textContent = ok ? 'Засчитано!' : l.name;
+    $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, '<kbd>$1</kbd>');
+  }
+  const train = () => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0); };
+  Training.onStep = paintCoach; Training.onDone = () => { demo(); show('trained'); };
+  $('b-train').onclick = $('b-learn').onclick = $('b-tagain').onclick = go(train);
+  $('b-skip').onclick = $('b-tfight').onclick = go(() => { store.set('trained', true); openSelect('solo'); });
+  $('b-tmenu').onclick = go(() => show('menu'));
+  $('coach-skip').onclick = () => { $('coach-skip').blur(); Training.skip(); };
 
   // --- телефон: полный экран по желанию, поворот ---
   const root = document.documentElement, full = () => document.fullscreenElement || document.webkitFullscreenElement, canFull = document.fullscreenEnabled || document.webkitFullscreenEnabled;
@@ -145,7 +160,7 @@
     }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings'].includes(cur)) show('menu'); return; }
+      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained'].includes(cur)) show('menu'); return; }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir) {
@@ -165,6 +180,7 @@
     }
     if (e.code === 'Escape') { pause(); return; }
     if (e.code === 'KeyM' && !e.repeat) mute();
+    if (e.code === 'Enter' && !e.repeat && Training.active) { Training.skip(); e.preventDefault(); return; }
     Keys.add(e.code); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => Keys.delete(e.code));
@@ -221,7 +237,7 @@
   }
   const loop = now => {
     requestAnimationFrame(loop); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else G.step(DT); acc -= DT; } }
+    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); } acc -= DT; } }
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;
     if ((!cur || cur === 'spectate') && G.o.mode === 'online') showRates(now);

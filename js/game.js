@@ -388,7 +388,7 @@ const G = {
       if (f.combo > 1 && f.comboT > 0) { const x = mx(40); txt(f.combo + ' подряд', x, 232, 40 + Math.max(0, f.comboT - 1) * 90, '#ffcf4a', al, 9); }
       if (f.inverted > 0) txt('Лево ⇄ право', mx(40), 280, 24, '#ea5a3c', al, 6);
     }
-    txt(Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt((this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
+    const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(train ? 'Урок' : (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, 16, '#ffd98a', 'center');
     const big = (s, z, col, k) => { h.save(); h.translate(vw / 2, 300); const e = 1 + Math.max(0, .18 - k) * 7; h.scale(e, e); h.rotate(-.035); h.globalAlpha = clamp(k * 9, 0, 1); txt(s, 0, 0, z, col, 'center', z * .2); h.restore(); };
     if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big('Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
     if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
