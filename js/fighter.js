@@ -325,11 +325,16 @@ const DIFF = [
 const skill = level => { const a = DIFF[Math.floor(level)], b = DIFF[Math.ceil(level)], r = {}; for (const k in a) r[k] = typeof a[k] === 'number' ? lerp(a[k], b[k], level % 1) : a[k]; return r; };
 // Сложность соперника в турнире с ботами: строка — выбранный уровень, столбец — этап
 const CUP_LEVELS = [[0, .25, .5, .8], [.6, .9, 1.2, 1.5], [1.1, 1.4, 1.7, 2]];
+const safeFoe = foe => ['down', 'pass', 'stun', 'air', 'getup', 'drink'].includes(foe.st);
 const T0 = i => ITEMS[i.type].drink && !i.empty;
+// Повадка бойца (way в CHARS) меняет привычки бота: atk, block, dodge, think — множители к уровню,
+// остальное — во сколько раз чаще приём; wait — как часто держит дистанцию вместо того, чтобы лезть, counter — как часто бьёт в ответ после защиты.
+const CALM = { atk: 1, block: 1, dodge: 1, think: 1, low: 1, heavy: 1, jump: 1, toss: 1, hook: 1, greed: 1, wait: 0, counter: 0 };
 function bot(level) {
-  const D = skill(level); let next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0;
+  const base = skill(level); let ch = null, D = base, W = CALM, next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0;
   const press = k => { pulse[k] = 3; };
   const fn = (f, foe, G) => {
+    if (ch !== f.ch) { ch = f.ch; W = { ...CALM, ...ch.way }; D = { ...base, think: base.think * W.think }; for (const k of ['atk', 'block', 'dodge']) D[k] = Math.min(.95, base[k] * W[k]); }
     const o = nope(), dt = 1 / 60; next -= dt; holdT -= dt; if (holdT <= 0) hold = {};
     const dx = foe.x - f.x, dist = Math.abs(dx), to = dx > 0 ? 'r' : 'l', away = dx > 0 ? 'l' : 'r';
     later = later.filter(l => (l.t -= dt) > 0 || (press(l.k), false));
@@ -345,13 +350,13 @@ function bot(level) {
     if (drop) { seenV = drop.v; const r = Math.random(); if (f.free && f.grounded && r < D.block) { hold = { B: 1 }; holdT = rnd(.45, .7); next = Math.max(next, .4); } else if (f.free && r < D.block + D.dodge * 1.6) { hold = { [Math.random() < .5 ? 'l' : 'r']: 1 }; holdT = .14; press('D'); } }
     // реакция на атаку
     if (foe.st === 'attack' && foe.mv && foe.mv !== seen && dist < 190 && foe.t > .04) {
-      seen = foe.mv; const r = Math.random();
+      seen = foe.mv; const r = Math.random(); if (f.free && r < D.block + D.dodge && Math.random() < W.counter) { later.push({ t: .52, k: 'L' }, { t: .64, k: 'L' }, { t: .76, k: 'L' }); }
       if (f.free && r < D.block) { hold = { B: 1 }; holdT = rnd(.3, .5); next = Math.max(next, .3); } else if (f.free && r < D.block + D.dodge) { hold = { [Math.random() < .6 ? away : to]: 1 }; holdT = .14; press('D'); }
     }
     if (foe.st !== 'attack') seen = null;
     if (next <= 0 && G.phase === 'fight') {
       next = D.think * rnd(.6, 1.5);
-      const safe = dist > 230 || ['down', 'pass', 'stun', 'air', 'getup', 'drink'].includes(foe.st), it = f.item, T = it && ITEMS[it.type];
+      const safe = dist > 230 || safeFoe(foe), it = f.item, T = it && ITEMS[it.type];
       const near = G.items.filter(i => !i.owner && i.type !== 'jet' && i.y > -30 && (i.type !== 'cane' || i.by === f.side)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
       const jet = !f.jet && G.items.find(i => i.type === 'jet' && i.y > -30 && Math.abs(i.x - f.x) < 460);
       goal = null;
@@ -365,24 +370,25 @@ function bot(level) {
       }
       else if (f.jet && f.jet.fuel > .8 && f.grounded && f.stam > 40 && dist < 520 && !['down', 'pass'].includes(foe.st) && Math.random() < .5) { hold = { u: 1, [to]: 1 }; holdT = .5; next = .25; }
       else if (f.ch.id === 'lyoha' && f.seeds > 4 && f.hp < f.ch.hp * .75 && dist > 200 && (safe || Math.random() < .5) && Math.random() < .7) { hold = { d: 1 }; holdT = rnd(.9, 1.6); next = holdT; }
-      else if (f.ch.hook && !it && dist > 190 && dist < 400 && f.stam > 30 && Math.random() < .3) press('E');
+      else if (f.ch.hook && !it && dist > 190 && dist < 400 && f.stam > 30 && Math.random() < .3 * W.hook) press('E');
       else if (it && it.type === 'cane' && ((dist > 180 && dist < 460 && Math.random() < .16) || (near && T0(near) && f.bac < 1.4 && dist > 220 && Math.random() < .3))) press('E');
       else if (it && T.drink && !it.empty && safe && (T.bac < 0 ? f.bac > 2 || f.sick > 1 : f.risk <= D.risk && f.bac + T.bac * f.proof < D.limit + 1.1) && Math.random() < .75) press('Q');
       else if (it && it.empty && T.bottle && safe && Math.random() < .4 * greed) press('Q');
-      else if (it && dist > 210 && dist < 520 && Math.random() < (it.empty || it.type === 'brick' ? .35 : T.bac > 0 && f.risk > D.risk ? .2 : .05)) press('E');
-      else if (!it && near && Math.abs(near.x - f.x) < Math.min(420, dist * .9 + 60) && (ITEMS[near.type].bac < 0 ? f.bac > 1.8 : true) && Math.random() < greed * (T0(near) && f.bac < D.limit ? 1.3 : .8)) { goal = near; }
+      else if (it && dist > 210 && dist < 520 && Math.random() < (it.empty || it.type === 'brick' ? .35 : T.bac > 0 && f.risk > D.risk ? .2 : .05) * W.toss) press('E');
+      else if (!it && near && Math.abs(near.x - f.x) < Math.min(420, dist * .9 + 60) && (ITEMS[near.type].bac < 0 ? f.bac > 1.8 : true) && Math.random() < greed * W.greed * (T0(near) && f.bac < D.limit ? 1.3 : .8)) { goal = near; }
+      else if (dist < 330 && !safeFoe(foe) && Math.random() < W.wait * (dist < 200 ? .4 : 1)) { hold = Math.random() < .6 && Math.abs(f.x) < ARENA - 120 ? { [away]: 1 } : {}; holdT = .28; }
       else if (dist < 150 + (T ? T.reach * .7 : 0)) {
         if (Math.random() < D.atk) {
-          const r = Math.random();
+          const low = .12 * W.low, big = .22 * W.heavy, r = Math.random() * (.78 + low + big);
           if (r < .5) { press('L'); next = .11; }
-          else if (r < .62) { hold = { d: 1 }; holdT = .16; press('L'); }
-          else if (r < .74) { hold = { [to]: 1 }; holdT = .14; press('H'); }
-          else if (r < .84) press('H');
-          else if (r < .9 && foe.y < -40) { hold = { u: 1 }; holdT = .1; press('H'); }
+          else if (r < .5 + low) { hold = { d: 1 }; holdT = .16; press('L'); }
+          else if (r < .5 + low + big * .55) { hold = { [to]: 1 }; holdT = .14; press('H'); }
+          else if (r < .5 + low + big) press('H');
+          else if (r < .56 + low + big && foe.y < -40) { hold = { u: 1 }; holdT = .1; press('H'); }
           else if (f.bac > 1.3) { hold = { d: 1 }; holdT = .16; press('H'); }
           else { hold = { [away]: 1 }; holdT = .25; }
         }
-      } else if (dist < 260 && Math.random() < .14) { hold = { u: 1, [to]: 1 }; holdT = .18; later.push({ t: .26, k: Math.random() < .5 ? 'L' : 'H' }); }
+      } else if (dist < 260 && Math.random() < .14 * W.jump) { hold = { u: 1, [to]: 1 }; holdT = .18; later.push({ t: .26, k: Math.random() < .5 ? 'L' : 'H' }); }
       else if (Math.random() < .88) { hold = { [to]: 1 }; holdT = .3; } else { hold = { [away]: 1 }; holdT = .22; }
     }
     if (goal && G.items.includes(goal)) { const gx = goal.x - f.x; if (Math.abs(gx) < 40) { press('E'); goal = null; next = .3; } else { hold = { [gx > 0 ? 'r' : 'l']: 1 }; holdT = .1; } }

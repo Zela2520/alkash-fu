@@ -26,6 +26,7 @@ const CHARS = [
   {
     id: 'tolik', name: 'Дядя Толик', style: 'Стиль пузатого журавля',
     perk: 'Лёгкие удары не выбивают бутылку изо рта',
+    way: { name: 'Прёт напролом', tip: 'Почти не закрывается: отступи и бей навстречу.', atk: 1.3, block: .55, think: .85 },
     hp: 110, spd: .93, dmg: 1.02, tol: 1, wpn: 1, thr: 1, armorDrink: true,
     skin: '#e2a184', top: '#e9e2d0', legs: '#27365e', shoe: '#3b6ea8', hair: '#6d5a4c',
     w: 26, belly: 25, arm: 1.12, leg: 1, L: 80, torso: 'tank', shoes: 'slides',
@@ -34,6 +35,7 @@ const CHARS = [
   {
     id: 'mihalych', name: 'Михалыч', style: 'Железная тельняшка',
     perk: 'Арматура, ветка и кирпич бьют на 25% больнее',
+    way: { name: 'Стоит стеной', tip: 'Сильные удары быстрее пробивают блок.', atk: .9, block: 1.6 },
     hp: 96, spd: 1, dmg: 1.04, tol: 1, wpn: 1.25, thr: 1,
     skin: '#d18f70', top: '#eef0ee', legs: '#5d6642', shoe: '#2d2526', hair: '#8d8b8b',
     w: 27, belly: 9, arm: 1.2, leg: 1.05, L: 84, torso: 'telnyashka', shoes: 'boots',
@@ -42,6 +44,7 @@ const CHARS = [
   {
     id: 'senya', name: 'Сеня Теплотрасса', style: 'Монастырь у бойлерной',
     perk: 'Закалён: минусы от алкоголя слабее на 40%',
+    way: { name: 'Прыгает', tip: 'Отойди, пока летит, и бей, когда приземлится.', jump: 2.6 },
     hp: 106, spd: 1.06, dmg: 1.04, tol: .6, wpn: 1, thr: 1,
     skin: '#c98d6f', top: '#7a5a40', legs: '#4b4550', shoe: '#5b3b29', hair: '#8f7a63',
     w: 22, belly: 4, arm: .98, leg: .92, L: 82, torso: 'coat', shoes: 'boots',
@@ -50,6 +53,7 @@ const CHARS = [
   {
     id: 'zina', name: 'Тётя Зина', style: 'Тапок дракона',
     fem: true, perk: 'Быстрая. Брошенные предметы бьют на 40% больнее',
+    way: { name: 'Кидается', tip: 'Держись вплотную: бросает она издалека.', toss: 2, greed: 1 },
     hp: 98, spd: 1.14, dmg: 1.04, tol: 1, wpn: 1, thr: 1.4,
     skin: '#e8ab8f', top: '#b8396a', legs: '#c98b78', shoe: '#e0b040', hair: '#b5472a',
     w: 23, belly: 14, arm: .98, leg: .95, L: 76, torso: 'robe', shoes: 'slippers',
@@ -58,6 +62,7 @@ const CHARS = [
   {
     id: 'lyoha', name: 'Лёха Семечка', style: 'Школа корточек',
     perk: 'Сидит на корточках (S) — лузгает семки и лечится',
+    way: { name: 'Бьёт по ногам', tip: 'Подсечку пропускай прыжком и не давай лузгать.', low: 3.5 },
     hp: 111, spd: 1.08, dmg: 1.09, tol: 1, wpn: 1, thr: 1,
     skin: '#e0a27e', top: '#1f2f63', legs: '#1f2f63', shoe: '#e8e4dc', hair: '#5a4332', hat: '#5b5f55',
     w: 23, belly: 4, arm: 1, leg: .95, L: 80, torso: 'track', shoes: 'sneakers',
@@ -66,6 +71,7 @@ const CHARS = [
   {
     id: 'zahar', name: 'Дед Захар', style: 'Клюка мудрости',
     perk: 'Клюка всегда при нём: бросил — сама вернётся в руку',
+    way: { name: 'Выжидает', tip: 'Сам лезет редко, зато отвечает. Успей выпить, пока он ждёт.', wait: .4, block: 1.2, dodge: 1.5, counter: 1 },
     hp: 104, spd: .96, dmg: 1.05, tol: .8, wpn: 1, thr: 1, cane: true,
     skin: '#dba58c', top: '#5d6350', legs: '#4a3f45', shoe: '#6a6660', hair: '#ece8e0', hat: '#b23a48',
     w: 24, belly: 8, arm: 1.05, leg: .96, L: 76, torso: 'vatnik', shoes: 'boots',
@@ -74,6 +80,7 @@ const CHARS = [
   {
     id: 'vovan', name: 'Вован Электрик', style: 'Двести двадцать',
     perk: 'Сильный удар без оружия бьёт током раз в 7 секунд',
+    way: { name: 'Копит на сильный', tip: 'Сильный удар медленный: уворачивайся и отвечай.', heavy: 2.2 },
     hp: 105, spd: 1.02, dmg: 1.05, tol: 1, wpn: 1, thr: 1, shock: true,
     skin: '#d99c7c', top: '#2f6a9a', legs: '#2f6a9a', shoe: '#3a2c2a', hair: '#33262a', hat: '#f08a24',
     w: 25, belly: 12, arm: 1.08, leg: 1, L: 81, torso: 'overall', shoes: 'boots',
@@ -82,6 +89,7 @@ const CHARS = [
   {
     id: 'kuzmich', name: 'Кузьмич Рыбак', style: 'Подсекающая щука',
     perk: 'Пустыми руками (I) кидает спиннинг и тащит соперника к себе',
+    way: { name: 'Держит на крючке', tip: 'Подойди вплотную: спиннинг нужен ему на расстоянии.', hook: 2, wait: .1, atk: 1.2, block: 1.15 },
     hp: 102, spd: .97, dmg: 1.02, tol: .85, wpn: 1, thr: 1, hook: true,
     skin: '#cf8e6c', top: '#7c7a48', legs: '#4c5a3e', shoe: '#2f4a3c', hair: '#b0622e', hat: '#c9b98a',
     w: 26, belly: 17, arm: 1.08, leg: 1.04, L: 80, torso: 'vest', shoes: 'boots',
@@ -101,6 +109,7 @@ const TWINS = {
   kuzmich: { name: 'Двойник Кузьмича', top: '#8a3f3a', legs: '#4a4658', shoe: '#6b4427', hat: '#5f7a52', hair: '#d8d2c8' }
 };
 const twin = ch => Object.assign({}, ch, TWINS[ch.id]);
+const habit = c => `${c.name}: ${c.way.name.toLowerCase()}. ${c.way.tip}`; // повадка соперника одной строкой
 const who = n => n < CHARS.length ? CHARS[n] : twin(CHARS[n - CHARS.length]); // 0–7 бойцы, 8–15 их двойники
 
 /* ---------- позы ---------- */

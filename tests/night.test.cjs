@@ -123,8 +123,9 @@ test('Каждый третий бой с происшествием, у «См�
 test('Происшествия меняют бой, а обычный бой не трогают', () => {
   const start = event => {
     const { G, Night } = load(); G.onEnd = () => {};
-    G.start({ ...Night.fight(Night.fresh(0)), event }); until(G, 'fight');
-    for (const f of G.f) f.read = () => ({}); return G;
+    G.start({ ...Night.fight(Night.fresh(0)), event });
+    for (const f of G.f) f.read = () => ({}); // сразу, иначе бот успеет метнуть клюку
+    until(G, 'fight'); return G;
   };
   const slide = event => { const G = start(event), f = G.f[0]; f.vx = 300; const x = f.x; for (let i = 0; i < 40; i++) { f.vx = i ? f.vx : 300; G.step(1 / 60); } return f.x - x; };
   assert.ok(slide('ice') > slide(null) * 2, 'на льду уносит дальше');
