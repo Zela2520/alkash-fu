@@ -29,7 +29,7 @@ const Training = {
     G.start({ mode: 'train', stage: 'Тренировка', tag: 'Урок', p1, p2: 5 });
     const foe = G.f[1]; foe.botDmg = .3; foe.ch = { ...foe.ch, cane: false }; foe.item = null; // дед учит без клюки
     foe.read = (f, me) => { const o = nope(); if (G.phase === 'fight') { if (this.lesson?.attack) this.spar(o, f, me); else this.makeRoom(o, f, me); } return o; };
-    this.active = true; this.ready = false; this.i = 0; this.begin();
+    this.active = true; this.ready = false; this.i = this.skipped = 0; this.begin();
   },
   begin() { this.n = 0; this.wait = 0; this.state = {}; this.swing = 1.2; this.onStep(); },
   // подходит и раз в полторы секунды бьёт, чтобы было что блокировать
@@ -59,7 +59,7 @@ const Training = {
     if (!l.done(me, foe, this.state) || ++this.n < l.n) return;
     this.wait = .7; Snd.play('ok'); G.pop(me.x, me.y - 330, pick(['Красава!', 'Во даёт!', 'Уважаю!', 'Наш человек!']), '#8fe0b0', 36); this.onStep();
   },
-  skip() { if (this.active) this.next(); },
+  skip() { if (this.active) { this.skipped++; this.next(); } },
   next() {
     if (this.i + 1 < this.LESSONS.length) { this.i++; this.begin(); return; }
     this.stop(); this.onDone();

@@ -50,11 +50,13 @@ test('Тренировка проходится целиком теми же к�
   for (let i = 0; i < 20 && !done; i++) { run(.05, 'KeyI'); run(.8); }
   assert.ok(done);
   assert.equal(Training.active, false);
+  assert.equal(Training.skipped, 0);
 });
 
 test('Чужой приём не засчитывается, пропуск ведёт к следующему', () => {
   const { G, Training, run, near } = school();
   Training.skip();
+  assert.equal(Training.skipped, 1);
   assert.equal(Training.lesson.id, 'combo');
   for (let i = 0; i < 6; i++) { near(); run(.05, 'KeyK'); run(.9); }
   assert.equal(Training.lesson.id, 'combo');
