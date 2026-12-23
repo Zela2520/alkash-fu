@@ -5,28 +5,41 @@ function nightUI({ show, begin, demo, face, select }) {
   const $ = i => document.getElementById(i), save = () => store.set('night', run);
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'победа' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'победы' : 'побед';
   let run = Night.restore(store.get('night', null));
-  const fight = () => begin(Night.fight(run)), start = me => { run = Night.fresh(me); save(); fight(); };
+  const fight = () => begin(Night.fight(run)), enter = fresh => { run = fresh; save(); fight(); }, start = me => enter(Night.fresh(me));
+  const date = day => day.split('-').reverse().slice(0, 2).join('.'), dayBest = day => { const b = store.get('nightDay', null); return b?.day === day && Number.isInteger(b.wins) ? b.wins : null; };
   const button = (text, act, note) => { const b = document.createElement('button'); b.textContent = text; if (note) { const s = document.createElement('small'); s.textContent = note; b.append(s); } b.onclick = () => { Snd.init(); Snd.play('ok'); act(); }; return b; };
   const paint = (title, text, buttons, over) => {
     const best = store.get('nightBest', 0);
-    $('night-strap').textContent = 'Ночь на районе' + (best ? ` · Рекорд: ${best}` : '');
+    $('night-strap').textContent = run.day ? 'Смена дня · ' + date(run.day) : 'Ночь на районе' + (best ? ` · Рекорд: ${best}` : '');
     $('night-t').textContent = title; $('night-p').textContent = text;
     $('night-me').src = face(run.me); $('night-hp').hidden = over; $('night-hp').firstChild.style.width = run.hp * 100 + '%'; $('night-hp').lastChild.textContent = `Здоровье ${Math.round(run.hp * 100)}%`;
     const eaten = {}; for (const id of run.snacks) eaten[id] = (eaten[id] || 0) + 1;
     $('night-bag').textContent = Object.entries(eaten).map(([id, n]) => Night.SNACKS[id].name + (n > 1 ? ' ×' + n : '')).join(', ');
     $('night-nav').replaceChildren(...buttons); show('night');
   };
-  const again = () => select('night'), menu = () => button('В меню', () => show('menu'));
+  const hub = () => {
+    const day = Night.today(), daily = Night.daily(day), best = dayBest(day), record = store.get('nightBest', 0);
+    run = { ...daily, day: null }; paint('Кто выйдет в ночь?', 'Бои подряд до первого поражения. После победы — закуска на выбор.', [
+      button('Выбрать бойца', () => select('night'), record ? `Рекорд: ${record}` : 'Соперники случайные'),
+      button('Смена дня: ' + CHARS[daily.me].name, () => enter(daily), 'Сегодня у всех один боец и одни соперники' + (best === null ? '' : `. Твой лучший результат: ${best}`)), menu()], true);
+    run = null;
+  };
+  const copy = text => button('Скопировать результат', async () => {
+    const b = document.activeElement; try { await navigator.clipboard.writeText(text); b.textContent = 'Скопировано'; } catch { $('night-p').textContent = text; }
+  });
+  const menu = () => button('В меню', () => show('menu'));
   const open = () => {
-    if (!run) return again();
+    if (!run) return hub();
     const next = 'Дальше: ' + who(Night.foe(run)).name;
     if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, () => { Night.take(run, id); save(); fight(); }, Night.SNACKS[id].text)), menu()]);
-    paint('Бой ' + (run.wins + 1), next, [button('В бой', fight), button('Начать заново', again), menu()]);
+    paint('Бой ' + (run.wins + 1), next, [button('В бой', fight), button('Начать заново', hub), menu()]);
   };
   const ended = (won, a) => {
     if (won) { Night.won(run, a.hp / a.ch.hp); save(); demo(); return open(); }
-    const best = store.get('nightBest', 0), record = run.wins > best; if (record) store.set('nightBest', run.wins);
-    demo(); paint(record ? 'Новый рекорд!' : 'Рассвело', `${CHARS[run.me].name}: ${run.wins} ${plural(run.wins)} за ночь.`, [button('Ещё раз', again), menu()], true);
+    const { day, wins } = run, best = day ? dayBest(day) ?? 0 : store.get('nightBest', 0), record = wins > best, result = `${CHARS[run.me].name}: ${wins} ${plural(wins)} за ночь.`;
+    if (day) store.set('nightDay', { day, wins: Math.max(best, wins) }); else if (record) store.set('nightBest', wins);
+    demo(); paint(record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result, [button('Ещё раз', day ? () => enter(Night.daily(Night.today())) : () => select('night')),
+      ...(day ? [copy(`Алкаш-фу, смена дня ${date(day)}. ${result} ${location.origin + location.pathname}`)] : []), menu()], true);
     if (record) Snd.play('cheer'); run = null; save();
   };
   return { open, start, ended };

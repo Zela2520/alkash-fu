@@ -14,13 +14,21 @@ const Night = {
     luck: { name: 'Меткий глаз', text: 'Брошенное бьёт сильнее на 25%', f: ch => { ch.thr *= 1.25; } }
   },
   HEAL: .25,
-  mix(n) { const a = [...n]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; },
+  // Смена дня берёт случайность из даты и хранит её состояние в забеге: у всех одинаковые соперники и закуски
+  random(run) {
+    if (run?.seed === undefined) return Math.random();
+    let t = run.seed = (run.seed + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  },
+  mix(n, run) { const a = [...n]; for (let i = a.length - 1; i > 0; i--) { const j = this.random(run) * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; },
 
-  fresh(me) { return { me, wins: 0, hp: 1, vodka: false, snacks: [], offer: null, foes: this.mix(Array.from({ length: CHARS.length * 2 }, (_, i) => i).filter(i => i !== me)) }; },
+  fresh(me, extra) { const run = { me, wins: 0, hp: 1, vodka: false, snacks: [], offer: null, ...extra }; run.foes = this.mix(Array.from({ length: CHARS.length * 2 }, (_, i) => i).filter(i => i !== me), run); return run; },
+  today(now = new Date()) { return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-'); },
+  daily(day) { const run = { seed: [...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) }, me = this.random(run) * CHARS.length | 0; return this.fresh(me, { day, seed: run.seed }); },
   // сохранение из браузера: чужое или испорченное не принимаем
   restore(run) {
     const people = CHARS.length * 2, ids = a => Array.isArray(a) && a.every(id => Object.hasOwn(this.SNACKS, id));
-    const ok = run && Number.isInteger(run.me) && run.me >= 0 && run.me < CHARS.length && Number.isInteger(run.wins) && run.wins >= 0 && run.hp > 0 && run.hp <= 1
+    const ok = run && Number.isInteger(run.me) && run.me >= 0 && run.me < CHARS.length && Number.isInteger(run.wins) && run.wins >= 0 && (run.day === undefined ? run.seed === undefined : /^\d{4}-\d\d-\d\d$/.test(run.day) && Number.isInteger(run.seed)) && run.hp > 0 && run.hp <= 1
       && ids(run.snacks) && (run.offer === null || ids(run.offer) && run.offer.length) && Array.isArray(run.foes) && run.foes.length === people - 1 && run.foes.every(i => Number.isInteger(i) && i >= 0 && i < people && i !== run.me);
     return ok ? run : null;
   },
@@ -31,7 +39,7 @@ const Night = {
     return { mode: 'night', goal: 1, stage: 'Бой ' + n, tag: 'Бой ' + n, p1: run.me, p2: this.foe(run), diff: Math.min(2, .15 * run.wins), boost: 1 + run.wins * .02,
       ch: this.fighter(run), carry: { hp: run.hp, item: run.vodka ? 'vodka' : null } };
   },
-  won(run, hp) { run.wins++; run.vodka = false; run.hp = clamp(hp + this.HEAL, .05, 1); run.offer = this.mix(Object.keys(this.SNACKS)).slice(0, 3); },
+  won(run, hp) { run.wins++; run.vodka = false; run.hp = clamp(hp + this.HEAL, .05, 1); run.offer = this.mix(Object.keys(this.SNACKS), run).slice(0, 3); },
   take(run, id) {
     if (!run.offer?.includes(id)) return false;
     const snack = this.SNACKS[id]; if (snack.once) snack.once(run); else run.snacks.push(id);

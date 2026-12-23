@@ -79,3 +79,31 @@ test('Заначка кладёт водку в руку, запись пере�
   assert.equal(G.f[0].item.type, 'vodka');
   for (const bad of [null, {}, { ...run, me: 99 }, { ...run, hp: 'x' }, { ...run, snacks: ['?'] }]) assert.equal(Night.restore(bad), null);
 });
+
+test('Смена дня одинакова у всех в один день и меняется назавтра', () => {
+  const a = load().Night, b = load().Night;
+  const play = (Night, day) => {
+    const run = Night.daily(day), seen = [run.me, ...run.foes];
+    for (let i = 0; i < 6; i++) { Night.won(run, .5); seen.push(...run.offer); Night.take(run, run.offer[i % 3]); }
+    return seen.join();
+  };
+  assert.equal(play(a, '2026-12-23'), play(b, '2026-12-23'));
+  assert.notEqual(play(a, '2026-12-23'), play(a, '2026-12-24'));
+  assert.equal(new Set(Array.from({ length: 30 }, (_, i) => a.daily('2026-11-' + String(i + 1).padStart(2, '0')).me)).size, 8, 'За месяц выпадают все бойцы');
+});
+
+test('Смена дня продолжается с тех же закусок после сохранения', () => {
+  const { Night } = load();
+  const run = Night.daily('2026-12-23'), copy = Night.restore(JSON.parse(JSON.stringify(run)));
+  Night.won(run, .5); Night.won(copy, .5);
+  assert.equal(run.offer.join(), copy.offer.join());
+  assert.equal(copy.day, '2026-12-23');
+  assert.equal(Night.restore({ ...run, day: 5 }), null);
+  assert.equal(Night.restore({ ...run, seed: 'x' }), null);
+});
+
+test('День считается по местному времени', () => {
+  const { Night } = load();
+  assert.equal(Night.today(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
+  assert.equal(Night.today(new Date(2026, 11, 31, 23, 59)), '2026-12-31');
+});
