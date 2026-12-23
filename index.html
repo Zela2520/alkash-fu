@@ -190,6 +190,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 </style>
 <link rel="stylesheet" href="js/room.css">
 <link rel="stylesheet" href="js/league.css">
+<link rel="stylesheet" href="js/training.css">
 </head>
 <body data-cur="menu">
 <div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
@@ -207,6 +208,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
     <button id="b-duo" class="desk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M9 9h.1M13 9h.1M17 9h1M5 12h.1M9 12h.1M13 12h.1M17 12h1M8 15h8"/></svg><span>За одной клавиатурой</span></button>
   </nav>
   <div class="tools">
+    <button id="b-train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5q6 5 12 0v-5M22 9v6"/></svg>Тренировка</button>
     <button id="b-keys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.1"/></svg>Управление</button>
     <button id="b-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Настройки</button>
   </div>
@@ -307,9 +309,23 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <div class="row"><button id="b-hback">Понятно</button></div>
 </section>
 
+<section class="screen" id="first"><div class="ticket">
+  <div class="strap">Первый раз во дворе?</div>
+  <h2>Дед покажет приёмы</h2>
+  <p>Восемь коротких уроков: удары, блок, уворот и бутылка. Проиграть нельзя.</p>
+  <nav><button id="b-learn">Показывай</button><button id="b-skip">Сам разберусь</button></nav>
+</div></section>
+<section class="screen" id="trained"><div class="ticket">
+  <div class="strap">Тренировка пройдена</div>
+  <h2>Готов к двору!</h2>
+  <p>Дальше сам: пей с умом, бей с душой. Остальные приёмы — в разделе «Управление».</p>
+  <nav><button id="b-tfight">Против бота</button><button id="b-tagain">Ещё раз</button><button id="b-tmenu">В меню</button></nav>
+</div></section>
+
 <section class="screen" id="pause"><div><h2>Перекур</h2><nav><button id="b-res">Продолжить</button><button id="b-pkeys">Управление и напитки</button><button id="b-pmute"></button><button id="b-psoft"></button><button id="b-pfull" class="only"></button><button id="b-quit">Выйти в меню</button></nav></div></section>
 <section class="screen" id="over"><div><h2 id="o-t"></h2><div id="sum"></div><nav><button id="b-again">Реванш</button><button id="b-pick">Сменить бойцов</button><button id="b-menu">В меню</button></nav></div></section>
 
+<div id="coach" hidden><div role="status"><small id="coach-n"></small><b id="coach-t"></b><span id="coach-k"></span></div><button id="coach-skip">Пропустить<u class="desk"> · Enter</u></button></div>
 <div id="turn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="14" rx="1.500"/><path d="M3 14c0 4 3 7 7 7M10 21l-2.500-2M10 21l-2 2"/></svg><span>Поверни телефон: в ширину двор больше, а драться удобнее.</span></div>
 <button class="ico" id="b-stop" aria-label="Пауза" title="Пауза"><i>II</i></button>
 <button class="ico" id="b-info" aria-label="Клавиши управления" title="Клавиши управления"><i>?</i></button>
@@ -321,6 +337,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/fighter.js"></script>
 <script charset="utf-8" src="js/touch.js"></script>
 <script charset="utf-8" src="js/game.js"></script>
+<script charset="utf-8" src="js/training.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
 <script src="js/vendor/qrcode.min.js"></script>
 <script src="js/quality.js"></script>

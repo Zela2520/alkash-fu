@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const src = ['art','world','fighter','game'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const games = Number(process.argv[2] || 50);
+// Третий аргумент — номера бойцов через запятую, чтобы считать части параллельно.
+const only = process.argv[3]?.split(',').map(Number);
 assert.ok(Number.isInteger(games) && games > 0);
 let seed, tick, pending;
 const math = Object.create(Math);
@@ -18,6 +20,7 @@ const { G, bot, CHARS } = new Function('Math','setTimeout','Snd','matchMedia',sr
   '\nStage.granny = {say:"",t:0}; return {G,bot,CHARS};')(math,schedule,{play(){}},()=>({}));
 const wins = [0,0];
 for (const [id,ch] of CHARS.entries()) {
+  if (only && !only.includes(id)) continue;
   const count = [0,0];
   for (let i=0; i<games; i++) {
     seed = 1234567 + id * 100000 + i;

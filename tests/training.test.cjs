@@ -1,0 +1,80 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const code = ['art','world','fighter','game','training'].map(name =>
+  fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
+const DT = 1 / 60;
+
+function school() {
+  const game = vm.runInContext(code + `
+    Stage.granny = { say: '', t: 0 };
+    ({ G, Keys, Training })
+  `, vm.createContext({ matchMedia: () => ({}), Snd: { play() {} }, setTimeout() {} }));
+  const { G, Keys, Training } = game;
+  Training.start(0);
+  const run = (seconds, ...keys) => {
+    Keys.clear(); keys.forEach(key => Keys.add(key));
+    for (let i = 0; i < Math.round(seconds / DT); i++) { G.step(DT); Training.step(DT); }
+    Keys.clear();
+  };
+  const until = (id, seconds, act) => {
+    for (let t = 0; t < seconds && Training.lesson?.id !== id; t += .1) act();
+    assert.equal(Training.lesson?.id, id);
+  };
+  const near = () => { const [a,b] = G.f; b.x = a.x + 125 * a.dir; };
+  run(2.4);
+  return { ...game, run, until, near };
+}
+
+test('Тренировка проходится целиком теми же клавишами, что и бой', () => {
+  const { G, Training, run, until, near } = school();
+  assert.equal(Training.lesson.id, 'walk');
+  run(.5, 'KeyA');
+  assert.equal(Training.lesson.id, 'walk', 'Нужны обе стороны');
+  until('combo', 3, () => run(.1, 'KeyD'));
+  until('heavy', 12, () => { near(); run(.05, 'KeyJ'); run(.05); });
+  until('sweep', 12, () => { near(); run(.05, 'KeyK'); run(.05); });
+  until('block', 12, () => { near(); run(.1, 'KeyS'); run(.1, 'KeyS', 'KeyJ'); run(.5); });
+  until('dodge', 20, () => run(.1, 'ShiftLeft'));
+  until('drink', 12, () => { near(); run(.1, G.f[0].dir > 0 ? 'KeyD' : 'KeyA', 'KeyL'); run(1); });
+  until('throw', 20, () => {
+    const me = G.f[0], beer = G.items.find(i => i.type === 'beer');
+    if (me.item) return run(1.2, 'KeyU');
+    assert.ok(beer, 'Бутылка всегда есть во дворе');
+    me.x = beer.x; run(.4, 'KeyI');
+  });
+  let done = false; Training.onDone = () => { done = true; };
+  for (let i = 0; i < 20 && !done; i++) { run(.05, 'KeyI'); run(.8); }
+  assert.ok(done);
+  assert.equal(Training.active, false);
+});
+
+test('Чужой приём не засчитывается, пропуск ведёт к следующему', () => {
+  const { G, Training, run, near } = school();
+  Training.skip();
+  assert.equal(Training.lesson.id, 'combo');
+  for (let i = 0; i < 6; i++) { near(); run(.05, 'KeyK'); run(.9); }
+  assert.equal(Training.lesson.id, 'combo');
+  while (Training.lesson.id !== 'block') Training.skip();
+  G.f[1].x = 620; G.f[0].x = -620;
+  run(1, 'ShiftLeft');
+  assert.equal(Training.lesson.id, 'block', 'Блок без удара по нему не считается');
+});
+
+test('В тренировке нельзя проиграть, выиграть или остаться без времени', () => {
+  const { G, Training, run, near } = school();
+  while (Training.lesson.id !== 'block') Training.skip();
+  for (let i = 0; i < 120; i++) { near(); run(.05, i % 2 ? 'KeyK' : 'KeyJ'); run(.95); }
+  assert.equal(G.phase, 'fight');
+  assert.ok(G.f.every(f => f.hp > 0));
+  assert.ok(!G.items.some(i => i.type === 'jet'));
+});
+
+test('Подсказка говорит о клавишах или об экранных кнопках', () => {
+  const { Training } = school();
+  assert.match(Training.hint(false), /A.*D/);
+  assert.match(Training.hint(true), /[Сс]тик/);
+});
