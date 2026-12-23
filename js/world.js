@@ -113,6 +113,7 @@ function layer(half, paint) {
 }
 function seeded(s) { return () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296); }
 
+const BAG = ['Куда на лавку в обуви!', 'Я тебе полежу тут!', 'Сумкой его, сумкой!']; // бабушка бьёт прилетевшего
 const Stage = {
   place: 'yard',
   build(season = 'autumn', place = 'yard') {
@@ -306,8 +307,10 @@ const Stage = {
     const g = this.granny; g.t = Math.max(0, g.t - dt); const talk = g.t > 0, b = Math.sin(t * (talk ? 13 : 1.6)) * (talk ? 2.4 : 1);
     c.save(); c.translate(-455, 512);
     c.beginPath(); c.moveTo(-32, 6); c.quadraticCurveTo(-38, -54, -6, -60); c.quadraticCurveTo(28, -56, 32, 2); c.quadraticCurveTo(44, 10, 40, 40); c.lineTo(-24, 40); c.closePath(); ink(c, '#4f4a78', 3);
+    const swing = BAG.includes(g.say) ? clamp((g.t - 2) / .4, 0, 1) : 0; c.save(); c.rotate(-1.5 * Math.sin(swing * Math.PI)); // замах сумкой
     c.beginPath(); c.moveTo(-6, -12); c.lineTo(34, -8); c.lineTo(36, 36); c.lineTo(0, 36); c.closePath(); ink(c, '#c9b7a0', 2.4);
     c.fillStyle = '#a5503f'; for (let i = 0; i < 6; i++) { ell(c, 6 + i % 3 * 11, 4 + (i / 3 | 0) * 16, 2.6, 2.6); c.fill(); }
+    c.restore();
     c.beginPath(); c.rect(4, 38, 12, 14); ink(c, '#c98d6f', 2.4); c.beginPath(); c.roundRect(2, 48, 24, 10, 4); ink(c, '#33283f', 2.6);
     c.save(); c.translate(0, -74 + b); c.rotate(talk ? Math.sin(t * 9) * .08 : 0);
     ell(c, 0, 0, 24, 25); ink(c, '#c23a4c', 3); ell(c, 5, 2, 16, 17); ink(c, '#dca48a', 2.4);

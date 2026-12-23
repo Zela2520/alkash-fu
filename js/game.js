@@ -193,6 +193,16 @@ const G = {
   granny(s) { Stage.granny.say = s; Stage.granny.t = 2.4; },
   shake(n) { this.shakeV = Math.max(this.shakeV, this.soft ? n * .3 : n); },
 
+  // двор тоже дерётся: справа мусорные баки, слева бабушка с сумкой. До середины одинаково, раз за полёт, не добивает
+  crash(f, from) {
+    if (f.st !== 'air') { f.crashed = false; return; }
+    const side = Math.sign(f.vx), at = 345; if (f.crashed || f.y < -170 || from * side >= at || f.x * side < at) return;
+    f.crashed = true; f.hp = Math.max(1, f.hp - 5); f.hurtT = .4; f.flash = .1; f.vx *= .25; this.shake(8); this.stop = .07;
+    this.pop(f.x, f.y - 190, side > 0 ? 'В бак!' : 'Сумкой!', '#ffcf4a', 38); this.part('burst', f.x, f.y - 90, 0, 0, '#ffcf4a');
+    if (side < 0) { Snd.play('wood'); this.granny(pick(BAG)); return; }
+    Snd.play('clang'); this.sparks(f.x, f.y - 90, 8, '#c9d2d9');
+    if (this.items.length < 10) this.items.push({ type: pick(SPAWN), x: 320, y: -110, vx: rnd(-260, -120), vy: -520, rot: 0, vr: 9 });
+  },
   /* ---------- частицы ---------- */
   part(k, x, y, vx, vy, col, s) { if (this.parts.length < 260) this.parts.push({ k, x, y, vx, vy, col, s: s || rnd(.7, 1.3), t: 0, r: rnd(TAU), vr: rnd(-14, 14) }); },
   sparks(x, y, n, col) { for (let i = 0; i < n; i++) { const a = rnd(TAU), v = rnd(140, 520); this.part('spark', x, y, Math.cos(a) * v, Math.sin(a) * v, col); } },
@@ -231,7 +241,8 @@ const G = {
       if (this.pt > 3.1) { if (!m) this.nextRound(); else if (this.o.mode === 'demo') this.demo(); else this.finish(m); return; }
     }
     this.attacks = [];
-    a.update(dt, b, this); b.update(dt, a, this);
+    const from = [a.x, b.x]; a.update(dt, b, this); b.update(dt, a, this);
+    if (this.phase === 'fight' && this.o.mode !== 'train') this.f.forEach((f, i) => this.crash(f, from[i]));
     if (this.phase === 'fight' && this.attacks.length) this.resolveAttacks();
     for (const f of this.f) if (f.hp <= 0 && f.st === 'down') f.set('ko');
     this.collide(a, b);
