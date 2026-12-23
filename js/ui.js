@@ -91,7 +91,7 @@
     $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || x}</kbd>`);
   }
   const train = () => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0); };
-  Training.onStep = paintCoach; Training.onDone = () => { demo(); show('trained'); };
+  Training.onStep = paintCoach; Training.onDone = () => { honor.note({ mode: 'train', skipped: Training.skipped }); demo(); show('trained'); };
   $('b-train').onclick = $('b-learn').onclick = $('b-tagain').onclick = go(train);
   $('b-skip').onclick = $('b-tfight').onclick = go(() => { store.set('trained', true); openSelect('solo'); });
   $('b-tmenu').onclick = go(() => show('menu'));
@@ -108,7 +108,7 @@
   };
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
-  G.onEnd = w => { if (G.o.mode !== 'online') results(w); };
+  G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
@@ -136,7 +136,7 @@
   };
   const cupEnd = (won, a, b) => {
     const m = mine(), me = m[0] === cup.me ? 2 : 3; m[me] = a.wins; m[5 - me] = b.wins; for (const k of ['drunk', 'hits', 'broke']) cup.stats[k] += a.stats[k];
-    if (won) { advance(); if (cup.champ === cup.me) { store.set('titles', store.get('titles', 0) + 1); saveCup(); demo(); openChamp(); return; } }
+    if (won) { advance(); if (cup.champ === cup.me) { store.set('titles', store.get('titles', 0) + 1); saveCup(); honor.fight(true, { champ: true }); demo(); openChamp(); return; } }
     else { cup.out = true; cup.outAt = STAGE[cup.stage]; while (cup.champ === null) advance(); }
     saveCup(); demo(); openCup();
   };
@@ -158,6 +158,8 @@
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
   const league = leagueUI({ show, screen: () => cur, demo, begin, face });
+  const honor = honorUI({ show });
+  $('b-honor').onclick = go(honor.open); $('honor-back').onclick = go(() => show('menu'));
   const night = nightUI({ show, begin, demo, face, select: openSelect });
   $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
@@ -170,7 +172,7 @@
     }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night'].includes(cur)) show('menu'); return; }
+      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu'); return; }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir && cur === 'help') { $('help').scrollTop += dir * 140; e.preventDefault(); return; }

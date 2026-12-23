@@ -193,6 +193,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <link rel="stylesheet" href="js/league.css">
 <link rel="stylesheet" href="js/training.css">
 <link rel="stylesheet" href="js/night.css">
+<link rel="stylesheet" href="js/honor.css">
 </head>
 <body data-cur="menu">
 <div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
@@ -212,6 +213,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   </nav>
   <div class="tools">
     <button id="b-train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5q6 5 12 0v-5M22 9v6"/></svg>Тренировка</button>
+    <button id="b-honor"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M8.500 14L7 22l5-3 5 3-1.500-8"/></svg>Награды</button>
     <button id="b-keys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.1"/></svg>Управление</button>
     <button id="b-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Настройки</button>
   </div>
@@ -325,6 +327,12 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <div id="night-bag"></div>
   <nav id="night-nav"></nav>
 </div></section>
+<section class="screen" id="honor"><div class="ticket">
+  <div class="strap">Доска почёта <span id="honor-n"></span></div>
+  <h2>Награды</h2>
+  <ul id="honor-list"></ul>
+  <nav><button id="honor-back">В меню</button></nav>
+</div></section>
 <section class="screen" id="trained"><div class="ticket">
   <div class="strap">Тренировка пройдена</div>
   <h2>Готов к двору!</h2>
@@ -336,6 +344,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <section class="screen" id="over"><div><h2 id="o-t"></h2><div id="sum"></div><nav><button id="b-again">Реванш</button><button id="b-pick">Сменить бойцов</button><button id="b-menu">В меню</button></nav></div></section>
 
 <div id="coach" hidden><div role="status"><small id="coach-n"></small><b id="coach-t"></b><span id="coach-k"></span></div><button id="coach-skip">Пропустить<u class="desk"> · Enter</u></button></div>
+<div id="medal" role="status" hidden></div>
 <div id="turn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="14" rx="1.500"/><path d="M3 14c0 4 3 7 7 7M10 21l-2.500-2M10 21l-2 2"/></svg><span>Поверни телефон: в ширину двор больше, а драться удобнее.</span></div>
 <button class="ico" id="b-stop" aria-label="Пауза" title="Пауза"><i>II</i></button>
 <button class="ico" id="b-info" aria-label="Клавиши управления" title="Клавиши управления"><i>?</i></button>
@@ -351,6 +360,8 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/rumble.js"></script>
 <script charset="utf-8" src="js/game.js"></script>
 <script charset="utf-8" src="js/training.js"></script>
+<script charset="utf-8" src="js/honor.js"></script>
+<script charset="utf-8" src="js/honor-ui.js"></script>
 <script charset="utf-8" src="js/night.js"></script>
 <script charset="utf-8" src="js/night-ui.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
