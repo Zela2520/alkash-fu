@@ -126,6 +126,10 @@ const G = {
     if (big) { this.part('tooth', d.x + d.dir * 12, d.y - 190, dir * rnd(60, 260), rnd(-520, -300), '#fff8e0'); if (!shock) this.pop(hx + rnd(-20, 20), hy - 50, pick(['Хрясь!', 'Бац!', 'Н-на!', 'Бдыщ!', 'Кий-я!']), '#ffcf4a', 42); if (Math.random() < .3) this.granny(pick(['Милицию вызову!', 'Так его, ирода!', 'Хулиганьё!', 'Ой, что делается!'])); if (Math.random() < .3) a.speak(pick(a.ch.lines)); }
     for (let i = 0; i < 4; i++) this.part('drop', hx, hy, dir * rnd(20, 240), rnd(-240, 40), '#dff1f2');
     if (d.st === 'drink' && d.ch.armorDrink && !big && d.hp > 0) return;
+    if (big && a.ch.seize && d.item && d.item.type !== 'cane') { // участковый: изъято
+      if (a.item) this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 90, vy: -330, rot: 0, vr: 9 }); else a.item = d.item;
+      d.item = null; this.pop(d.x, d.y - 300, 'Изъято!', '#8fc0f2', 36);
+    }
     const lose = d.item && (big || d.st === 'drink') && Math.random() < (d.st === 'drink' ? 1 : .45);
     if (lose) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 90, vy: -330, rot: 0, vr: 9 }); d.item = null; }
     if (d.st === 'pass') { d.bac = 2.6; }

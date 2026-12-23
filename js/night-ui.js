@@ -30,7 +30,7 @@ function nightUI({ show, begin, demo, face, select }) {
   const menu = () => button('В меню', () => show('menu'));
   const open = () => {
     if (!run) return hub();
-    const e = Night.EVENTS[Night.event(run)], next = `Дальше — ${habit(who(Night.foe(run)))}${e ? ` ${e.name}: ${e.text}.` : ''}`;
+    const e = Night.EVENTS[Night.event(run)], next = `Дальше — ${habit(who(Night.foe(run)))}${e ? ` ${e.name}: ${e.text}.` : Night.boss(run) ? ' За победу — полное здоровье.' : ''}`;
     if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, () => { Night.take(run, id); save(); fight(); }, Night.SNACKS[id].text)), menu()]);
     paint('Бой ' + (run.wins + 1), next, [button('В бой', fight), button('Начать заново', hub), menu()]);
   };

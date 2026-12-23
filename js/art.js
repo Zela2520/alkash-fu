@@ -108,9 +108,19 @@ const TWINS = {
   vovan: { name: 'Двойник Вована', top: '#c9582c', legs: '#c9582c', shoe: '#2d2a38', hat: '#e8e4dc', hair: '#a5482f' },
   kuzmich: { name: 'Двойник Кузьмича', top: '#8a3f3a', legs: '#4a4658', shoe: '#6b4427', hat: '#5f7a52', hair: '#d8d2c8' }
 };
+// Босс «Ночи на районе»: выбрать его нельзя
+const BOSS = {
+  id: 'cop', name: 'Участковый', style: 'Протокол тигра', seize: true,
+  perk: 'Сильным ударом отбирает предмет себе',
+  way: { name: 'Конфискует', tip: 'Сильным ударом отбирает бутылку: пей сразу, не носи в руках.', heavy: 1.8, greed: .6, block: 1.2 },
+  hp: 120, spd: .98, dmg: 1.06, tol: .7, wpn: 1.1, thr: 1,
+  skin: '#d99a80', top: '#4a5f86', legs: '#2f3a58', shoe: '#241d28', hair: '#4a3328', hat: '#3c4f78',
+  w: 27, belly: 20, arm: 1.12, leg: 1.04, L: 84, torso: 'uniform', shoes: 'boots',
+  lines: ['Нарушаем, граждане?', 'Пройдёмте!', 'Это вещественное доказательство!', 'Протокол составлять будем?']
+};
 const twin = ch => Object.assign({}, ch, TWINS[ch.id]);
 const habit = c => `${c.name}: ${c.way.name.toLowerCase()}. ${c.way.tip}`; // повадка соперника одной строкой
-const who = n => n < CHARS.length ? CHARS[n] : twin(CHARS[n - CHARS.length]); // 0–7 бойцы, 8–15 их двойники
+const who = n => n < CHARS.length ? CHARS[n] : n < CHARS.length * 2 ? twin(CHARS[n - CHARS.length]) : BOSS; // 0–7 бойцы, 8–15 их двойники, дальше босс
 
 /* ---------- позы ---------- */
 const BASE = {
@@ -199,7 +209,7 @@ function drawHead(c, ch, face, t, bac) {
   c.save(); c.clip();
   c.fillStyle = shade(s, .76); c.globalAlpha = .75; ell(c, -20, 8, 16, 34, .2); c.fill();
   c.globalAlpha = 1;
-  if (['tolik', 'mihalych', 'lyoha', 'vovan', 'kuzmich'].includes(ch.id)) { // щетина
+  if (['tolik', 'mihalych', 'lyoha', 'vovan', 'kuzmich', 'cop'].includes(ch.id)) { // щетина
     c.fillStyle = 'rgba(70,52,60,.36)';
     c.beginPath(); c.moveTo(-16, 6); c.quadraticCurveTo(0, 14, 8, 9); c.quadraticCurveTo(20, 6, 30, 12); c.lineTo(28, 36); c.lineTo(-20, 36); c.fill();
   }
@@ -318,6 +328,15 @@ function drawHead(c, ch, face, t, bac) {
     c.beginPath(); c.moveTo(-17, -29); c.lineTo(19, -29); c.strokeStyle = '#6a4a34'; c.lineWidth = 4; c.stroke();
     c.strokeStyle = '#e8eef0'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(10, -37); c.lineTo(10, -27); c.arc(6.5, -27, 3.5, 0, 2.6); c.stroke(); ell(c, -8, -32, 5, 3, .5); ink(c, '#e2503c', 1.6);
   }
+  if (ch.id === 'cop') {
+    c.beginPath(); c.moveTo(-22, -10); c.lineTo(-22, 8); c.lineTo(-15, 10); c.lineTo(-12, -10); c.closePath(); ink(c, ch.hair, 2.2);
+    c.beginPath(); c.moveTo(3, 15); c.quadraticCurveTo(10, 7, 17, 11); c.quadraticCurveTo(25, 7, 31, 15); c.quadraticCurveTo(24, 18, 17, 15); c.quadraticCurveTo(10, 19, 3, 15); c.closePath(); ink(c, ch.hair, 2.2);
+    // фуражка
+    c.beginPath(); c.moveTo(-25, -24); c.bezierCurveTo(-46, -42, -28, -54, 2, -56); c.bezierCurveTo(32, -58, 46, -42, 27, -25); c.closePath(); ink(c, ch.hat);
+    c.beginPath(); c.moveTo(-26, -12); c.lineTo(-25, -26); c.quadraticCurveTo(2, -34, 27, -26); c.lineTo(28, -14); c.quadraticCurveTo(2, -22, -26, -12); c.closePath(); ink(c, '#b5323a', 2.6);
+    c.beginPath(); c.moveTo(6, -18); c.quadraticCurveTo(30, -20, 41, -7); c.quadraticCurveTo(24, -12, 7, -13); c.closePath(); ink(c, '#241d28', 2.6);
+    starPath(c, 13, -36, 7.5, 3.4, 5); ink(c, '#f0c040', 1.8);
+  }
   if (ch.id === 'zina') {
     c.beginPath(); c.moveTo(-22, -2); c.bezierCurveTo(-30, -38, 22, -42, 26, -14); c.quadraticCurveTo(10, -22, -4, -14); c.quadraticCurveTo(-12, -10, -14, -2); c.closePath(); ink(c, ch.hair);
     for (const [x, y, a] of [[-24, -14, 1.2], [-14, -30, .6], [4, -36, 0], [20, -27, -.6]]) { // бигуди
@@ -429,6 +448,15 @@ function drawTorso(c, ch, t) {
     for (const [x, y] of [[-17, -58], [-14, -28]]) { c.beginPath(); c.roundRect(x, y, 20, 18, 3); ink(c, shade(ch.top, .8), 2); c.beginPath(); c.moveTo(x, y + 6); c.lineTo(x + 20, y + 6); c.stroke(); }
     ell(c, -5, -62, 5, 3); ink(c, '#e2503c', 1.6);
   }
+  if (ch.torso === 'uniform') { // китель: рубашка с галстуком, погон, ремень, звезда
+    c.fillStyle = '#dfe6ee'; c.beginPath(); c.moveTo(4, -L - 20); c.lineTo(17, -L * .55); c.lineTo(34, -L - 14); c.fill();
+    c.fillStyle = '#241d28'; c.beginPath(); c.moveTo(14, -L - 6); c.lineTo(21, -L - 6); c.lineTo(20, -L * .6); c.lineTo(16, -L * .56); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.moveTo(2, -L - 18); c.lineTo(17, -L * .55); c.lineTo(34, -L - 14); c.moveTo(17, -L * .55); c.quadraticCurveTo(28, -L * .3, 20, 20); c.stroke();
+    for (const y of [-34, -20]) { ell(c, 26, y, 2.8, 2.8); ink(c, '#f0c040', 1.4); }
+    c.beginPath(); c.roundRect(-16, -L - 1, 21, 9, 3); ink(c, '#b5323a', 2); starPath(c, -5, -L + 3.500, 3.4, 1.5, 5); c.fillStyle = '#f0c040'; c.fill();
+    starPath(c, -3, -L * .56, 8, 3.6, 5); ink(c, '#f0c040', 1.8);
+    c.fillStyle = '#4a2f28'; c.fillRect(-60, -9, 140, 10); c.beginPath(); c.rect(12, -11, 15, 14); ink(c, '#d9c070', 2);
+  }
   if (ch.torso === 'robe') {
     flowers(c, [[-14, -58], [4, -38], [24, -52], [-10, -16], [16, -12], [32, -28], [8, -70]]);
     c.fillStyle = ch.skin; c.beginPath(); c.moveTo(2, -L - 18); c.lineTo(16, -L * .62); c.lineTo(32, -L - 10); c.fill(); c.strokeStyle = '#f5d9a8'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(0, -L - 14); c.lineTo(16, -L * .62); c.lineTo(20, 20); c.stroke();
@@ -465,6 +493,7 @@ function drawFighter(c, ch, p, o) {
   const legC = [ch.legs, ch.legs];
 
   const stripes = (l, dark) => {
+    if (ch.torso === 'uniform') { c.strokeStyle = dark ? '#7a2a34' : '#b5323a'; c.lineWidth = 3.4; c.lineJoin = 'round'; c.beginPath(); c.moveTo(l[0], l[1]); c.lineTo(l[2], l[3]); c.lineTo(l[4], l[5] - 10); c.stroke(); }
     if (ch.torso === 'tank' || ch.torso === 'track') { // лампасы
       c.strokeStyle = dark ? '#8f93a8' : '#f2f0ea'; c.lineWidth = 1.9; c.lineJoin = 'round';
       for (const k of [-4.6, 0, 4.6]) { c.beginPath(); c.moveTo(l[0] + (l.hx || 0) + k, l[1]); c.lineTo(l[2] + k, l[3]); c.lineTo(l[4] + k * .8, l[5] - 10); c.stroke(); }
