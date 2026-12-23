@@ -2,6 +2,7 @@
 'use strict';
 
 const SPAWN = ['beer', 'beer', 'beer', 'wine', 'wine', 'vodka', 'vodka', 'samogon', 'brine', 'rebar', 'branch', 'brick', 'brick'];
+const LOOT = { market: 'fish', station: 'umbrella' }; // у каждого места свой предмет вместо ветки
 const QUALITY = [720, 600, 480]; // высота кадра на телефоне
 const BODY = 122; // ближе бойцы не сходятся
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('alkashfu.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('alkashfu.' + k, JSON.stringify(v)); } catch { } } };
@@ -66,7 +67,7 @@ const G = {
     this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = this.o.event === 'rain' ? 1 : 7;
     // Один случайный сдвиг на пару. От обоих стартов до каждого предмета
     // на своей половине одинаковое расстояние, включая сильные усиления.
-    const weapon = pick(['branch', 'rebar']);
+    const weapon = LOOT[this.o.place] || pick(['branch', 'rebar']);
     for (const [type, distance] of [['brick', 80], ['beer', 330], ['vodka', 510], [weapon, 690]]) {
       const x = distance + rnd(-25, 25);
       for (const sign of [-1, 1]) this.items.push({
@@ -74,6 +75,8 @@ const G = {
       });
     }
   },
+
+  loot() { const t = pick(SPAWN); return t === 'branch' && LOOT[this.o.place] || t; },
 
   /* ---------- события боя ---------- */
   // Сначала проверяем обе атаки на одном кадре. Оглушение и потеря
@@ -106,18 +109,18 @@ const G = {
       if (perfect) {
         this.stop = .07; Snd.play('parry'); a.vx -= a.dir * 90; this.pop(hx, hy - 60, 'Идеальный блок!', '#8fe0f2', 32); this.part('ring', hx, hy, 0, 0, '#bff2ff'); this.sparks(hx, hy, 12, '#dffaff'); this.wear(a, it, hx, hy); return true;
       }
-      d.useStam(dmg * (m.heavy ? 2.4 : 1.7) * (good ? .6 : 1)); d.vx = a.dir * (m.heavy ? 330 : 170); a.vx -= a.dir * 90; Snd.play(it && it.type === 'rebar' ? 'clang' : 'block'); this.sparks(hx, hy, good ? 8 : 5, '#ffe9b0'); this.stop = .035; d.hp = Math.max(1, d.hp - dmg * .56 * (good ? .08 : .22));
+      d.useStam(dmg * (m.heavy ? 2.4 : 1.7) * (good ? .6 : 1)); d.vx = a.dir * (m.heavy ? 330 : 170); a.vx -= a.dir * 90; Snd.play(T?.snd === 'clang' ? 'clang' : 'block'); this.sparks(hx, hy, good ? 8 : 5, '#ffe9b0'); this.stop = .035; d.hp = Math.max(1, d.hp - dmg * .56 * (good ? .08 : .22));
       if (good) this.pop(hx, hy - 50, 'Хороший блок', '#ffe9b0', 20);
       if (d.stam <= 0) { d.set('stun'); d.stun = 1.05; this.pop(d.x, d.y - 270, 'Блок пробит!', '#ea5a3c', 34); Snd.play('heavy'); }
       this.wear(a, it, hx, hy); return true;
     }
     const melee = !!this.impacts, dir = a.dir;
-    const apply = () => this.hurt(a, d, dmg, m, hx, hy, melee, dir);
+    const apply = () => this.hurt(a, d, dmg, m, hx, hy, melee, dir, T && T.slap);
     if (this.impacts) this.impacts.push(apply); else apply();
-    if (it) { if (it.type === 'rebar') Snd.play('clang'); if (it.type === 'branch') Snd.play('wood'); if (T.bleed) d.bleed = Math.max(d.bleed, 2.6); this.wear(a, it, hx, hy, m.heavy); }
+    if (it) { if (T.snd) Snd.play(T.snd); if (T.bleed) d.bleed = Math.max(d.bleed, 2.6); this.wear(a, it, hx, hy, m.heavy); }
     return true;
   },
-  hurt(a, d, dmg, m, hx, hy, melee = false, dir = a.dir) {
+  hurt(a, d, dmg, m, hx, hy, melee = false, dir = a.dir, slap = false) {
     if (d.st === 'fly' && d.jet) { d.jet.fuel -= 1.2; this.pop(d.x, d.y - 300, 'Сбит!', '#ff8a3a', 34); }
     a.combo = a.comboT > 0 ? a.combo + 1 : 1; a.comboT = 1.15; a.stats.combo = Math.max(a.stats.combo, a.combo); a.stats.hits++;
     dmg *= .56 * Math.max(.45, 1 - (a.combo - 1) * .09) * d.armor(); a.stats.dmg += dmg; d.hp -= dmg; d.hurtT = .4; d.flash = .1;
@@ -130,7 +133,8 @@ const G = {
       if (a.item) this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 90, vy: -330, rot: 0, vr: 9 }); else a.item = d.item;
       d.item = null; this.pop(d.x, d.y - 300, 'Изъято!', '#8fc0f2', 36);
     }
-    const lose = d.item && (big || d.st === 'drink') && Math.random() < (d.st === 'drink' ? 1 : .45);
+    const lose = d.item && (slap || big || d.st === 'drink') && Math.random() < (slap || d.st === 'drink' ? 1 : .45);
+    if (slap) this.pop(hx, hy - 20, 'Шлёп!', '#bfe6f2', 30);
     if (lose) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 90, vy: -330, rot: 0, vr: 9 }); d.item = null; }
     if (d.st === 'pass') { d.bac = 2.6; }
     if (shock) { // Вован: 220 вольт
@@ -145,7 +149,7 @@ const G = {
   wear(a, it, x, y, heavy) {
     if (!it) return; const T = ITEMS[it.type]; it.dur = (it.dur ?? T.dur) - (heavy && T.bottle ? 9 : 1); if (it.dur > 0) return;
     if (T.bottle || T.jar) { this.shards(x, y, T.glass, 16, it.empty ? 0 : T.liq); Snd.play('glass'); a.stats.broke++; a.item = T.bottle ? { type: 'rose', dur: ITEMS.rose.dur, glass: T.glass } : null; if (T.bottle) this.pop(a.x, a.y - 285, 'Розочка!', '#8fe0b0', 26); }
-    else { this.shards(x, y, it.type === 'branch' ? '#6e4a33' : it.type === 'rose' ? '#2f6b45' : '#b5523a', 10); Snd.play(it.type === 'rose' ? 'glass' : 'wood'); a.item = null; this.pop(a.x, a.y - 285, 'Сломалось!', '#fff6e4', 22); }
+    else { this.shards(x, y, T.chip || '#b5523a', 10); Snd.play(it.type === 'rose' ? 'glass' : 'wood'); a.item = null; this.pop(a.x, a.y - 285, 'Сломалось!', '#fff6e4', 22); }
   },
   near(f) { let b = null, m = 74; const jet = this.items.find(i => i.type === 'jet' && !f.jet && i.y > -110 && Math.abs(i.x - f.x) < m); if (jet) return jet; for (const i of this.items) { if (i.type === 'jet') continue; const d = Math.abs(i.x - f.x); if (!i.owner && i.y > -110 && d < m && (i.type !== 'cane' || i.by === f.side)) { m = d; b = i; } } return b; },
   grab(f) { const i = this.near(f); if (!i) return; this.items.splice(this.items.indexOf(i), 1); this.take(f, i); Snd.play('pick'); this.pop(f.x, f.y - 275, ITEMS[i.type].name + (i.empty ? ' (пусто)' : ''), '#fff6e4', 20); },
@@ -201,7 +205,7 @@ const G = {
     this.pop(f.x, f.y - 190, side > 0 ? 'В бак!' : 'Сумкой!', '#ffcf4a', 38); this.part('burst', f.x, f.y - 90, 0, 0, '#ffcf4a');
     if (side < 0) { Snd.play('wood'); this.granny(pick(BAG)); return; }
     Snd.play('clang'); this.sparks(f.x, f.y - 90, 8, '#c9d2d9');
-    if (this.items.length < 10) this.items.push({ type: pick(SPAWN), x: 320, y: -110, vx: rnd(-260, -120), vy: -520, rot: 0, vr: 9 });
+    if (this.items.length < 10) this.items.push({ type: this.loot(), x: 320, y: -110, vx: rnd(-260, -120), vy: -520, rot: 0, vr: 9 });
   },
   /* ---------- частицы ---------- */
   part(k, x, y, vx, vy, col, s) { if (this.parts.length < 260) this.parts.push({ k, x, y, vx, vy, col, s: s || rnd(.7, 1.3), t: 0, r: rnd(TAU), vr: rnd(-14, 14) }); },
@@ -231,7 +235,7 @@ const G = {
     if (this.phase === 'intro') { if (!this.said && this.pt > .2) { this.said = true; Snd.play('gong'); a.speak(pick(a.ch.lines), 1.6); } if (this.pt > 1.1 && b.sayT <= 0 && !this.said2) { this.said2 = true; b.speak(pick(b.ch.lines), 1.4); } if (this.pt > 2.1) { this.phase = 'fight'; this.pt = 0; this.said2 = false; Snd.play('ok'); } }
     if (this.phase === 'fight') {
       this.clock = Math.max(0, this.clock - dt);
-      this.drop -= dt; if (this.drop <= 0) { const rain = this.o.event === 'rain'; this.drop = rnd(4, 7) * (rain ? .25 : 1); if (this.items.length < (rain ? 14 : 8)) { const t = pick(SPAWN); this.items.push({ type: t, x: rnd(-620, 620), y: -760, vx: 0, vy: 150, rot: Math.PI / 2, bag: true }); if (Math.random() < .6) this.granny(pick(['Гуманитарка пошла!', 'Кто из окна кидается?!', 'Валерка опять получку пропил!'])); } }
+      this.drop -= dt; if (this.drop <= 0) { const rain = this.o.event === 'rain'; this.drop = rnd(4, 7) * (rain ? .25 : 1); if (this.items.length < (rain ? 14 : 8)) { const t = this.loot(); this.items.push({ type: t, x: rnd(-620, 620), y: -760, vx: 0, vy: 150, rot: Math.PI / 2, bag: true }); if (Math.random() < .6) this.granny(pick(['Гуманитарка пошла!', 'Кто из окна кидается?!', 'Валерка опять получку пропил!'])); } }
       // ранец прилетает раз-другой за раунд, второго такого во дворе не бывает
       if ((this.jetWait -= dt) <= 0) { this.jetWait = rnd(20, 32); if (Math.random() < .7 && !a.jet && !b.jet && !this.items.some(i => i.type === 'jet')) { this.items.push({ type: 'jet', x: rnd(-480, 480), y: -760, vx: 0, vy: 190, rot: 0, bag: true }); this.granny('Дед гороховый ранец с балкона спустил!'); } }
     }
@@ -293,7 +297,7 @@ const G = {
       if (i.y >= 0) {
         i.y = 0; if (i.owner && (T.bottle || T.jar)) { this.smashItem(i, i.owner); continue; } i.owner = null;
         if (i.type === 'cane' && Math.abs(i.vy) <= 260) i.rot = 0;
-        if (Math.abs(i.vy) > 260) { i.vy *= -.32; i.vx *= .5; Snd.play(i.type === 'rebar' ? 'clang' : 'wood'); } else { i.rest = true; i.rot = 0; }
+        if (Math.abs(i.vy) > 260) { i.vy *= -.32; i.vx *= .5; Snd.play(T.snd || 'wood'); } else { i.rest = true; i.rot = 0; }
       }
     }
   },
@@ -349,7 +353,7 @@ const G = {
     const e = f.eff, p = Object.assign({}, f.pose), s = Math.min(e, 4);
     if (!['down', 'ko', 'dodge', 'air'].includes(f.st) && e > .4) { p.lean += Math.sin(f.noise * 2.1) * .045 * s; p.hx += Math.sin(f.noise * 2.1 + .6) * 4.5 * s; p.hd += Math.sin(f.noise * 1.7) * .07 * s; p.hy += Math.abs(Math.sin(f.noise * 2.1)) * 2.4 * s; }
     if (this.stop > 0 && ['hit', 'air', 'block'].includes(f.st)) p.hx += rnd(-5, 5);
-    const m = f.mv, wpn = m && m.hook ? { type: 'rod' } : f.item && ITEMS[f.item.type].bac > 0 && !f.item.empty && f.risk > 0 ? { ...f.item, risk: f.risk } : f.item, open = !wpn && (f.free || f.st === 'fly' || (m && m.open) || ['win', 'dodge'].includes(f.st)) && !(f.master && f.st === 'idle');
+    const m = f.mv, wpn = m && m.hook ? { type: 'rod' } : f.item && ITEMS[f.item.type].bac > 0 && !f.item.empty && f.risk > 0 ? { ...f.item, risk: f.risk } : f.st === 'block' && f.item?.type === 'umbrella' ? { ...f.item, open: true } : f.item, open = !wpn && (f.free || f.st === 'fly' || (m && m.open) || ['win', 'dodge'].includes(f.st)) && !(f.master && f.st === 'idle');
     const paint = (al, off) => { c.save(); c.globalAlpha = al; c.translate(f.x + off, f.y); c.scale(f.dir * 1.04, 1.04); drawFighter(c, f.ch, p, f.o = { t: t + f.side * 3, bac: f.bac, face: f.face, item: wpn, openF: open, openB: open, sick: f.sick > 0, jet: f.jet, fly: f.st === 'fly' }); c.restore(); };
     if (f.st === 'dodge' && f.dv) paint(.28, -f.dv * .06);
     // шлейф удара
