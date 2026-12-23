@@ -310,3 +310,19 @@ test('В каждом раунде предметы и расстояния до
     G.nextRound();
   }
 });
+
+test('Турнирный бот действует сам, управление остаётся у игрока с любой стороны', () => {
+  for (const local of [0,1]) {
+    const {G,Keys} = game();
+    G.start({mode:'online',league:true,vsBot:true,p1:0,p2:1,local,
+      remote:()=>assert.fail('Боту не нужен удалённый ввод')});
+    Keys.add('KeyJ');
+    assert.equal(G.f[local].read().L,true);
+    Keys.clear();
+    G.phase = 'fight';
+    for (let i=0;i<120;i++) G.step(DT);
+    assert.ok(G.f[1-local].cur);
+    assert.equal(G.f[1-local].botDmg,1);
+    assert.equal(G.f[local].botDmg,undefined);
+  }
+});

@@ -77,7 +77,7 @@ test('Выход до старта освобождает место, после
 });
 
 // PeerJS с очередью сообщений и отдельной JSON-копией данных у каждого адресата.
-function network(size) {
+function network(size, humans = size) {
   const queue = [], peers = new Map();
   let next = 0, largest = 0;
   const flush = () => { while (queue.length) queue.shift()(); };
@@ -122,10 +122,18 @@ function network(size) {
     net.open(); flush();
     return Object.assign(net, {frames,keys,errors});
   }
-  const host = join(null), clients = Array.from({length:size}, (_,i) => join(i%8,host.code));
+  const host = join(null), clients = Array.from({length:humans}, (_,i) => join(i%8,host.code));
   const viewer = join(null,host.code);
   viewer.command({t:'start'}); flush();
   assert.equal(host.tree.rounds.length,0);
+  if (humans < size) {
+    clients[0].command({t:'bots',value:true});
+    viewer.command({t:'bots',value:true});
+    flush();
+    assert.equal(host.tree.players.filter(Boolean).length,humans);
+    host.command({t:'bots',value:true}); flush();
+    for (const net of [...clients,viewer]) assert.equal(net.state.tree.players.filter(p=>p.bot).length,size-humans);
+  }
   host.command({t:'start'}); flush();
   function start(m) {
     for (const i of m.pair) clients[i].command({t:'ready', id:m.id,value:true});
@@ -202,4 +210,73 @@ test('32 клиента и зритель получают итоги всех 3
     assert.equal(net.state.tree.rounds.flat().filter(b => b.score).length,31);
   }
   assert.ok(largest() < 16000);
+});
+
+test('Боты уступают места до старта, при их удалении все игроки сохраняют места', () => {
+  const b = new Bracket(4);
+  b.setBots(true);
+  assert.equal(b.start(),false);
+  assert.equal(b.add('Север',0),0);
+  assert.equal(b.add('Бот 3',1),1);
+  assert.equal(new Set(b.players.map(p=>p.name)).size,4);
+  b.drop(0);
+  assert.ok(b.players[0].bot);
+  b.setBots(false);
+  assert.equal(b.players.filter(Boolean).length,1);
+  assert.equal(b.players[1].fighter,1);
+  b.setBots(true);
+  assert.ok(b.start());
+  assert.equal(b.setBots(false),false);
+  assert.equal(b.add('Гость',2),-1);
+});
+
+for (const size of Bracket.sizes) test('Два игрока и боты, выход обоих игроков в финал на ' + size, () => {
+  const {host,clients,viewer,flush,largest} = network(size,2);
+  const rounds = host.tree.rounds;
+  for (const round of rounds.slice(0,-1)) {
+    const matches = round.filter(b => b.winner === null);
+    assert.equal(matches.length,2);
+    for (const m of matches) {
+      const side = m.pair.findIndex(i => !host.tree.players[i].bot);
+      const human = clients[m.pair[side]];
+      assert.equal(m.ready[1-side],true);
+      assert.equal(host.tree.action(m.pair[1-side], {t:'giveup',id:m.id}),false);
+      human.command({t:'ready',id:m.id,value:true}); flush();
+      assert.equal(m.live,true);
+      viewer.command({t:'watch',id:m.id}); flush();
+      assert.equal(human.state.stream,true);
+      human.play({t:'frame',id:m.id,seq:1},true); flush();
+      assert.equal(viewer.frames.at(-1).id,m.id);
+      viewer.command({t:'result',id:m.id,score:[2,0]}); flush();
+      assert.equal(m.winner,null);
+      human.command({t:'result',id:m.id,score:side ? [1,2] : [2,0]}); flush();
+      assert.equal(m.winner,human.state.me);
+      assert.equal(viewer.state.watching,null);
+    }
+  }
+  const final = rounds.at(-1)[0];
+  assert.deepEqual([...final.pair].sort(),[0,1]);
+  assert.deepEqual(final.ready,[false,false]);
+  for (const p of clients) p.command({t:'ready',id:final.id,value:true});
+  flush();
+  assert.ok(final.live && clients.every(c => c.direct.open));
+  clients[final.pair[0]].command({t:'result',id:final.id,score:[0,2]}); flush();
+  assert.equal(viewer.state.tree.rounds.at(-1)[0].winner,final.pair[1]);
+  assert.equal(host.tree.rounds.flat().filter(b => b.score).length,size-1);
+  assert.ok(largest()<16000);
+});
+
+test('После сдачи и выхода игроков финал двух ботов завершается автоматически', () => {
+  const b = new Bracket(4);
+  b.add('Первый',0);
+  b.add('Второй',1);
+  b.setBots(true);
+  b.start();
+  b.drop(0);
+  const m = b.rounds[0].find(m => m.pair.includes(1));
+  assert.ok(b.action(1,{t:'giveup',id:m.id}));
+  const final = b.rounds[1][0];
+  assert.ok(b.players[final.winner].bot);
+  assert.equal(final.score[final.pair.indexOf(final.winner)],2);
+  assert.equal(final.live,false);
 });

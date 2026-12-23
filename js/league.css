@@ -31,6 +31,11 @@
 #lg-next span{display:block;margin-top:3px}
 #lg-next button,#lg-confirm{background:var(--gold);color:var(--ink);flex:none}
 #lg-next button:hover,#lg-confirm:hover{background:var(--paper)}
+.lg-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex-shrink:0;max-width:48%}
+.lg-controls:not(:has(button:not([hidden]))){display:none}
+#lg-next #lg-bots{background:#301c31;color:var(--paper)}
+#lg-next #lg-bots:is(:hover,:focus-visible){background:var(--paper);color:var(--ink)}
+.lg-seat.bot small,.lg-player.bot:not(.muted,.won) span{color:var(--sky)}
 #lg-next button:disabled{opacity:.5;cursor:default}
 #lg-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px;padding-bottom:24px}
 .lg-seat,.lg-player{display:flex;align-items:center;gap:9px}
@@ -64,6 +69,7 @@
 #lg-dialog h3{margin-bottom:18px}
 @media(max-width:600px){
  .lg-board{gap:11px}.lg-board button{font-size:13px;padding:6px 9px}
+ .lg-controls{width:100%;max-width:none}#lg-next .lg-controls button{flex:1 1 124px}
  #lg-invite{gap:6px}#lg-next{flex-wrap:wrap;padding:12px}#lg-next button{width:100%}
  #lg-fighter{gap:4px;padding:4px}#lg-fighter img{width:36px}
  #lg-fighter b{font-size:14px}#lg-fighter small{font-size:11px}

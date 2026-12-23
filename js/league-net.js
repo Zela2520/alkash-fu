@@ -212,15 +212,18 @@ class LeagueNet {
     return direct;
   }
   route(p, m) {
-    if (m.t === 'watch') {
+    if (m.t === 'bots') {
+      if (p === this.self && this.tree.setBots(m.value)) this.publish();
+    } else if (m.t === 'watch') {
       const bout = this.tree.match(m.id);
       if (this.tree.rounds.flat().some(b => b.live && b.pair.includes(p.id))) return;
       p.watch = bout?.live ? bout.id : null;
       this.publish();
     } else if (m.t === 'frame' || m.t === 'keys') {
       const b = this.tree.match(m.id);
-      const side = m.t === 'frame' ? 0 : 1;
-      if (!b?.live || b.pair[side] !== p.id) return;
+      if (!b?.live) return;
+      const side = m.t === 'frame' ? Bracket.hostSide(this.tree.players, b) : 1;
+      if (b.pair[side] !== p.id || (m.t === 'keys' && this.tree.players[b.pair[0]].bot)) return;
       let delivered = false;
       for (const q of this.links.values()) {
         const target = !m.direct && q.id === b.pair[1-side];

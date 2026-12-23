@@ -3,6 +3,12 @@
 'use strict';
 class Bracket {
   static sizes = [4, 8, 16, 32];
+  static autoScore() {
+    const leftWins = Math.random() < .5, loser = Math.random() < .45 ? 1 : 0;
+    return leftWins ? [2, loser] : [loser, 2];
+  }
+  // В смешанной паре состояние боя и итог присылает человек с любой стороны.
+  static hostSide(players, match) { return players[match.pair[0]]?.bot ? 1 : 0; }
   static title(count) {
     return ({ 16: '1/16 финала', 8: '1/8 финала', 4: 'Четвертьфинал', 2: 'Полуфинал', 1: 'Финал' })[count];
   }
@@ -14,21 +20,45 @@ class Bracket {
   }
   add(name, fighter) {
     if (this.rounds.length || !Number.isInteger(fighter) || !CHARS[fighter]) return -1;
-    const id = this.players.indexOf(null);
+    const id = this.players.findIndex(p => !p || p.bot);
     if (id < 0) return -1;
+    this.players[id] = { name:this.nickname(name, id), fighter };
+    return id;
+  }
+  nickname(name, id) {
     let nick = typeof name === 'string' ? name.trim().replace(/[\x00-\x1f\u202a-\u202e]/g, '').slice(0, 16) : '';
     if (!nick) nick = 'Игрок ' + (id + 1);
     const base = nick.slice(0, 12);
-    for (let n = 2; this.players.some(p => p?.name === nick); n++) nick = base + ' #' + n;
-    this.players[id] = { name:nick, fighter };
-    return id;
+    for (let n = 2; this.players.some((p,i) => i !== id && p?.name === nick); n++) nick = base + ' #' + n;
+    return nick;
+  }
+  setBots(fill) {
+    if (this.rounds.length || typeof fill !== 'boolean') return false;
+    const offset = Math.floor(Math.random() * CHARS.length);
+    this.players.forEach((p, id) => {
+      if (fill && !p) {
+        const fighter = (offset + id) % CHARS.length;
+        this.players[id] = { name:this.nickname('Бот ' + (id + 1), id), fighter, bot:true };
+      } else if (!fill && p?.bot) this.players[id] = null;
+    });
+    return true;
   }
   start() {
     if (this.rounds.length || this.players.some(p => !p || p.away)) return false;
+    if (this.players.every(p => p.bot)) return false;
     const order = this.players.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [order[i], order[j]] = [order[j], order[i]];
+    }
+    // При двух игроках они могут встретиться только в финале.
+    const humans = order.filter(i => !this.players[i].bot);
+    if (humans.length === 2) {
+      const a = order.indexOf(humans[0]), b = order.indexOf(humans[1]), half = order.length / 2;
+      if ((a < half) === (b < half)) {
+        const j = (a < half ? half : 0) + Math.floor(Math.random() * half);
+        [order[b], order[j]] = [order[j], order[b]];
+      }
     }
     let id = 0;
     for (let n = this.size / 2; n >= 1; n /= 2) {
@@ -37,6 +67,7 @@ class Bracket {
         ready:[false,false], live:false, paused:[false,false], winner:null
       })));
     }
+    this.advance();
     return true;
   }
   match(id) { return this.rounds.flat().find(m => m.id === id); }
@@ -47,8 +78,12 @@ class Bracket {
         if (m.pair.includes(null)) return;
         if (m.winner === null) {
           const left = m.pair.filter(id => id >= 0 && !this.players[id].out);
-          if (left.length === 2) return;
-          m.winner = left[0] ?? -1;
+          if (left.length === 2) {
+            m.pair.forEach((id, side) => { if (this.players[id].bot) m.ready[side] = true; });
+            if (!left.every(id => this.players[id].bot)) return;
+            m.score = Bracket.autoScore();
+            m.winner = m.pair[m.score.indexOf(2)];
+          } else m.winner = left[0] ?? -1;
           m.live = false;
         }
         const next = this.rounds[r+1]?.[i >> 1];
@@ -58,15 +93,18 @@ class Bracket {
   }
   drop(id) {
     if (!this.players[id]) return;
-    if (!this.rounds.length) this.players[id] = null;
-    else {
+    if (!this.rounds.length) {
+      this.players[id] = null;
+      if (this.players.some(p => p?.bot)) this.setBots(true);
+    } else {
       this.players[id].out = true;
       this.advance();
     }
   }
   action(id, msg) {
     const m = this.match(msg.id);
-    if (!m || m.winner !== null || !this.players[id] || this.players[id].out || this.players[id].away) return false;
+    const player = this.players[id];
+    if (!m || m.winner !== null || !player || player.bot || player.out || player.away) return false;
     const side = m.pair.indexOf(id);
     if (side < 0 || m.pair.includes(null)) return false;
     if (msg.t === 'ready' && !m.live && typeof msg.value === 'boolean') {
@@ -79,7 +117,7 @@ class Bracket {
       m.live = false;
       m.winner = m.pair[1-side];
       this.advance();
-    } else if (msg.t === 'result' && m.live && side === 0) {
+    } else if (msg.t === 'result' && m.live && side === Bracket.hostSide(this.players, m)) {
       const s = msg.score;
       if (!Array.isArray(s) || s.length !== 2 || !s.every(n => [0,1,2].includes(n)) ||
           Math.max(...s) !== 2 || Math.min(...s) === 2) return false;

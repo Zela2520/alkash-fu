@@ -100,7 +100,9 @@
   const saveCup = () => store.set('cup', cup), winner = m => m[2] > m[3] ? m[0] : m[1], mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
   const pairs = a => { const r = []; for (let i = 0; i < a.length; i += 2) r.push([a[i], a[i + 1], 0, 0]); return r; };
   const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [pairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
-  const rest = () => { for (const m of cup.net[cup.stage]) if (m[2] + m[3] === 0) { const s = Math.random() < .5, l = Math.random() < .45 ? 1 : 0; m[2] = s ? 2 : l; m[3] = s ? l : 2; } }; // остальные бои — жребий
+  const rest = () => {
+    for (const m of cup.net[cup.stage]) if (m[2] + m[3] === 0) [m[2], m[3]] = Bracket.autoScore();
+  };
   const advance = () => { rest(); const w = cup.net[cup.stage].map(winner); if (w.length === 1) cup.champ = w[0]; else { cup.stage++; cup.net.push(pairs(w)); } };
   const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
   const openCup = () => {
@@ -186,7 +188,8 @@
     const fps = Math.round(rendered * 1000 / elapsed);
     const rate = Math.round((G.netFrames - packets) * 1000 / elapsed);
     const label = stage || $('ping').textContent || 'Онлайн';
-    hud.textContent = label + ' · ' + fps + ' FPS · ' + (G.local ? '↓' : '↑') + rate + '/с';
+    const transfer = G.o.vsBot ? 'Бот' : (G.local ? '↓' : '↑') + rate + '/с';
+    hud.textContent = label + ' · ' + fps + ' FPS · ' + transfer;
     sample = now; rendered = 0; packets = G.netFrames;
   }
   const loop = now => {

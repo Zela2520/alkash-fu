@@ -48,6 +48,11 @@ const G = {
     const lv = o.diff ?? 1; this.solo = o.mode === 'solo' || o.mode === 'cup';
     const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'online' ? o.remote : o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
     this.f = [new Fighter(who(o.p1), 0, r1), new Fighter(Object.assign({}, who(o.p1 === o.p2 ? o.p2 + CHARS.length : o.p2)), 1, r2)];
+    if (o.vsBot) {
+      this.f[this.local].read = human(SOLO);
+      this.f[1 - this.local].read = bot(lv);
+      this.f[1 - this.local].botDmg = DIFF[lv].dmg;
+    }
     if (this.solo) this.f[1].botDmg = DIFF[lv].dmg;
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
     this.round = 0; this.paused = false; this.nextRound();
@@ -321,7 +326,7 @@ const G = {
     const q = m && m.foot ? f.o.foot : f.o.hand, spin = Math.cos(p.spin), ext = wpn && m && !m.foot ? ITEMS[wpn.type].len * .8 : 0;
     if (q) { const y0 = -HIP + p.hy, X = (q[0] + Math.cos(p.w) * ext - p.hx) * spin, Y = q[1] + Math.sin(p.w) * ext - y0, cs = Math.cos(p.rot), sn = Math.sin(p.rot); (f.trail = f.trail || []).push([f.x + f.dir * 1.04 * (p.hx + X * cs - Y * sn), f.y + 1.04 * (p.dy + y0 + X * sn + Y * cs)]); if (f.trail.length > 8) f.trail.shift(); }
     if (this.o.mode !== 'demo' && this.phase === 'fight' && this.pt > .8 && f.sayT <= 0 && !this.pops.some(p => p.t < .65 && Math.abs(p.x - f.x) < 70 && Math.abs(p.y - f.y + 300) < 55) && !['ko', 'win'].includes(f.st)) { // метка: кто есть кто
-      const s = this.o.watching ? this.o.names[f.side] : this.o.mode === 'duo' ? 'Игрок ' + (f.side + 1) : f.side === this.local ? 'Ты' : this.o.mode === 'online' ? 'Соперник' : 'Бот', y = f.y - (['down', 'pass'].includes(f.st) ? 120 : 306) + Math.sin(t * 4 + f.side) * 3, col = f.side ? '#8fd3ee' : '#ffcf4a';
+      const s = this.o.watching ? this.o.names[f.side] : this.o.mode === 'duo' ? 'Игрок ' + (f.side + 1) : f.side === this.local ? 'Ты' : this.o.mode === 'online' && !this.o.vsBot ? 'Соперник' : 'Бот', y = f.y - (['down', 'pass'].includes(f.st) ? 120 : 306) + Math.sin(t * 4 + f.side) * 3, col = f.side ? '#8fd3ee' : '#ffcf4a';
       c.beginPath(); c.moveTo(f.x - 10, y + 14); c.lineTo(f.x + 10, y + 14); c.lineTo(f.x, y + 27); c.closePath(); ink(c, col, 3);
       c.font = '20px ' + DISPLAY; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 5; c.strokeStyle = INK; c.strokeText(s, f.x, y, 118); c.fillStyle = col; c.fillText(s, f.x, y, 118);
     }
