@@ -35,7 +35,7 @@
     if (mode === 'cup') { newCup(i); return; }
     if (mode === 'night') { night.start(i); return; }
     picks.push(i); const e = document.createElement('em'); e.textContent = picks.length === 1 ? (mode === 'duo' ? 'Игрок 1' : 'Ты') : (mode === 'duo' ? 'Игрок 2' : 'Соперник'); if (picks.length < 2) { $('c' + i).append(e); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
-    begin({ mode, p1: picks[0], p2: picks[1], diff });
+    begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(['yard', 'station']) });
   });
   const begin = o => { mode = o.mode; last = o; Keys.clear(); Snd.init(); show(null); G.start(o); };
   const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { diff = i; store.set('diff', i); drawDiff(); $('d' + i).focus(); }); };
@@ -117,7 +117,7 @@
   };
 
   // --- турнир: 16 бойцов (восемь и их двойники), 1/8 → 1/4 → полуфинал → финал ---
-  const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], BOOST = [1, 1, 1.05, 1.15];
+  const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], BOOST = [1, 1, 1.05, 1.15], PLACES = ['yard', 'station', 'station', 'yard'];
   let cup = store.get('cup', null), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
   if (cup && !(cup.net && cup.net[0] && cup.net[0].length === 8)) cup = null;
   const saveCup = () => store.set('cup', cup), winner = m => m[2] > m[3] ? m[0] : m[1], mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
@@ -153,7 +153,7 @@
     c.beginPath(); c.moveTo(-28, -62); c.lineTo(28, -62); c.lineTo(23, 0); c.lineTo(-23, 0); c.closePath(); ink(c, '#f0b03c', 4); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-18, -54, 6, 46); c.beginPath(); for (const q of [-22, -8, 8, 22]) c.arc(q, -64, 11, Math.PI, 0); c.lineTo(30, -58); c.lineTo(-30, -58); c.closePath(); ink(c, '#fff8e8', 3.4); c.restore(); c.restore();
     for (const q of conf) { const y = (q[1] + t * q[2]) % 1 * H, X = q[0] * W + Math.sin(t * 2 + q[3]) * 16; c.save(); c.translate(X, y); c.rotate(t * 2 + q[3]); c.fillStyle = q[4]; c.fillRect(-5, -3, 10, 6 * Math.cos(t * 5 + q[3])); c.restore(); }
   };
-  $('b-fight').onclick = go(() => { const m = mine(), foe = m[0] === cup.me ? m[1] : m[0]; begin({ mode: 'cup', p1: cup.me, p2: foe, diff: CUP_LEVELS[cup.diff][cup.stage], stage: STAGE[cup.stage], boost: BOOST[cup.stage] }); });
+  $('b-fight').onclick = go(() => { const m = mine(), foe = m[0] === cup.me ? m[1] : m[0]; begin({ mode: 'cup', p1: cup.me, p2: foe, diff: CUP_LEVELS[cup.diff][cup.stage], stage: STAGE[cup.stage], boost: BOOST[cup.stage], place: PLACES[cup.stage] }); });
   $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(() => openCup());
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
