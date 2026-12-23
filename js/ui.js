@@ -114,9 +114,10 @@
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
   G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
+  const advice = f => Advice.text(f.took, k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`);
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
-    $('o-tip').textContent = G.o.mode === 'solo' && w === b ? habit(b.ch) : '';
+    $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
     const solo = G.o.mode === 'solo', next = solo ? Rematch.after(Rematch.restore(store.get('streak', null)), G.o.diff, w === a) : null, level = next && Rematch.level(next);
     if (solo) store.set('streak', next);
     $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff }); }); }
@@ -148,7 +149,7 @@
     const m = mine(), me = m[0] === cup.me ? 2 : 3; m[me] = a.wins; m[5 - me] = b.wins; for (const k of ['drunk', 'hits', 'broke']) cup.stats[k] += a.stats[k];
     if (won) { advance(); if (cup.champ === cup.me) { store.set('titles', store.get('titles', 0) + 1); saveCup(); honor.fight(true, { champ: true }); demo(); openChamp(); return; } }
     else { cup.out = true; cup.outAt = STAGE[cup.stage]; while (cup.champ === null) advance(); }
-    saveCup(); demo(); openCup();
+    const tip = won ? '' : advice(a); saveCup(); demo(); openCup(); if (tip) $('cup-tip').textContent = tip;
   };
   const openChamp = () => { const s = cup.stats, t = store.get('titles', 1); $('champ-p').textContent = `${who(cup.me).name}: 4 боя, 4 победы. Выпито бутылок: ${s.drunk}, попаданий: ${s.hits}, разбито посуды: ${s.broke}. Титулов всего: ${t}.`; show('champ'); Snd.play('cheer'); };
   const conf = Array.from({ length: 90 }, () => [Math.random(), Math.random(), .05 + Math.random() * .12, Math.random() * TAU, pick(['#f0b03c', '#c8323a', '#8fd3ee', '#fff3dc', '#5fb06a'])]);
@@ -170,7 +171,7 @@
   const league = leagueUI({ show, screen: () => cur, demo, begin, face });
   const honor = honorUI({ show });
   $('b-honor').onclick = go(honor.open); $('honor-back').onclick = go(() => show('menu'));
-  const night = nightUI({ show, begin, demo, face, select: openSelect });
+  const night = nightUI({ advice, show, begin, demo, face, select: openSelect });
   $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
   addEventListener('keydown', e => {

@@ -164,6 +164,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .touch #pause h2,.touch #over h2{font-size:clamp(28px,9dvh,46px);margin-bottom:10px}
 .touch #sum{font-size:14px;gap:2px 20px;margin-bottom:10px}
 .touch #sum b{font-size:15px}
+@media(orientation:landscape){.touch #over nav:has(#b-level[hidden]){grid-template-columns:repeat(3,1fr)}}
 .touch #champ>div{padding:6px 12px calc(var(--b) + 8px)}
 .touch #champ h2{font-size:clamp(30px,10dvh,60px)}
 .touch #champ p{font-size:13px;margin-top:6px;padding:4px 12px}
@@ -387,6 +388,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/game.js"></script>
 <script charset="utf-8" src="js/replay.js"></script>
 <script charset="utf-8" src="js/rematch.js"></script>
+<script charset="utf-8" src="js/advice.js"></script>
 <script charset="utf-8" src="js/binds.js"></script>
 <script charset="utf-8" src="js/binds-ui.js"></script>
 <script charset="utf-8" src="js/training.js"></script>

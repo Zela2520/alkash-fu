@@ -37,7 +37,7 @@ const KEYS = ['l', 'r', 'u', 'd', 'L', 'H', 'B', 'D', 'E', 'Q'];
 const nope = () => { const o = {}; for (const k of KEYS) o[k] = false; return o; };
 
 class Fighter {
-  constructor(ch, side, read) { this.ch = ch; this.side = side; this.read = read; this.wins = 0; this.grip = 1; this.proof = 1; this.stats = { drunk: 0, hits: 0, combo: 0, broke: 0, dmg: 0 }; this.reset(); }
+  constructor(ch, side, read) { this.ch = ch; this.side = side; this.read = read; this.wins = 0; this.grip = 1; this.proof = 1; this.took = {}; this.stats = { drunk: 0, hits: 0, combo: 0, broke: 0, dmg: 0 }; this.reset(); }
   reset() {
     Object.assign(this, {
       x: this.side ? 200 : -200, y: 0, vx: 0, vy: 0, dir: this.side ? -1 : 1, hp: this.ch.hp, ghost: this.ch.hp, stam: 100, bac: 0, item: null,

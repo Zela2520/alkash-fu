@@ -123,7 +123,7 @@ const G = {
   hurt(a, d, dmg, m, hx, hy, melee = false, dir = a.dir, slap = false) {
     if (d.st === 'fly' && d.jet) { d.jet.fuel -= 1.2; this.pop(d.x, d.y - 300, 'Сбит!', '#ff8a3a', 34); }
     a.combo = a.comboT > 0 ? a.combo + 1 : 1; a.comboT = 1.15; a.stats.combo = Math.max(a.stats.combo, a.combo); a.stats.hits++;
-    dmg *= .56 * Math.max(.45, 1 - (a.combo - 1) * .09) * d.armor(); a.stats.dmg += dmg; d.hp -= dmg; d.hurtT = .4; d.flash = .1;
+    dmg *= .56 * Math.max(.45, 1 - (a.combo - 1) * .09) * d.armor(); a.stats.dmg += dmg; d.hp -= dmg; const cause = m.cause || (m.puke ? 'puke' : m.weapon ? 'weapon' : m.low ? 'low' : m.heavy ? 'heavy' : 'light'); d.took[cause] = (d.took[cause] || 0) + dmg; d.hurtT = .4; d.flash = .1;
     const big = !!m.heavy, shock = a.ch.shock && melee && big && !m.weapon && a.zap <= 0 && d.hp > 0; Snd.play(big ? 'heavy' : 'hit'); this.stop = big ? .11 : .05; this.shake(big ? 13 : 4); if (big) this.hitFx = .8;
     this.part(big ? 'burst' : 'star', hx, hy, 0, 0, big ? '#ffcf4a' : '#fff3c4'); this.sparks(hx, hy, big ? 12 : 5, '#ffd98a');
     if (big) { this.part('tooth', d.x + d.dir * 12, d.y - 190, dir * rnd(60, 260), rnd(-520, -300), '#fff8e0'); if (!shock) this.pop(hx + rnd(-20, 20), hy - 50, pick(['Хрясь!', 'Бац!', 'Н-на!', 'Бдыщ!', 'Кий-я!']), '#ffcf4a', 42); if (Math.random() < .3) this.granny(pick(['Милицию вызову!', 'Так его, ирода!', 'Хулиганьё!', 'Ой, что делается!'])); if (Math.random() < .3) a.speak(pick(a.ch.lines)); }
@@ -165,7 +165,7 @@ const G = {
       f.line.d = d;
       const dir = f.dir, far = Math.max(0, dx - BODY - 6);
       this.impacts.push(() => {
-        this.hurt(f, d, 5, { y: -150, kb: 0, stun: .55 }, d.x, d.y - 150, true, dir);
+        this.hurt(f, d, 5, { y: -150, kb: 0, stun: .55, cause: 'hook' }, d.x, d.y - 150, true, dir);
         if (d.st === 'hit') { d.vx = -dir * far * 6.6; d.dir = -dir; }
         else if (d.st === 'air') d.vx = -dir * far * 1.6;
         this.pop(f.x, f.y - 290, pick(['Подсёк!', 'Клюёт!', 'Крупная!']), '#ffcf4a', 32);
@@ -254,7 +254,7 @@ const G = {
     this.stepItems(dt); this.stepPuke(dt);
     for (const c of this.clouds) {
       c.t += dt; c.x += c.dir * 270 * dt * Math.exp(-c.t * 1.5); const d = this.f[c.owner.side ? 0 : 1];
-      if (c.t < 1.1 && (c.hit -= dt) <= 0 && c.n < 4 && Math.abs(d.x - c.x) < 84 + c.t * 40 && d.inv <= 0 && d.y > -170 && d.st !== 'ko' && this.phase === 'fight') { c.hit = .2; c.n++; const k = d.st === 'block'; this.hurt(c.owner, d, 4.4 * c.owner.power(), { y: -170, kb: 60, stun: c.n === 4 ? .7 : .3, ...(k ? { stun: .1 } : {}) }, d.x, d.y - 190); if (c.n === 1) this.pop(d.x, d.y - 280, 'Перегар!', '#b9d44a', 38); }
+      if (c.t < 1.1 && (c.hit -= dt) <= 0 && c.n < 4 && Math.abs(d.x - c.x) < 84 + c.t * 40 && d.inv <= 0 && d.y > -170 && d.st !== 'ko' && this.phase === 'fight') { c.hit = .2; c.n++; const k = d.st === 'block'; this.hurt(c.owner, d, 4.4 * c.owner.power(), { y: -170, kb: 60, cause: 'breath', stun: c.n === 4 ? .7 : .3, ...(k ? { stun: .1 } : {}) }, d.x, d.y - 190); if (c.n === 1) this.pop(d.x, d.y - 280, 'Перегар!', '#b9d44a', 38); }
     }
     // Последний шаг целиком входит в раунд.
     if (this.phase === 'fight' && this.clock <= 0) {
@@ -289,7 +289,7 @@ const G = {
           const block = d.st === 'block' && Math.sign(own.x - d.x) === d.dir; i.owner = null;
           if (block && d.t < .16) { i.owner = d; i.vx *= -1.15; i.vy = -120; Snd.play('parry'); this.pop(i.x, i.y - 60, 'Возврат!', '#8fe0f2', 34); this.part('ring', i.x, i.y, 0, 0, '#bff2ff'); continue; }
           if (block) { d.useStam(24); d.vx = Math.sign(i.vx) * 200; Snd.play('block'); }
-          else { const dir = Math.sign(i.vx) || 1, o = own.dir; own.dir = dir; this.hurt(own, d, T.thr * own.ch.thr * own.power() * (own.botDmg || 1), { y: -150, kb: 380, up: -260, knock: T.thr > 16, heavy: T.thr > 13, stun: .45 }, i.x, i.y); own.dir = o; if (T.bleed) d.bleed = 2.6; }
+          else { const dir = Math.sign(i.vx) || 1, o = own.dir; own.dir = dir; this.hurt(own, d, T.thr * own.ch.thr * own.power() * (own.botDmg || 1), { y: -150, kb: 380, up: -260, cause: 'thrown', knock: T.thr > 16, heavy: T.thr > 13, stun: .45 }, i.x, i.y); own.dir = o; if (T.bleed) d.bleed = 2.6; }
           if (T.bottle || T.jar) { this.smashItem(i, own); continue; } i.vx *= -.2; i.vy = -260;
         }
       }
