@@ -10,6 +10,9 @@
   // --- настройки ---
   G.soft = store.get('soft', matchMedia('(prefers-reduced-motion: reduce)').matches); Snd.muted = store.get('mute', false);
   const labels = () => { for (const i of ['b-mute', 'b-pmute']) $(i).textContent = 'Звук: ' + (Snd.muted ? 'выключен' : 'включён'); for (const i of ['b-soft', 'b-psoft']) $(i).textContent = 'Пьяный экран: ' + (G.soft ? 'мягкий' : 'полный'); };
+  Rumble.on = store.get('rumble', !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const shiver = () => { $('b-rumble').hidden = !Rumble.able(); $('b-rumble').textContent = 'Вибрация: ' + (Rumble.on ? 'включена' : 'выключена'); };
+  $('b-rumble').onclick = () => { Rumble.on = !Rumble.on; store.set('rumble', Rumble.on); shiver(); if (Rumble.on) Rumble.send(0, 'heavy'); };
   const yard = () => { $('b-season').textContent = 'Двор: ' + Season.NAMES[Season.valid(store.get('season', 'auto'))]; $('tagline').textContent = `Двор, ${Season.NAMES[Stage.season]}, получка.`; };
   $('b-season').onclick = () => { store.set('season', Season.next(store.get('season', 'auto'))); G.dress(); yard(); };
   const mute = () => { Snd.setMuted(!Snd.muted); store.set('mute', Snd.muted); labels(); };
@@ -63,7 +66,7 @@
   // --- переходы ---
   const go = f => () => { Snd.init(); Snd.play('ok'); f(); };
   $('b-online').onclick = go(() => online.home());
-  $('b-settings').onclick = go(() => show('settings'));
+  $('b-settings').onclick = go(() => { shiver(); show('settings'); });
   $('settings-back').onclick = go(() => show('menu'));
   $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => { if (cup) openCup(); else openSelect('cup'); }); $('b-duo').onclick = go(() => openSelect('duo'));
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
@@ -260,6 +263,7 @@
   const loop = now => {
     requestAnimationFrame(loop); Pads.poll(); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
     if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); } acc -= DT; } }
+    Rumble.step(G);
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;
     if ((!cur || cur === 'spectate') && G.o.mode === 'online') showRates(now);
