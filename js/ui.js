@@ -43,6 +43,7 @@
     + T('Удары зависят от положения', [['Стоя: серия из трёх', k('J J J')], ['На ходу: прямой ногой', k('D') + ' + ' + k('J')], ['Сидя: подсечка', k('S') + ' + ' + k('J')], ['В прыжке: удар ногой', k('W') + ' ' + k('J')], ['Стоя: вертушка', k('K')], ['На ходу: двойная ладонь', k('D') + ' + ' + k('K')], ['Апперкот с подскоком', k('W') + ' + ' + k('K')], ['В прыжке: пике ногой', k('W') + ' ' + k('K')], ['Сидя и от 0,8‰: перегар', k('S') + ' + ' + k('K')], ['Блок точно под удар', 'урона нет совсем'], ['Блок чуть раньше', 'урона почти нет']])
     + T('Приколы новых бойцов', [['Лёха Семечка', 'держи ' + k('S') + ' — лечится'], ['Дед Захар', k('I') + ' — кинуть клюку, вернётся сама'], ['Вован Электрик', k('K') + ' без оружия — удар током'], ['Кузьмич Рыбак', k('I') + ' без предмета — спиннинг']])
     + T('Пердоранец', [['Надеть, когда лежит рядом', k('I')], ['Лететь, пока есть пар', 'держи ' + k('W')], ['Плюнуть рвотой вниз', k('J') + ' в полёте'], ['Залп посильнее', k('K') + ' в полёте'], ['Приземлиться', 'отпусти ' + k('W')], ['Игрок 2', k('↑') + ' и ' + k('[ ]')], ['Защита от рвоты', 'блок или уворот'], ['Сбить летуна', 'прыжок с ударом, ' + k('W') + ' + ' + k('K') + ', бросок']])
+    + T('Геймпад', [['Ходить, присесть', 'стик или крестовина'], ['Прыжок', k('A')], ['Лёгкий и сильный удар', k('X Y')], ['Уворот', k('B')], ['Блок, держать', k('RT') + ' или ' + k('LT')], ['Поднять или бросить', k('LB')], ['Выпить', k('RB')], ['Пауза', k('Menu')], ['Вдвоём с одним геймпадом', 'он у игрока 2']])
     + helpRest();
   const helpRest = () => T('Моча вместо бухла', [['Пьёшь редко', 'риска нет'], ['Пьёшь подряд', 'риск растёт до 60%'], ['Подождать 13 секунд', 'минус одна бутылка'], ['Где смотреть риск', 'жёлтая полоска под здоровьем'], ['Отравился', '5 секунд: медленнее, −8 здоровья'], ['Противоядие', 'рассол, он всегда честный']])
     + T('Что в бутылках', [['Пиво', '+0,45‰, выносливость'], ['Портвейн', '+0,8‰, скорость'], ['Водка', '+1,1‰, урон'], ['Самогон', '+1,6‰, крепкая шкура'], ['Рассол', '−2,2‰, трезвит'], ['От 1‰', 'задержка рук, икота'], ['От 1,6‰', 'пьяный мастер: сам уворачивается'], ['От 3‰', 'путает лево и право'], ['От 4‰', 'приходит белочка'], ['От 5‰', 'падает спать']]);
@@ -81,7 +82,8 @@
     const ok = Training.wait > 0; $('coach').classList.toggle('ok', ok);
     $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.LESSONS.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
     $('coach-t').textContent = ok ? 'Засчитано!' : l.name;
-    $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, '<kbd>$1</kbd>');
+    const pad = { A: 'l', D: 'r', S: 'd', J: 'L', K: 'H', L: 'D', Shift: 'B', I: 'E', U: 'Q' };
+    $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || x}</kbd>`);
   }
   const train = () => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0); };
   Training.onStep = paintCoach; Training.onDone = () => { demo(); show('trained'); };
@@ -191,6 +193,20 @@
   addEventListener('blur', () => { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
+  // --- геймпад: в меню ходит как клавиатура ---
+  addEventListener('keydown', e => { if (e.isTrusted) Pads.set(false); }, true);
+  addEventListener('pointerdown', () => Pads.set(false), true);
+  Pads.onMode = () => { document.body.classList.toggle('pad', Pads.on); paintCoach(); }; // после мыши браузер сам фокус не подсветит
+  Pads.onPress = k => {
+    const key = code => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true })), dialog = $('lg-dialog').open && $('lg-dialog');
+    if (dialog) { const b = [...dialog.querySelectorAll('button')], i = b.indexOf(document.activeElement); if (k === 'ok') (b[i] || b[0]).click(); else if (k === 'back') b[0].click(); else if (['left', 'right'].includes(k)) b[(i + 1) % b.length].focus(); return; }
+    if (!cur) { if (k === 'pause') pause(); if (k === 'skip' && Training.active) Training.skip(); return; }
+    if (k === 'pause') { if (cur === 'pause') resume(); return; }
+    if (k === 'back') return key('Escape');
+    if (k === 'ok') { const e = document.activeElement; if ($(cur).contains(e)) e.click(); return; }
+    if (k !== 'skip') key('Arrow' + k[0].toUpperCase() + k.slice(1));
+  };
+
   // --- цикл ---
   G.init($('out'), $('hud')); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
@@ -240,7 +256,7 @@
     sample = now; rendered = 0; packets = G.netFrames;
   }
   const loop = now => {
-    requestAnimationFrame(loop); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
+    requestAnimationFrame(loop); Pads.poll(); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
     if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); } acc -= DT; } }
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;
