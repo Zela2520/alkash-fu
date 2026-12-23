@@ -114,26 +114,29 @@ function layer(half, paint) {
 function seeded(s) { return () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296); }
 
 const Stage = {
-  build() {
+  build(season = 'autumn') {
+    this.season = season; const look = this.look = Season.LOOK[season], winter = season === 'winter';
     this.sky = layer(1200, (c, h) => {
       const g = c.createLinearGradient(0, LTOP, 0, 540);
-      g.addColorStop(0, '#2b1c44'); g.addColorStop(.42, '#6d3460'); g.addColorStop(.7, '#c65a5a'); g.addColorStop(.9, '#f2995c'); g.addColorStop(1, '#ffc77d');
+      [0, .42, .7, .9, 1].forEach((at, i) => g.addColorStop(at, look.sky[i]));
       c.fillStyle = g; c.fillRect(-h, LTOP, h * 2, LH);
-      const s = c.createRadialGradient(230, 430, 10, 230, 430, 420); s.addColorStop(0, 'rgba(255,236,170,.95)'); s.addColorStop(.16, 'rgba(255,206,130,.6)'); s.addColorStop(1, 'rgba(255,170,110,0)');
+      const s = c.createRadialGradient(230, 430, 10, 230, 430, 420); s.addColorStop(0, `rgba(${look.sun[0]},.95)`); s.addColorStop(.16, `rgba(${look.sun[1]},.6)`); s.addColorStop(1, `rgba(${look.sun[2]},0)`);
       c.fillStyle = s; c.fillRect(-h, LTOP, h * 2, LH);
       const r = seeded(7);
       for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(255,236,214,${.25 + r() * .5})`; ell(c, -h + r() * h * 2, LTOP + r() * 260, 1.4, 1.4); c.fill(); }
-      for (const [x, y, w, col] of [[-640, 120, 300, '#8e4468'], [-120, 40, 380, '#5c2f58'], [420, 170, 340, '#d9705f'], [760, 60, 260, '#6a355e'], [60, 260, 260, '#ee9166'], [-880, 280, 280, '#c9605f']]) {
-        c.fillStyle = col; c.globalAlpha = .62; c.beginPath(); c.moveTo(x - w, y);
+      for (const [i, [x, y, w]] of [[-640, 120, 300], [-120, 40, 380], [420, 170, 340], [760, 60, 260], [60, 260, 260], [-880, 280, 280]].entries()) {
+        c.fillStyle = look.clouds[i]; c.globalAlpha = .62; c.beginPath(); c.moveTo(x - w, y);
         c.bezierCurveTo(x - w * .6, y - 26, x - w * .3, y - 34, x, y - 22); c.bezierCurveTo(x + w * .3, y - 44, x + w * .6, y - 12, x + w, y); c.quadraticCurveTo(x, y + 20, x - w, y); c.fill();
       }
       c.globalAlpha = 1;
     });
     this.far = layer(1200, (c) => {
       const r = seeded(21);
-      for (const [x, w, top, col, lit] of [[-1100, 260, 150, '#8a4562', .3], [-760, 190, 60, '#7c3d5e', .4], [-500, 280, 190, '#8a4562', .35], [-150, 150, 40, '#7c3d5e', .42], [60, 330, 250, '#96506a', .3], [470, 160, 90, '#7c3d5e', .4], [690, 290, 200, '#8a4562', .35], [1040, 180, 80, '#7c3d5e', .4]]) {
+      for (const [x, w, top, tone, lit] of [[-1100, 260, 150, 0, .3], [-760, 190, 60, 1, .4], [-500, 280, 190, 0, .35], [-150, 150, 40, 1, .42], [60, 330, 250, 2, .3], [470, 160, 90, 1, .4], [690, 290, 200, 0, .35], [1040, 180, 80, 1, .4]]) {
+        const col = look.far[tone];
         c.fillStyle = col; c.fillRect(x, top, w, 400); c.fillStyle = 'rgba(40,16,52,.24)'; c.fillRect(x, top, w * .3, 400);
         c.fillStyle = col; c.fillRect(x + w * .3, top - 16, 26, 18); c.fillRect(x + w * .6, top - 34, 3, 36);
+        if (winter) { c.fillStyle = '#c9d3ec'; c.fillRect(x - 2, top - 5, w + 4, 9); }
         for (let y = top + 16; y < 520; y += 26) for (let i = x + 12; i < x + w - 14; i += 22) { c.fillStyle = r() < lit ? pickR(r, ['#ffd27a', '#ffe6a8', '#f2a45c']) : 'rgba(46,20,56,.55)'; c.fillRect(i, y, 11, 13); }
       }
       // трубы котельной
@@ -142,24 +145,24 @@ const Stage = {
     });
     this.near = layer(1250, (c, h) => this.paintNear(c, h));
     this.fore = layer(1500, (c, h) => {
-      const r = seeded(5); c.fillStyle = '#1b0f22';
+      const r = seeded(5); c.fillStyle = look.bush;
       for (let i = 0; i < 150; i++) { const x = -h + r() * h * 2, k = 26 + r() * 46; if (Math.abs(x) < 620 && r() < .72) continue; c.beginPath(); c.moveTo(x - 5, 790); c.quadraticCurveTo(x, 760 - k * .4, x + (r() - .5) * 46, 742 - k); c.quadraticCurveTo(x + 7, 762 - k * .3, x + 6, 790); c.fill(); }
     });
-    this.leaves = Array.from({ length: 26 }, () => ({ x: rnd(-1000, 1000), y: rnd(-200, 600), s: rnd(3, 6), p: rnd(TAU), v: rnd(28, 60), c: pick(['#e59a35', '#d2622e', '#efc04a']) }));
+    this.leaves = Array.from({ length: look.falling }, () => ({ x: rnd(-1250, 1250), y: rnd(-200, 600), s: rnd(3, 6), p: rnd(TAU), v: rnd(28, 60), c: pick(look.fall) }));
     this.granny = { say: '', t: 0 };
   },
 
   paintNear(c, h) {
-    const r = seeded(99);
+    const r = seeded(99), look = this.look, winter = this.season === 'winter', snow = (...a) => winter && Season.snow(c, ...a);
     /* --- хрущёвка слева --- */
     const bx = -1250, bw = 900, base = 524, top = -40;
     c.fillStyle = '#b98a72'; c.fillRect(bx, top, bw, base - top);
     c.strokeStyle = 'rgba(90,44,60,.4)'; c.lineWidth = 2.4;
     for (let y = top + 110; y < base; y += 112) { c.beginPath(); c.moveTo(bx, y); c.lineTo(bx + bw, y); c.stroke(); }
     for (let x = bx + 90; x < bx + bw; x += 150) { c.beginPath(); c.moveTo(x, top); c.lineTo(x, base); c.stroke(); }
-    const sh = c.createLinearGradient(bx + bw, 0, bx, 0); sh.addColorStop(0, 'rgba(255,170,100,.32)'); sh.addColorStop(.25, 'rgba(120,50,80,.2)'); sh.addColorStop(1, 'rgba(48,20,60,.62)');
+    const sh = c.createLinearGradient(bx + bw, 0, bx, 0); [0, .25, 1].forEach((at, i) => sh.addColorStop(at, look.house[i]));
     c.fillStyle = sh; c.fillRect(bx, top, bw, base - top);
-    c.fillStyle = '#4b2740'; c.fillRect(bx - 10, top - 16, bw + 24, 18);
+    c.fillStyle = '#4b2740'; c.fillRect(bx - 10, top - 16, bw + 24, 18); snow(13, [bx - 10, top - 16], [bx + bw + 14, top - 16]);
     for (const x of [-1000, -760, -520]) { c.fillStyle = '#4b2740'; c.fillRect(x, top - 52, 3, 40); c.fillRect(x - 16, top - 48, 34, 3); c.fillRect(x - 11, top - 38, 24, 3); }
     this.tv = [];
     let n = 0;
@@ -175,14 +178,14 @@ const Stage = {
       if (n % 5 === 2 && y < 330) { // балкон
         const col2 = ['#6f8b7a', '#a5604a', '#77809a'][n % 3];
         c.fillStyle = col2; c.fillRect(x - 16, y + 38, 84, 46); c.fillStyle = 'rgba(40,16,46,.32)'; for (let i = 0; i < 7; i++) c.fillRect(x - 12 + i * 12, y + 40, 4, 42);
-        c.strokeStyle = '#3c2036'; c.lineWidth = 3; c.strokeRect(x - 16, y + 38, 84, 46);
+        c.strokeStyle = '#3c2036'; c.lineWidth = 3; c.strokeRect(x - 16, y + 38, 84, 46); snow(6, [x - 16, y + 38], [x + 68, y + 38]);
         c.strokeStyle = '#e9dcc8'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 14, y + 14); c.lineTo(x + 66, y + 18); c.stroke();
         for (const [dx, w, k] of [[-10, 15, '#e8e4dc'], [8, 12, '#4f79b0'], [48, 14, '#c94a52']]) { c.fillStyle = k; c.fillRect(x + dx, y + 15, w, 21); }
         if (n % 2) { ell(c, x + 82, y + 26, 15, 15); c.fillStyle = '#d9d2c8'; c.fill(); c.strokeStyle = '#6a5162'; c.lineWidth = 2; c.stroke(); } // тарелка
       }
     }
     // подъезд
-    c.fillStyle = '#7b4c48'; c.fillRect(-786, 366, 172, 160); c.fillStyle = '#4b2740'; c.fillRect(-800, 352, 200, 18);
+    c.fillStyle = '#7b4c48'; c.fillRect(-786, 366, 172, 160); c.fillStyle = '#4b2740'; c.fillRect(-800, 352, 200, 18); snow(11, [-800, 352], [-600, 352]);
     c.fillStyle = '#45504f'; c.fillRect(-748, 396, 96, 130); c.strokeStyle = '#231320'; c.lineWidth = 3; c.strokeRect(-748, 396, 96, 130); c.beginPath(); c.moveTo(-700, 396); c.lineTo(-700, 526); c.stroke();
     c.fillStyle = '#e9d9b8'; for (const [x, y, a] of [[-738, 430, -.05], [-732, 456, .06], [-690, 440, .03]]) { c.save(); c.translate(x, y); c.rotate(a); c.fillRect(0, 0, 26, 19); c.fillStyle = '#8b6a6a'; c.fillRect(3, 4, 19, 2); c.fillRect(3, 9, 15, 2); c.fillStyle = '#e9d9b8'; c.restore(); }
     c.fillStyle = '#ead9c2'; c.font = '17px ' + DISPLAY; c.textAlign = 'center'; c.fillText('Подъезд 3', -700, 386);
@@ -197,7 +200,7 @@ const Stage = {
     gar.forEach(([col, txt], i) => {
       const x = -300 + i * 152;
       c.fillStyle = shade(col, .7); c.beginPath(); c.moveTo(x - 4, 404); c.lineTo(x + 76, 384); c.lineTo(x + 156, 404); c.lineTo(x + 152, 526); c.lineTo(x, 526); c.fill();
-      c.fillStyle = col; c.fillRect(x + 12, 416, 128, 110); c.strokeStyle = '#2b1626'; c.lineWidth = 3; c.strokeRect(x + 12, 416, 128, 110); c.beginPath(); c.moveTo(x + 76, 416); c.lineTo(x + 76, 526); c.moveTo(x - 4, 404); c.lineTo(x + 76, 384); c.lineTo(x + 156, 404); c.stroke();
+      c.fillStyle = col; c.fillRect(x + 12, 416, 128, 110); c.strokeStyle = '#2b1626'; c.lineWidth = 3; c.strokeRect(x + 12, 416, 128, 110); c.beginPath(); c.moveTo(x + 76, 416); c.lineTo(x + 76, 526); c.moveTo(x - 4, 404); c.lineTo(x + 76, 384); c.lineTo(x + 156, 404); c.stroke(); snow(9, [x - 4, 404], [x + 76, 384], [x + 156, 404]);
       for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(150,72,34,${.2 + r() * .35})`; const a = x + 14 + r() * 120; c.fillRect(a, 470 + r() * 30, 2 + r() * 5, 20 + r() * 26); }
       c.fillStyle = '#2b1626'; c.fillRect(x + 68, 466, 16, 12);
       if (txt) { c.font = '17px ' + DISPLAY; c.fillStyle = 'rgba(240,226,200,.8)'; c.fillText(txt, x + 76, 446); }
@@ -210,10 +213,10 @@ const Stage = {
     for (const y of [424, 468]) for (let x = 452; x < 608; x += 13) { if (r() < .12) continue; c.fillStyle = goods[r() * 6 | 0]; const k = 18 + r() * 12; c.fillRect(x, y - k, 9, k); c.fillRect(x + 3, y - k - 6, 3, 7); }
     c.strokeStyle = '#1f2f40'; c.lineWidth = 4; c.strokeRect(446, 384, 170, 86); c.lineWidth = 2; for (let x = 462; x < 612; x += 17) { c.beginPath(); c.moveTo(x, 384); c.lineTo(x, 470); c.stroke(); }
     c.fillStyle = '#2c4a5c'; c.fillRect(634, 386, 58, 140); c.strokeRect(634, 386, 58, 140); c.fillStyle = '#e9d9b8'; c.fillRect(642, 420, 42, 26); c.fillStyle = '#7a2a3a'; c.font = '11px ' + DISPLAY; c.fillText('В долг', 663, 431); c.fillText('не даём', 663, 442);
-    c.fillStyle = '#b5363e'; c.beginPath(); c.moveTo(404, 336); c.lineTo(726, 336); c.lineTo(714, 292); c.lineTo(416, 292); c.fill(); c.strokeStyle = '#3a1226'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#b5363e'; c.beginPath(); c.moveTo(404, 336); c.lineTo(726, 336); c.lineTo(714, 292); c.lineTo(416, 292); c.fill(); c.strokeStyle = '#3a1226'; c.lineWidth = 3; c.stroke(); snow(12, [416, 292], [714, 292]);
 
     // бетонный забор справа
-    for (let x = 740; x < 1250; x += 128) { c.fillStyle = '#a08a8c'; c.fillRect(x, 392, 122, 134); c.fillStyle = 'rgba(50,20,60,.3)'; c.fillRect(x, 392, 122, 8); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const X = x + 16 + i * 30, Y = 416 + j * 28; c.fillStyle = 'rgba(255,214,180,.35)'; c.beginPath(); c.moveTo(X, Y + 11); c.lineTo(X + 13, Y); c.lineTo(X + 26, Y + 11); c.fill(); c.fillStyle = 'rgba(60,24,66,.35)'; c.beginPath(); c.moveTo(X, Y + 11); c.lineTo(X + 13, Y + 22); c.lineTo(X + 26, Y + 11); c.fill(); } }
+    for (let x = 740; x < 1250; x += 128) { c.fillStyle = '#a08a8c'; c.fillRect(x, 392, 122, 134); c.fillStyle = 'rgba(50,20,60,.3)'; c.fillRect(x, 392, 122, 8); snow(8, [x, 392], [x + 122, 392]); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const X = x + 16 + i * 30, Y = 416 + j * 28; c.fillStyle = 'rgba(255,214,180,.35)'; c.beginPath(); c.moveTo(X, Y + 11); c.lineTo(X + 13, Y); c.lineTo(X + 26, Y + 11); c.fill(); c.fillStyle = 'rgba(60,24,66,.35)'; c.beginPath(); c.moveTo(X, Y + 11); c.lineTo(X + 13, Y + 22); c.lineTo(X + 26, Y + 11); c.fill(); } }
     c.save(); c.translate(900, 478); c.rotate(-.05); c.font = '30px ' + DISPLAY; c.fillStyle = 'rgba(80,40,90,.75)'; c.fillText('КУНГ-ФУ СИЛА', 0, 0); c.restore();
 
     /* --- берёза и осина --- */
@@ -222,37 +225,41 @@ const Stage = {
       c.strokeStyle = col; c.lineWidth = 21 * k; c.stroke();
       c.strokeStyle = '#3a2030'; c.lineWidth = 3.4; for (let y = 200; y < 530; y += 27) { c.beginPath(); c.moveTo(x - 9 + r() * 5, y); c.lineTo(x + r() * 6, y + 3); c.stroke(); }
       for (const [dx, y, ex, ey] of [[0, 260, -70, 150], [2, 220, 80, 110], [4, 180, -40, 60], [2, 300, 74, 222]]) { c.strokeStyle = '#4a2c3a'; c.lineWidth = 7; c.beginPath(); c.moveTo(x + dx, y); c.quadraticCurveTo(x + ex * .5, ey + 40, x + ex, ey); c.stroke(); }
+      if (winter) return Season.twigs(c, x, leaf, r);
       for (let i = 0; i < 230; i++) { const a = r() * TAU, d = Math.sqrt(r()); c.fillStyle = leaf[r() * leaf.length | 0]; c.globalAlpha = .92; ell(c, x + Math.cos(a) * d * 128, 120 + Math.sin(a) * d * 122, 7 + r() * 8, 5 + r() * 5, r() * 3); c.fill(); }
       c.globalAlpha = 1;
     };
-    tree(-318, '#dcd0c6', ['#d2622e', '#e59a35', '#b8472c', '#efb04a'], .9);
-    tree(830, '#dcd0c6', ['#e59a35', '#efc04a', '#c9702e', '#d98a2c'], 1);
+    tree(-318, '#dcd0c6', look.crowns[0], .9);
+    tree(830, '#dcd0c6', look.crowns[1], 1);
 
     /* --- земля --- */
-    let g = c.createLinearGradient(0, 520, 0, 790); g.addColorStop(0, '#7d5560'); g.addColorStop(.25, '#694655'); g.addColorStop(1, '#3a2338');
+    let g = c.createLinearGradient(0, 520, 0, 790); [0, .25, 1].forEach((at, i) => g.addColorStop(at, look.ground[i]));
     c.fillStyle = g; c.fillRect(-h, 520, h * 2, 300);
-    c.fillStyle = '#75683f'; c.beginPath(); c.moveTo(-h, 518); for (let x = -h; x <= h; x += 26) c.lineTo(x, 516 - r() * 9); c.lineTo(h, 540); c.lineTo(-h, 540); c.fill();
-    c.fillStyle = '#b39a94'; c.fillRect(-h, 538, h * 2, 9); c.fillStyle = '#4b2c40'; c.fillRect(-h, 547, h * 2, 5);
-    for (let i = 0; i < 260; i++) { c.fillStyle = r() < .5 ? 'rgba(255,200,170,.1)' : 'rgba(30,10,34,.18)'; ell(c, -h + r() * h * 2, 560 + r() * 210, 3 + r() * 20, 1 + r() * 2.6); c.fill(); }
+    c.fillStyle = look.grass; c.beginPath(); c.moveTo(-h, 518); for (let x = -h; x <= h; x += 26) c.lineTo(x, 516 - r() * 9); c.lineTo(h, 540); c.lineTo(-h, 540); c.fill();
+    c.fillStyle = look.curb; c.fillRect(-h, 538, h * 2, 9); c.fillStyle = '#4b2c40'; c.fillRect(-h, 547, h * 2, 5);
+    for (let i = 0; i < 260; i++) { c.fillStyle = look.specks[r() < .5 ? 0 : 1]; ell(c, -h + r() * h * 2, 560 + r() * 210, 3 + r() * 20, 1 + r() * 2.6); c.fill(); }
     c.strokeStyle = 'rgba(34,14,34,.5)'; c.lineWidth = 2.4;
     for (let i = 0; i < 15; i++) { let x = -h + r() * h * 2, y = 566 + r() * 90; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += 14 + r() * 28; y += (r() - .4) * 18; c.lineTo(x, y); } c.stroke(); }
     for (const [x, y, w, k] of [[-560, 648, 170, 20], [90, 668, 220, 25], [640, 640, 150, 17], [-60, 572, 90, 7], [980, 690, 160, 22], [-980, 690, 190, 24]]) {
-      const q = c.createLinearGradient(0, y - k, 0, y + k); q.addColorStop(0, '#f0a06a'); q.addColorStop(.6, '#b8586a'); q.addColorStop(1, '#5a3058');
+      const q = c.createLinearGradient(0, y - k, 0, y + k); [0, .6, 1].forEach((at, i) => q.addColorStop(at, look.puddle[i]));
       c.beginPath(); c.moveTo(x - w, y); c.bezierCurveTo(x - w * .8, y - k * 1.4, x - w * .1, y - k * .8, x + w * .3, y - k); c.bezierCurveTo(x + w * 1.1, y - k * .9, x + w * 1.1, y + k * .8, x + w * .4, y + k); c.bezierCurveTo(x - w * .2, y + k * .7, x - w * .9, y + k * 1.1, x - w, y); c.fillStyle = q; c.fill(); c.strokeStyle = 'rgba(40,16,40,.55)'; c.lineWidth = 3; c.stroke();
-      c.fillStyle = 'rgba(255,236,200,.5)'; ell(c, x + w * .2, y - k * .35, w * .3, 1.8); c.fill();
+      c.fillStyle = look.shine; ell(c, x + w * .2, y - k * .35, w * .3, 1.8); c.fill();
     }
-    for (let i = 0; i < 120; i++) { c.fillStyle = ['#d98a2c', '#c9602e', '#e8b23a', '#8a4a2e'][r() * 4 | 0]; ell(c, -h + r() * h * 2, 550 + r() * 200, 6, 3, r() * 3); c.fill(); }
+    for (let i = 0; i < 120; i++) { c.fillStyle = look.litter[r() * look.litter.length | 0]; ell(c, -h + r() * h * 2, 550 + r() * 200, 6, 3, r() * 3); c.fill(); }
+
+    if (winter) Season.tree(c, ...Season.TREE);
 
     /* --- лавочка --- */
     c.strokeStyle = '#231320'; c.lineWidth = 3;
     for (const [x, y, w, k] of [[-566, 486, 220, 11], [-566, 466, 220, 11], [-572, 512, 232, 12]]) { c.beginPath(); c.rect(x, y, w, k); ink(c, '#8a9a5a', 3); }
     for (const x of [-548, -372]) { c.beginPath(); c.rect(x, 524, 13, 34); ink(c, '#4d3b48', 3); }
+    snow(7, [-566, 466], [-346, 466]);
     // мусорные баки
-    for (const [x, col] of [[250, '#4f6b54'], [322, '#5a5f7a']]) { c.beginPath(); c.moveTo(x, 470); c.lineTo(x + 66, 470); c.lineTo(x + 59, 552); c.lineTo(x + 7, 552); c.closePath(); ink(c, col, 3.4); c.fillStyle = 'rgba(30,10,34,.35)'; c.fillRect(x + 6, 480, 16, 66); c.beginPath(); c.roundRect(x - 5, 460, 76, 13, 4); ink(c, shade(col, 1.15), 3); }
+    for (const [x, col] of [[250, '#4f6b54'], [322, '#5a5f7a']]) { c.beginPath(); c.moveTo(x, 470); c.lineTo(x + 66, 470); c.lineTo(x + 59, 552); c.lineTo(x + 7, 552); c.closePath(); ink(c, col, 3.4); c.fillStyle = 'rgba(30,10,34,.35)'; c.fillRect(x + 6, 480, 16, 66); c.beginPath(); c.roundRect(x - 5, 460, 76, 13, 4); ink(c, shade(col, 1.15), 3); snow(9, [x - 4, 460], [x + 70, 460]); }
     c.beginPath(); c.moveTo(306, 552); c.quadraticCurveTo(292, 520, 312, 512); c.quadraticCurveTo(340, 516, 336, 552); c.closePath(); ink(c, '#2f2537', 3);
     // фонарь
     c.strokeStyle = '#231320'; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); c.moveTo(196, 556); c.lineTo(196, 130); c.quadraticCurveTo(196, 88, 142, 88); c.stroke(); c.strokeStyle = '#6a5f74'; c.lineWidth = 9; c.stroke();
-    c.beginPath(); c.moveTo(104, 98); c.lineTo(114, 78); c.lineTo(150, 78); c.lineTo(156, 98); c.closePath(); ink(c, '#4d4258', 3);
+    c.beginPath(); c.moveTo(104, 98); c.lineTo(114, 78); c.lineTo(150, 78); c.lineTo(156, 98); c.closePath(); ink(c, '#4d4258', 3); snow(6, [112, 78], [152, 78]);
     c.save(); c.translate(197, 400); c.rotate(.04); c.fillStyle = '#efe4cd'; c.fillRect(-20, -28, 40, 52); c.fillStyle = '#7a2a3a'; c.font = '9px ' + DISPLAY; c.fillText('Выведу из', 0, -15); c.fillText('запоя', 0, -5); c.fillStyle = '#5b4a58'; for (let i = 0; i < 5; i++) c.fillRect(-18 + i * 7.6, 7, 5, 17); c.restore();
   },
 
@@ -278,6 +285,7 @@ const Stage = {
     ell(c, 32, 382, 19, 13); ink(c, '#d9843a', 2.6); ell(c, 50, 369, 11, 10); ink(c, '#d9843a', 2.6);
     c.beginPath(); c.moveTo(41, 363); c.lineTo(42, 351); c.lineTo(49, 359); c.moveTo(52, 359); c.lineTo(59, 351); c.lineTo(59, 364); ink(c, '#d9843a', 2.4);
     c.fillStyle = '#e9f28a'; if (Math.sin(t * .9) < .97) { ell(c, 47, 368, 2.2, 2.6); c.fill(); ell(c, 55, 368, 2.2, 2.6); c.fill(); }
+    if (this.season === 'winter') Season.lights(c, t);
     this.drawGranny(c, t, dt);
   },
   drawGranny(c, t, dt) {
@@ -306,8 +314,10 @@ const Stage = {
     c.fillStyle = q; c.beginPath(); c.moveTo(108, 98); c.lineTo(154, 98); c.lineTo(400, 660); c.lineTo(-150, 660); c.fill();
     const s = c.createRadialGradient(130, 100, 2, 130, 100, 90); s.addColorStop(0, `rgba(255,236,180,${.95 * fl})`); s.addColorStop(1, 'rgba(255,170,80,0)'); c.fillStyle = s; c.fillRect(30, 0, 200, 200);
     c.globalCompositeOperation = 'source-over';
+    const snowy = this.season === 'winter';
     for (const l of this.leaves) {
-      l.y += l.v * dt; l.x += Math.sin(t * 1.4 + l.p) * 34 * dt - 14 * dt; if (l.y > 700) { l.y = -230; l.x = rnd(-1000, 1000); }
+      l.y += l.v * dt; l.x += Math.sin(t * 1.4 + l.p) * 34 * dt - 14 * dt; if (l.y > 700) { l.y = -230; l.x = rnd(-1250, 1250); } if (l.x < -1250) l.x += 2500;
+      if (snowy) { ell(c, l.x, l.y, l.s * .75, l.s * .75); c.fillStyle = l.c; c.fill(); continue; }
       c.fillStyle = l.c; c.beginPath(); c.ellipse(l.x, l.y, l.s * 1.5, l.s * Math.abs(Math.cos(t * 2 + l.p)) + .6, t + l.p, 0, TAU); c.fill();
     }
     c.restore();
