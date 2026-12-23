@@ -50,8 +50,27 @@
 #room-code{display:block;letter-spacing:.07em;color:var(--gold);font:clamp(20px,4vw,29px) "Russo One",sans-serif}
 #room-url{font-size:13px;padding:7px;margin:8px 0}
 #ping,.strap span{color:#a7e4c4}
-#net-hud{position:fixed;top:calc(var(--top,0px) + var(--u)*100px);left:50%;transform:translateX(-50%);pointer-events:none;background:#1d1118cf;border-radius:12px;padding:2px 9px;color:#b1ebc4;font:600 13px Rubik,sans-serif}
-.touch #net-hud{top:calc(var(--top) + var(--u)*94px + 46px)}
+#net-hud{position:fixed;z-index:3;top:calc(var(--top,0px) + var(--u)*100px);left:50%;transform:translateX(-50%);--signal:#dcc3bd;font:600 13px/1.3 Rubik,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;width:max-content;max-width:96vw}
+#net-hud[data-grade=good]{--signal:#99edb8}
+#net-hud[data-grade=fair]{--signal:var(--gold)}
+#net-hud:is([data-grade=bad],[data-grade=down]){--signal:#ff9288}
+#net-toggle{display:flex;max-width:100%;text-align:center;white-space:normal;align-items:center;gap:7px;min-height:26px;margin:auto;border:1px solid #fff2;background:#1d1118e8;border-radius:16px;padding:3px 10px;color:var(--cream);font:inherit}
+#net-toggle:is(:focus-visible,:hover){border-color:var(--signal)}
+#net-toggle i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--signal)}
+.net-arrow,#net-grade{color:var(--signal)}
+#net-toggle[aria-expanded=true] .net-arrow{transform:rotate(180deg)}
+#net-details{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);width:min(324px,94vw);padding:10px 12px;border-radius:10px;background:#231324f5;box-shadow:0 3px 0 #160e16;white-space:normal;pointer-events:none}
+#net-details>div:first-child,#net-details dl{display:flex;justify-content:space-between;gap:5px}
+#net-details dl{margin:8px 0;padding:7px 0;border-block:1px solid #fff2}
+#net-details dd{margin:2px 0 0;font-size:15px}
+#net-route,#net-details dt,#net-tip{font-size:12px;font-weight:400;color:#f3dccd}
+.touch #net-hud{font-size:11px}
+.touch[data-cur=fight] #net-hud{top:calc(var(--top) + var(--u)*94px + 46px)}
+@media(orientation:portrait){
+ .touch[data-cur=fight] #net-hud{top:calc(var(--top) + var(--u)*100px)}
+ body:not(.touch) #net-hud{top:8px}
+}
+@media(max-height:460px){#net-details{padding:6px 10px}#net-details dl{margin:4px 0;padding:4px 0}}
 #room-actions{display:flex;margin-top:18px;gap:10px;justify-content:space-between}
 #room-msg{min-height:24px}
 #lobby{background:#201222;border-radius:6px;padding:14px;display:grid;gap:8px}

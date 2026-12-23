@@ -42,7 +42,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     room = null;
     stage = null;
     resetInput();
-    $('ping').textContent = $('net-hud').textContent = '';
+    $('ping').textContent = '';
     $('net-hud').hidden = true;
     $('b-again').disabled = false;
     $('b-again').textContent = 'Реванш';
@@ -235,6 +235,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   return {
     home, leave, joinLink, lobby,
     get active() { return !!room; },
+    connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
     pick(id) {
       if (room?.host && !room.connected && stage === 'lobby' && valid(id)) {
         choices[0] = id;

@@ -40,12 +40,34 @@ class LeagueNet {
   }
   send(c, m) {
     if (!c?.open) return false;
-    if (m.t === 'frame' && !m.still) {
-      const sent = c.sendFrame?.(m);
-      if (sent || sent === null) return sent;
-      if (c.dataChannel?.bufferedAmount > 4096) return null;
+    try {
+      if (m.t === 'frame' && !m.still) return sendSnapshot(c, m);
+      c.send(m);
+      return true;
+    } catch { return false; }
+  }
+  probe(c) {
+    if (c?.open && c.quality) this.send(c, c.quality.ping());
+  }
+  telemetry(c, m) {
+    if (m.t === 'ping') this.send(c, c.quality.pong(m));
+    else if (m.t === 'pong') c.quality.sample(m);
+    else return false;
+    return true;
+  }
+  // При ретрансляции измеряется только собственный участок до организатора.
+  connection(bout, watching) {
+    const s = this.state;
+    const source = bout.pair[Bracket.hostSide(s.tree.players, bout)];
+    const other = watching ? source : bout.pair.find(id => id !== s.me);
+    const bot = s.tree.players[other].bot;
+    if (this.owner) {
+      if (bot) return { label:'Бот на устройстве' };
+      const peer = [...this.links.values()].find(p => p.id === other);
+      return { label:watching ? 'До игрока' : 'До соперника', quality:peer?.c?.quality };
     }
-    try { c.send(m); return true; } catch { return false; }
+    if (!watching && this.direct?.open) return { label:'До соперника', quality:this.direct.quality };
+    return { label:'До организатора', quality:this.control?.quality };
   }
   dial() {
     if (this.control || !this.peer.open || this.closed) return;
@@ -65,6 +87,7 @@ class LeagueNet {
     const receive = m => {
       if (c !== this.control || this.closed || !m) return;
       this.last = Date.now();
+      if (this.telemetry(c, m)) return;
       if (m.t === 'bye') this.fail('Организатор закрыл турнир.');
       if (m.t === 'full') this.fail('Состав уже собран. Можно войти зрителем.', true);
       if (m.t === 'state') {
@@ -73,7 +96,7 @@ class LeagueNet {
       }
       if (m.t === 'frame' || m.t === 'keys') this.receivePlay(m);
     };
-    c.on('open', () => { c.sendFrame = frameChannel(c, receive); });
+    c.on('open', () => { openLink(c, receive); });
     c.on('data', receive);
     c.on('close', lost);
     c.on('error', lost);
@@ -104,7 +127,7 @@ class LeagueNet {
         member = { id, watch:null };
         this.links.set(token, member);
       }
-      c.sendFrame = frameChannel(c, receive);
+      openLink(c, receive);
       const old = member.c;
       Object.assign(member, { c, last:Date.now(), until:0, lost });
       old?.close();
@@ -115,6 +138,7 @@ class LeagueNet {
       const member = this.links.get(token);
       if (this.closed || member?.c !== c || !m) return;
       member.last = Date.now();
+      if (this.telemetry(c, m)) return;
       if (m.t === 'heartbeat') this.send(c, { t:'heartbeat' });
       else if (m.t === 'bye') this.remove(token, member);
       else this.route(member, m);
@@ -135,14 +159,20 @@ class LeagueNet {
     if (this.peer.disconnected && !this.peer.destroyed) {
       try { this.peer.reconnect(); } catch { /* следующий цикл */ }
     }
+    this.probe(this.direct);
     if (this.owner) {
       for (const [k,p] of this.links) {
         if (p.until && p.until <= now) this.remove(k,p);
         else if (p.c && now - p.last > 9500) p.lost();
+        else this.probe(p.c);
       }
     } else if (!this.control) this.dial();
     else if (now - this.last > 9500) this.disconnect();
-    else this.send(this.control, { t:'heartbeat' });
+    else {
+      this.probe(this.control);
+      // Старый организатор знает только heartbeat.
+      if (this.control.quality?.rtt == null) this.send(this.control, { t:'heartbeat' });
+    }
   }
   publish() {
     const matches = this.tree.rounds.flat();
@@ -185,11 +215,11 @@ class LeagueNet {
     const authorize = () => {
       if (this.closed || !this.pairKey || this.pairKey !== c.metadata.id + '/' + c.peer) return c.close();
       this.direct = c;
-      c.sendFrame = frameChannel(c, receive);
+      openLink(c, receive);
     };
     c.on('open', authorize);
     const receive = m => {
-      if (this.direct === c && m?.id === c.metadata.id) this.receivePlay(m);
+      if (this.direct === c && m && !this.telemetry(c, m) && m.id === c.metadata.id) this.receivePlay(m);
     };
     c.on('data', receive);
     const lost = () => { if (this.direct === c) this.direct = null; };

@@ -6,7 +6,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { webcrypto } = require('node:crypto');
 
-const code = ['art','world','fighter','game','online','match'].map(name =>
+const code = ['art','world','fighter','game','quality','online','match'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 function game(extra = {}) {
   const context = vm.createContext({
@@ -14,7 +14,7 @@ function game(extra = {}) {
   });
   return vm.runInContext(code + `
     Stage.granny = { say: '', t: 0 };
-    ({ G, Keys, NetFrame, frameChannel, PeerRoom, onlineMatch })
+    ({ G, Keys, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
   `, context);
 }
 const DT = 1 / 60;
@@ -325,4 +325,135 @@ test('Турнирный бот действует сам, управление 
     assert.equal(G.f[1-local].botDmg,1);
     assert.equal(G.f[local].botDmg,undefined);
   }
+});
+
+test('Пинг, пик за 10 секунд, джиттер, устаревшие и повторные ответы', () => {
+  const { LinkQuality } = game();
+  const link = new LinkQuality();
+  assert.equal(link.stats(0).grade,'wait');
+  assert.equal(link.sample({at:0},120),false);
+  const ping = link.ping(0);
+  assert.ok(link.sample({at:ping.at},40));
+  assert.equal(link.sample({at:ping.at},400),false);
+  assert.equal(link.stats(40).grade,'good');
+  link.sample(link.ping(500),600);
+  assert.equal(link.stats(600).grade,'fair');
+  assert.equal(link.stats(600).jitter,15);
+  link.sample(link.ping(1000),1240);
+  assert.equal(link.stats(1240).grade,'bad');
+  for (let i=2;i<=12;i++) {
+    link.sample(link.ping(i*1000),i*1000+40);
+    assert.equal(link.stats(i*1000+40).peak, i < 12 ? 240 : 40);
+  }
+  assert.equal(link.stats(16000).grade,'down');
+  assert.equal(link.stats(16000).rtt,null);
+  link.sample(link.ping(16000),16020);
+  assert.equal(link.stats(16020).jitter,null);
+  assert.equal(link.stats(16020).peak,20);
+});
+
+test('Потери учитывают последнюю серию, но не повторы, поздние кадры и паузу', () => {
+  const { LinkQuality } = game();
+  const link = new LinkQuality();
+  for (let i=1;i<=26;i++) if (i !== 8) link.observe(i,i,true);
+  assert.equal(link.loss(27),5);
+  link.observe(9,28,true);
+  assert.equal(link.loss(29),5);
+  link.observe(8,30,true);
+  assert.equal(link.loss(31),0);
+  assert.equal(link.pong({at:0,sent:46},32).loss,35);
+  assert.equal(link.loss(5000),null);
+  for (let i=47;i<=300;i++) link.observe(i,5000+i,true);
+  assert.equal(link.loss(5300),0);
+  assert.equal(link.received.size,96);
+});
+
+test('10% потерь в канале кадров снижают трафик, при восстановлении возвращаются 30 кадров/с', () => {
+  let now=0;
+  const { G, NetFrame, openLink, sendSnapshot } = game({performance:{now:()=>now}});
+  G.start({mode:'online',p1:0,p2:1,remote:()=>({})});
+  const data = NetFrame.capture(G,[]);
+  data.parts = Array(10).fill(['part',0,1,2,3,4,5,6,'#fff',1]);
+  const frames = [];
+  let lossy = true, bytes = 0;
+  function channel() {
+    const dc = { readyState:'open', bufferedAmount:0 };
+    return { dc, peerConnection:{ createDataChannel:()=>dc },send(){ assert.fail('Неожиданный переход на надёжный канал'); } };
+  }
+  const a = channel(), b = channel();
+  a.dc.send = str => {
+    if (str !== '?') {
+      bytes += Buffer.byteLength(str);
+      if (lossy && JSON.parse(str).wire % 10 === 0) return;
+    }
+    b.dc.onmessage({data:str});
+  };
+  b.dc.send = str => a.dc.onmessage({data:str});
+  openLink(a,()=>{}); openLink(b,m=>frames.push(m));
+  let seq=0;
+  function burst(count) {
+    bytes=0;
+    const start=a.quality.sent;
+    for(let i=0;i<count;i++) {
+      now+=33;
+      sendSnapshot(a,{...data,seq:seq+=3});
+    }
+    const ping=a.quality.ping();
+    now+=25;
+    a.quality.sample(b.quality.pong(ping));
+    return a.quality.sent-start;
+  }
+  assert.equal(burst(96),96);
+  assert.equal(b.quality.loss(now),10);
+  assert.equal(a.quality.stats(now).loss,10);
+  assert.equal(a.quality.mode,2);
+  const baseline=bytes/96;
+  lossy=false;
+  assert.equal(burst(30),18);
+  assert.ok(bytes < 30*baseline*.6);
+  assert.equal(frames.at(-1).parts.length,0);
+  assert.equal(frames.at(-1).wire,undefined);
+  assert.equal(data.parts.length,10);
+  for(let n=0;n<14;n++) burst(30);
+  assert.equal(a.quality.stats(now).loss,0);
+  assert.equal(a.quality.mode,0);
+  assert.equal(burst(30),30);
+  assert.equal(frames.at(-1).parts.length,10);
+});
+
+test('Переполнение очереди не блокирует команды и итог. Экономия не меняет чужую копию кадра', () => {
+  const { PeerRoom, openLink } = game({performance});
+  const sent=[];
+  const room = Object.create(PeerRoom.prototype);
+  const c=room.channel={open:true,dataChannel:{bufferedAmount:5000},send:m=>sent.push(m)};
+  room.connected=true;
+  openLink(c,()=>{});
+  const frame={t:'frame',parts:[1,2,3,4],sounds:['gong'],pops:[]};
+  for(let i=0;i<3;i++) assert.equal(room.send(frame,true),false);
+  assert.equal(c.quality.mode,2);
+  assert.equal(c.quality.stats().busy,true);
+  assert.equal(c.quality.sent,0);
+  for(const t of ['keys','held','sync']) assert.ok(room.send({t}));
+  assert.ok(room.send(frame));
+  assert.deepEqual(sent.map(m=>m.t),['keys','held','sync','frame']);
+  c.dataChannel.bufferedAmount=0;
+  assert.equal(room.send(frame,true),false);
+  assert.equal(room.send({...frame,sounds:[]},true),true);
+  assert.equal(sent.at(-1).sounds[0],'gong');
+  assert.equal(sent.at(-1).parts.length,0);
+  assert.equal(frame.parts.length,4);
+});
+
+test('Стабильный дальний маршрут сохраняет частоту, сильный джиттер включает экономию', () => {
+  const { LinkQuality } = game();
+  const link = new LinkQuality();
+  for(let i=0;i<6;i++) link.sample(link.ping(500*i),500*i+205);
+  assert.equal(link.stats(2900).jitter,0);
+  assert.equal(link.mode,1);
+  const frame={parts:Array(10).fill(0),pops:[],sounds:[]};
+  for(let i=0;i<30;i++) assert.equal(link.prepare(frame,3000+i*33).parts.length,3);
+  link.sample(link.ping(4000),4020);
+  link.sample(link.ping(4500),4800);
+  assert.equal(link.stats(4800).grade,'bad');
+  assert.equal(link.mode,2);
 });

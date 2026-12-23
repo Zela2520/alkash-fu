@@ -3,7 +3,7 @@
 {
   const $ = i => document.getElementById(i);
   let mode = 'solo', picks = [], diff = store.get('diff', 1), last = null, helpFrom = 'menu', cur = 'menu';
-  const show = id => { cur = id; document.body.dataset.cur = id || 'fight'; $('net-hud').hidden = !!id || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); if (id) { const b = $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  const show = id => { cur = id; document.body.dataset.cur = id || 'fight'; $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); if (id) { const b = $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
@@ -138,6 +138,8 @@
   // --- клавиатура ---
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || $('lg-dialog').open) return;
+    if (e.target === $('net-toggle') && (e.code === 'Space' || e.code === 'Enter')) return;
+    if (e.code === 'Escape' && !$('net-hud').hidden && !details.hidden) { expand(false); return; }
     if (e.code === 'Escape' && (league.active || cur === 'league-setup')) {
       e.preventDefault(); if (!e.repeat) league.escape(); return;
     }
@@ -173,23 +175,48 @@
   G.init($('out'), $('hud')); demo(); online.joinLink(); league.joinLink();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
-  let sample, rendered, packets, session, stage;
+  let sample, rendered, packets, session;
+  const grade = { good:'Хорошая связь', fair:'Средняя связь', bad:'Плохая связь', wait:'Замеряем…', down:'Нет ответа', local:'Локальный бой' };
+  const details = $('net-details'), toggle = $('net-toggle');
+  function expand(open) {
+    details.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+  toggle.onclick = () => { expand(details.hidden); toggle.blur(); };
+  const ms = value => value == null ? '—' : value + ' мс';
   function showRates(now) {
-    const hud = $('net-hud');
-    if (session !== G.o || !sample) {
-      if (session !== G.o) stage = G.o.league ? hud.textContent : '';
+    const fresh = session !== G.o || !sample;
+    if (fresh) {
+      if (session !== G.o) expand(false);
       session = G.o;
       sample = now; rendered = 0; packets = G.netFrames;
-      hud.textContent = stage || $('ping').textContent || 'Онлайн';
     }
-    rendered++;
     const elapsed = now - sample;
-    if (elapsed < 1000) return;
-    const fps = Math.round(rendered * 1000 / elapsed);
-    const rate = Math.round((G.netFrames - packets) * 1000 / elapsed);
-    const label = stage || $('ping').textContent || 'Онлайн';
-    const transfer = G.o.vsBot ? 'Бот' : (G.local ? '↓' : '↑') + rate + '/с';
-    hud.textContent = label + ' · ' + fps + ' FPS · ' + transfer;
+    if (!fresh) rendered++;
+    if (!fresh && elapsed < 1000) return;
+    const fps = fresh ? null : Math.round(rendered * 1000 / elapsed);
+    const rate = fresh ? null : Math.round((G.netFrames - packets) * 1000 / elapsed);
+    const { label, quality } = session.league ? league.connection() : online.connection();
+    const q = quality?.stats() || { grade:session.vsBot ? 'local' : 'wait' };
+    const transfer = session.vsBot ? 'Бот' : fresh ? '' : (session.watching || G.local ? '↓' : '↑') + rate + '/с';
+    const summary = [session.stage, quality && (q.rtt == null ? grade[q.grade] : ms(q.rtt)),
+      fps != null && fps + ' FPS', transfer, q.mode && 'Авто'].filter(Boolean).join(' · ');
+    $('net-hud').dataset.grade = q.grade;
+    $('net-summary').textContent = summary || 'Подключение';
+    toggle.setAttribute('aria-label', 'Диагностика соединения. ' + grade[q.grade] + '. ' + summary);
+    $('net-grade').textContent = grade[q.grade];
+    $('net-route').textContent = label;
+    $('net-rtt').textContent = ms(q.rtt);
+    $('net-peak').textContent = ms(q.peak);
+    $('net-jitter').textContent = ms(q.jitter);
+    $('net-loss').textContent = q.loss == null ? '—' : q.loss + '%';
+    $('net-tip').textContent = q.grade === 'local' ? 'Бой с ботом идёт на этом устройстве.' :
+      q.grade === 'down' ? 'Давно нет ответа. Проверь соединение.' :
+      q.busy ? 'Очередь заполнена. Пропускаем старые кадры.' :
+      q.mode === 2 ? 'Отправляем меньше кадров. Управление без ограничений.' :
+      q.mode === 1 ? 'Уменьшен объём эффектов в сетевых кадрах.' :
+      fps != null && fps < 30 ? 'Низкий FPS. Закрой тяжёлые приложения.' :
+      'Джиттер — колебания пинга. Прочерк — нет замера.';
     sample = now; rendered = 0; packets = G.netFrames;
   }
   const loop = now => {
@@ -197,7 +224,7 @@
     if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else G.step(DT); acc -= DT; } }
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;
-    if (!cur && G.o.mode === 'online') showRates(now);
+    if ((!cur || cur === 'spectate') && G.o.mode === 'online') showRates(now);
     else sample = 0;
     if (cur !== 'help' || helpFrom !== 'menu') G.render(G.paused ? 0 : dt);
     if (cur === 'select') drawCards(now / 1000); if (cur === 'champ') drawParty(now / 1000);

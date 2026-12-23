@@ -270,7 +270,21 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <div id="lobby" hidden><div><b id="p0"></b><span id="choice0"></span></div><div><b id="p1"></b><span id="choice1"></span></div></div>
   <div id="room-actions"><button class="back" id="leave">В меню</button><button class="main" id="room-action" hidden></button></div>
 </div></section>
-<div id="net-hud" hidden></div>
+<div id="net-hud" hidden>
+  <button id="net-toggle" aria-expanded="false" aria-controls="net-details" title="Диагностика соединения">
+    <i aria-hidden="true"></i><span id="net-summary"></span><span class="net-arrow" aria-hidden="true">▾</span>
+  </button>
+  <div id="net-details" hidden>
+    <div><b id="net-grade"></b><span id="net-route"></span></div>
+    <dl>
+      <div><dt>Пинг</dt><dd id="net-rtt"></dd></div>
+      <div><dt>Пик за 10 с</dt><dd id="net-peak"></dd></div>
+      <div><dt>Джиттер</dt><dd id="net-jitter"></dd></div>
+      <div><dt>Потери кадров</dt><dd id="net-loss"></dd></div>
+    </dl>
+    <div id="net-tip"></div>
+  </div>
+</div>
 
 <section class="screen panel" id="select">
   <h2 id="sel-t">Выбери бойца</h2>
@@ -309,6 +323,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/game.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
 <script src="js/vendor/qrcode.min.js"></script>
+<script src="js/quality.js"></script>
 <script src="js/online.js"></script>
 <script src="js/match.js"></script>
 <script src="js/bracket.js"></script>

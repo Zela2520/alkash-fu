@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-const src = ['bracket','league-net'].map(file =>
+const src = ['quality','bracket','league-net'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const load = new Function('CHARS','Peer','PeerRoom','peerOptions','setInterval','clearInterval','setTimeout','frameChannel',
   src + '\nreturn {Bracket, LeagueNet};');
@@ -279,4 +279,32 @@ test('После сдачи и выхода игроков финал двух �
   assert.ok(b.players[final.winner].bot);
   assert.equal(final.score[final.pair.indexOf(final.winner)],2);
   assert.equal(final.live,false);
+});
+
+test('Пинг пары, зрителя и резервного маршрута. Медленный зритель не замедляет бойцов', () => {
+  const {host,clients,viewer,flush,start} = network(4);
+  const m = host.tree.match(0), [a,b] = start(m);
+  viewer.command({t:'watch',id:m.id}); flush();
+  for(const net of [host,...clients,viewer]) net.tick();
+  flush();
+  const path = a.connection(m,false);
+  assert.equal(path.quality,a.direct.quality);
+  assert.ok(path.quality.rtt >= 0);
+  assert.equal(b.connection(m,false).quality,b.direct.quality);
+  assert.equal(viewer.connection(m,true).quality,viewer.control.quality);
+  const out=host.links.get(viewer.profile.token).c;
+  assert.ok(out.quality.rtt >= 0);
+  out.quality.mode=2;
+  for(let seq=1;seq<=30;seq++) a.play({t:'frame',id:m.id,seq,parts:[1,2,3],sounds:[],pops:[]},true);
+  flush();
+  assert.equal(b.frames.length,30);
+  assert.equal(b.frames[0].parts.length,3);
+  assert.equal(viewer.frames.length,18);
+  assert.equal(viewer.frames[0].parts.length,0);
+  a.direct.close();flush();
+  assert.equal(a.connection(m,false).quality,a.control.quality);
+  assert.equal(a.connection(m,false).label,'До организатора');
+  assert.equal(b.connection(m,false).quality,b.control.quality);
+  a.play({t:'frame',id:m.id,seq:31,still:true},true); flush();
+  assert.equal(viewer.frames.at(-1).seq,31);
 });

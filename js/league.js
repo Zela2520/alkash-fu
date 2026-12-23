@@ -292,9 +292,8 @@ function leagueUI({ show, screen, demo, begin, face }) {
       active = { id:bout.id, side, vsBot, simulate:side === Bracket.hostSide(state.tree.players, bout) };
       seq = ticks = 0; lastSeq = -1; sounds = []; feed = false;
       const players = bout.pair.map(id => state.tree.players[id]);
-      begin({ mode:'online', league:true, watching, vsBot, names:players.map(p => p.name),
+      begin({ mode:'online', league:true, stage:Bracket.title(state.tree.rounds[rIndex(bout)].length), watching, vsBot, names:players.map(p => p.name),
         p1:players[0].fighter, p2:players[1].fighter, local:side === 1 ? 1 : 0, remote:remoteInput });
-      $('net-hud').textContent = Bracket.title(state.tree.rounds[rIndex(bout)].length);
     }
     const stopped = away(bout) || bout.paused.some(Boolean);
     if (fresh || paused !== stopped) reset();
@@ -375,5 +374,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
   const release = () => { if (active?.side === 1 && !active.vsBot) sendKeys(0); };
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
-  return { joinLink, escape, pause, step, get active() { return !!net; } };
+  function connection() {
+    const bout = matches().find(b => b.id === active.id);
+    return net.connection(bout, active.side < 0);
+  }
+  return { joinLink, escape, pause, step, connection, get active() { return !!net; } };
 }

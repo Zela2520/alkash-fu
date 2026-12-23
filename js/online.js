@@ -83,7 +83,11 @@ function frameChannel(c, receive) {
     if (typeof data !== 'string' || data.length > 16000) return;
     let m;
     try { m = JSON.parse(data); } catch { return; }
-    if (m?.t === 'frame') receive(m);
+    if (m?.t === 'frame') {
+      c.quality?.observe(m.wire, performance.now(), true);
+      delete m.wire;
+      receive(m);
+    }
   };
   return frame => {
     if (dc.readyState !== 'open') return false;
@@ -92,7 +96,9 @@ function frameChannel(c, receive) {
       if (now - probe >= 1000) { dc.send('?'); probe = now; }
       if (now - ack > 3000) return false;
       if (dc.bufferedAmount >= 4096) return null;
-      dc.send(JSON.stringify(frame));
+      const wire = c.quality && c.quality.sent + 1;
+      dc.send(JSON.stringify({ ...frame, wire }));
+      if (c.quality) c.quality.sent = wire;
       return true;
     } catch { return false; }
   };
@@ -183,7 +189,7 @@ class PeerRoom {
     const active = () => this.channel === c && !this.closed;
     c.on('open', () => {
       if (!active()) return;
-      this.frames = frameChannel(c, receive);
+      openLink(c, receive);
       if (this.host) {
         this.token = c.metadata.token;
         c.send({ t: 'hello' });
@@ -197,8 +203,11 @@ class PeerRoom {
       if (!this.host && m.t === 'busy') return this.fail('В этом дворе уже двое. Создай свою комнату.');
       if (!this.host && m.t === 'hello' && !this.connected) return this.ready();
       if (!this.connected) return;
-      if (m.t === 'ping') return this.send({ t: 'pong', at: m.at });
-      if (m.t === 'pong') return this.hooks.ping(Math.max(0, Math.round(performance.now() - m.at)));
+      if (m.t === 'ping') return this.send(c.quality.pong(m));
+      if (m.t === 'pong') {
+        if (c.quality.sample(m)) this.hooks.ping(c.quality.rtt);
+        return;
+      }
       try { this.hooks.message(m); } catch (e) {
         console.error(e);
         this.fail('Не удалось прочитать данные матча. Обновите игру на обоих устройствах.');
@@ -245,7 +254,7 @@ class PeerRoom {
       return this.fail('Соединение не установлено. Попробуйте другую сеть или отключите VPN.');
     if (this.connected) {
       if (now - this.last > 6500) this.lost();
-      else this.send({ t: 'ping', at: performance.now() });
+      else this.send(this.channel.quality.ping());
     } else if (this.channel && now - this.attempt > 8500) this.lost();
     else if (!this.host && !this.channel) this.connect();
     if (this.peer?.destroyed && !this.connected) this.open();
@@ -255,12 +264,11 @@ class PeerRoom {
   }
   send(m, realtime = false) {
     if (!this.connected || !this.channel?.open) return false;
-    if (realtime) {
-      const sent = this.frames?.(m);
-      if (sent || sent === null) return !!sent;
-      if (this.channel.dataChannel?.bufferedAmount > 4096) return false;
+    try {
+      if (realtime) return !!sendSnapshot(this.channel, m);
+      this.channel.send(m);
+      return true;
     }
-    try { this.channel.send(m); return true; }
     catch { if (!this.closed) this.lost(); return false; }
   }
   fail(reason) {
