@@ -1,0 +1,54 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const code = ['art','world','fighter','gamepad'].map(name =>
+  fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
+function load() {
+  const pads = [null, null, null, null];
+  const game = vm.runInContext(code + ';({ Keys, SOLO, DUO1, DUO2, Pads, human })', vm.createContext({ matchMedia: () => ({}), navigator: { getGamepads: () => pads } }));
+  const pad = (index, pressed = [], axes = [0, 0]) => ({ index, connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: +pressed.includes(i) })) });
+  return { ...game, pads, pad };
+}
+const held = o => Object.keys(o).filter(k => o[k]).join('');
+
+test('Кнопки и стик геймпада управляют бойцом', () => {
+  const { Pads, SOLO, human, pads, pad } = load();
+  const me = human(SOLO);
+  for (const [buttons, axes, want] of [
+    [[], [-1, 0], 'l'], [[], [1, 0], 'r'], [[], [0, 1], 'd'], [[0], [0, 0], 'u'], [[12], [0, 0], 'u'], [[14], [0, 0], 'l'],
+    [[2], [0, 0], 'L'], [[3], [0, 0], 'H'], [[1], [0, 0], 'D'], [[7], [0, 0], 'B'], [[4], [0, 0], 'E'], [[5], [0, 0], 'Q'],
+    [[2], [0, 1], 'dL'], [[], [.2, -.2], '']]) {
+    pads[0] = pad(0, buttons, axes); Pads.poll();
+    assert.equal(held(me()), want);
+  }
+});
+
+test('Один геймпад достаётся второму игроку, при двух у каждого свой', () => {
+  const { Pads, DUO1, DUO2, human, pads, pad } = load();
+  const a = human(DUO1), b = human(DUO2);
+  pads[2] = pad(2, [2]); Pads.poll();
+  assert.deepEqual([held(a()), held(b())], ['', 'L']);
+  pads[3] = pad(3, [3]); Pads.poll();
+  assert.deepEqual([held(a()), held(b())], ['L', 'H']);
+});
+
+test('Отключённый геймпад отпускает кнопки, клавиатура не страдает', () => {
+  const { Pads, Keys, SOLO, human, pads, pad } = load();
+  const me = human(SOLO);
+  pads[0] = pad(0, [2]); Pads.poll(); Keys.add('KeyD');
+  assert.equal(held(me()), 'rL');
+  pads[0] = null; Pads.poll();
+  assert.equal(held(me()), 'r');
+});
+
+test('В меню нажатие срабатывает один раз, пауза отдельной кнопкой', () => {
+  const { Pads, pads, pad } = load();
+  const seen = []; Pads.onPress = k => seen.push(k);
+  pads[0] = pad(0, [0]); Pads.poll(); Pads.poll();
+  pads[0] = pad(0, [], [0, 1]); Pads.poll(); Pads.poll();
+  pads[0] = pad(0, [1]); Pads.poll(); pads[0] = pad(0, [9]); Pads.poll();
+  assert.deepEqual(seen, ['ok', 'down', 'back', 'pause']);
+});

@@ -26,6 +26,7 @@ button{color:var(--cream);background:var(--ink);border:3px solid var(--ink);font
 @media(hover:hover){button:hover{background:var(--beer);color:var(--ink);outline:none}}
 button:focus-visible{background:var(--beer);color:var(--ink);outline:none}
 button:focus-visible{box-shadow:0 0 0 3px var(--cream)}
+.pad .screen button:focus{outline:4px solid var(--cream);outline-offset:2px}
 button[aria-pressed=true]{background:var(--beer);color:var(--ink)}
 #menu{background:linear-gradient(90deg,rgba(29,17,24,.93) 0,rgba(58,31,62,.8) 34%,rgba(58,31,62,0) 62%);align-items:center}
 #menu>div{padding:24px clamp(20px,5vw,72px);width:min(100%,560px)}
@@ -345,6 +346,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/post.js"></script>
 <script charset="utf-8" src="js/fighter.js"></script>
 <script charset="utf-8" src="js/touch.js"></script>
+<script charset="utf-8" src="js/gamepad.js"></script>
 <script charset="utf-8" src="js/game.js"></script>
 <script charset="utf-8" src="js/training.js"></script>
 <script charset="utf-8" src="js/night.js"></script>
