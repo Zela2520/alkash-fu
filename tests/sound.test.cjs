@@ -6,11 +6,11 @@ const path = require('node:path');
 
 const code = fs.readFileSync(path.join(__dirname, '../js/sound.js'), 'utf8');
 function load() {
-  const seen = { contexts: 0, resumed: 0, started: 0, timers: [] };
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
-  const node = () => ({ gain: param(), frequency: param(), detune: param(), Q: param(), connect() {}, stop() {}, start() { seen.started++; } });
+  const seen = { contexts: 0, resumed: 0, started: 0, timers: [], at: [], tones: [], ctx: null };
+  const param = () => ({ value: 0, setValueAtTime(v) { this.f0 = v; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime(v) { this.value = v; } });
+  const node = () => ({ gain: param(), frequency: param(), detune: param(), Q: param(), connect() {}, stop() {}, start(t) { seen.started++; seen.at.push(t); if (this.frequency.f0) seen.tones.push(this.frequency.f0); } });
   class AudioContext {
-    constructor() { seen.contexts++; this.state = 'running'; this.currentTime = 1; this.sampleRate = 8; }
+    constructor() { seen.contexts++; seen.ctx = this; this.state = 'running'; this.currentTime = 1; this.sampleRate = 8; }
     resume() { seen.resumed++; }
     createBuffer() { return { getChannelData: () => new Float32Array(8) }; }
   }
@@ -41,4 +41,29 @@ test('Нажатие раньше подготовки тоже включает
   Snd.init(); Snd.play('hit');
   assert.equal(seen.contexts, 1);
   assert.ok(seen.started > 1);
+});
+
+// ноты мелодии за несколько секунд
+const listen = ({ seen, Snd }, secs = 3) => { seen.tones = []; const from = Snd.step; for (let i = 0; i < secs * 25; i++) { seen.ctx.currentTime += .04; seen.timers[0](); } return { notes: seen.tones, steps: Snd.step - from }; };
+
+test('Звук: весь, без музыки, выключен и снова весь', () => {
+  const s = load(), { seen, Snd } = s; Snd.init();
+  assert.equal(Snd.level, 'on'); assert.ok(listen(s).notes.length > 20);
+  Snd.setLevel(Snd.nextLevel()); assert.equal(Snd.level, 'effects'); assert.equal(listen(s).notes.length, 0);
+  const before = seen.started; Snd.play('hit'); assert.ok(seen.started > before, 'удары слышно'); assert.ok(Snd.master.gain.value > 0);
+  Snd.setLevel(Snd.nextLevel()); assert.equal(Snd.level, 'off'); assert.equal(Snd.master.gain.value, 0);
+  Snd.setLevel(Snd.nextLevel()); assert.ok(Snd.master.gain.value > 0); assert.ok(listen(s).notes.length > 20);
+});
+
+test('Прежняя настройка «выключен» и мусор в сохранении понятны', () => {
+  const { Snd } = load();
+  assert.deepEqual([[null, true], [null, false], ['effects', true], ['ерунда', false]].map(a => Snd.restore(...a)), ['off', 'on', 'effects', 'on']);
+});
+
+test('У двора, платформы и участкового разная музыка, под конец раунда быстрее', () => {
+  const s = load(), { Snd } = s; Snd.init(); const tunes = {};
+  for (const name of ['yard', 'station', 'cop']) { Snd.tune = name; listen(s, .3); tunes[name] = listen(s, 4).notes.join(); }
+  assert.equal(new Set(Object.values(tunes)).size, 3);
+  for (const t of Object.values(Snd.TUNES)) { assert.equal(t.root.length, 8); assert.equal(t.minor.length, 8); assert.equal(t.mel.length, 8); assert.ok(t.mel.every(b => b.length === 16)); }
+  const calm = listen(s, 10).steps; Snd.rush = true; assert.ok(listen(s, 10).steps > calm * 1.12);
 });

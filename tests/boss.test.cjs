@@ -52,3 +52,13 @@ test('Победа над участковым лечит полностью и 
   const e = { mode: 'night', won: true, clock: 40, me: { id: 1, hp: .5, bac: 0, drunk: 1, combo: 2 } };
   assert.ok(Honor.earn(Honor.fresh(), { ...e, boss: true }).includes('cop')); assert.ok(!Honor.earn(Honor.fresh(), e).includes('cop'));
 });
+
+test('Музыка знает про место, участкового и конец раунда', () => {
+  const { G, Night } = load(); G.onEnd = () => {}; const mood = () => { const m = G.mood(); return [m.tune, m.rush].join(); };
+  G.start(Night.fight(at(Night, 0))); assert.equal(mood(), 'yard,false');
+  G.phase = 'fight'; G.clock = 9; assert.equal(mood(), 'yard,true');
+  G.clock = 60; G.f[1].hp = G.f[1].ch.hp * .2; assert.equal(mood(), 'yard,true');
+  G.start(Night.fight(at(Night, 3))); assert.equal(mood(), 'station,false');
+  G.start(Night.fight(at(Night, 4))); assert.equal(mood(), 'cop,false');
+  G.start({ mode: 'demo', p1: 0, p2: 1 }); G.phase = 'fight'; G.clock = 5; assert.equal(mood(), 'yard,false');
+});
