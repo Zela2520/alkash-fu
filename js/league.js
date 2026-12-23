@@ -20,7 +20,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   let net, state, joining, fighter = 0, size = 4;
   let active, notice = '', paused, feed, seq, lastSeq, held, lastSent, ticks, sounds;
   const inputs = [], local = human(SOLO);
-  const reset = () => { Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
+  const reset = () => { G.netView?.reset(); Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
   const matches = () => state.tree.rounds.flat();
   const myMatch = () => state.me < 0 ? null : matches().find(b => b.winner === null && b.pair.includes(state.me));
   const away = b => b.pair.some(i => state.tree.players[i]?.away);
@@ -315,7 +315,11 @@ function leagueUI({ show, screen, demo, begin, face }) {
     }
   }
   function remoteInput() {
-    if (inputs.length) held = inputs.shift();
+    if (inputs.length) {
+      const input = inputs.shift();
+      held = input.mask;
+      G.inputAck = input.seq;
+    }
     return Object.fromEntries(KEYS.map((k,i) => [k, !!(held & 1 << i)]));
   }
   function receiveKeys(m) {
@@ -323,7 +327,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
         !Number.isSafeInteger(m.seq) || m.seq <= lastSeq) return;
     lastSeq = m.seq;
     if (inputs.length >= 8) inputs.shift();
-    inputs.push(m.mask);
+    inputs.push({mask:m.mask,seq:m.seq});
   }
   function receiveFrame(m) {
     if (!active || m.id !== active.id || active.simulate || !Number.isSafeInteger(m.seq) || m.seq <= lastSeq) return;
@@ -344,6 +348,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (!active.simulate) {
       const keys = local();
       const mask = KEYS.reduce((v,k,i) => keys[k] ? v | (1 << i) : v, 0);
+      if (mask !== lastSent) G.netView?.press(G,keys,seq+1);
       if (mask !== lastSent || ticks % 12 === 0) sendKeys(mask);
       return;
     }
@@ -371,7 +376,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   }
   $('lg-resume').onclick = () => command('pause', active.id, false);
   $('lg-return').onclick = () => command('watch', null);
-  const release = () => { if (active?.side === 1 && !active.vsBot) sendKeys(0); };
+  const release = () => { if (active?.side === 1 && !active.vsBot) { G.netView?.reset(); sendKeys(0); } };
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   function connection() {

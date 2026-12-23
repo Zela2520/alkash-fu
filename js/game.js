@@ -44,7 +44,7 @@ const G = {
   },
 
   start(o) {
-    this.netFrames = 0; this.o = o; this.local = o.local || 0; this.winner = null;
+    this.netFrames = 0; this.netView = null; this.inputAck = 0; this.o = o; this.local = o.local || 0; this.winner = null;
     const lv = o.diff ?? 1; this.solo = o.mode === 'solo' || o.mode === 'cup';
     const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'online' ? o.remote : o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
     this.f = [new Fighter(who(o.p1), 0, r1), new Fighter(Object.assign({}, who(o.p1 === o.p2 ? o.p2 + CHARS.length : o.p2)), 1, r2)];
@@ -266,7 +266,8 @@ const G = {
 
   /* ---------- рисование ---------- */
   render(dt) {
-    const c = this.c, [a, b] = this.f, t = this.time, vw = this.vw;
+    const fighters = this.netView?.fighters(this,dt) || this.f;
+    const c = this.c, [a, b] = fighters, t = this.time, vw = this.vw;
     const demo = this.o.mode === 'demo', d = Math.abs(a.x - b.x), fly = a.st === 'fly' || b.st === 'fly', z = Math.min(fly ? .9 : 2, demo ? .98 : clamp(vw / (d + 640), .84, 1.16), Touch.on && !demo ? Math.max(.74, (vw - 620) / (d + 1)) : 2), half = vw / 2 / z, lim = Math.max(0, 1240 - half);
     const tx = clamp((a.x + b.x) / 2 - (demo && vw > 900 ? half * .4 : 0), -lim, lim), k = 1 - Math.exp(-5 * dt); this.cam.x += (tx - this.cam.x) * k; this.cam.z += (z - this.cam.z) * k;
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0); c.translate(rnd(-1, 1) * this.shakeV, rnd(-1, 1) * this.shakeV * .7);
@@ -275,7 +276,7 @@ const G = {
     Stage.drawLive(c, t, dt); c.translate(0, GROUND + 22);
     // тени
     c.fillStyle = 'rgba(28,8,34,.42)';
-    for (const f of this.f) { const s = clamp(1 + f.y / 500, .4, 1), l = ['down', 'ko', 'pass'].includes(f.st) ? 1.7 : 1; ell(c, f.x - 6, 3, 62 * s * l, 11 * s); c.fill(); }
+    for (const f of fighters) { const s = clamp(1 + f.y / 500, .4, 1), l = ['down', 'ko', 'pass'].includes(f.st) ? 1.7 : 1; ell(c, f.x - 6, 3, 62 * s * l, 11 * s); c.fill(); }
     for (const i of this.items) { ell(c, i.x, 3, 24, 5); c.fill(); }
     const who = this.o.mode === 'duo' ? this.f : [this.f[this.local]];
     const hot = demo || this.o.watching ? [] : who.filter(f => !f.item || (this.near(f) || {}).type === 'jet').map(f => this.near(f)).filter(Boolean);

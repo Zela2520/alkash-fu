@@ -64,10 +64,15 @@ class LinkQuality {
     this.lastReply = now;
     this.remoteLoss = Number.isInteger(m.loss) && m.loss >= 0 && m.loss <= 100 ? m.loss : null;
     // Длинный, но стабильный маршрут сам по себе не повод урезать частоту.
-    const level = Math.max(
-      LinkQuality.severity(this.remoteLoss, this.samples.length >= 3 ? this.jitter : null),
-      this.drops >= 3 ? 2 : this.drops || rtt >= 150 ? 1 : 0
-    );
+    // Потери без роста очереди часто не зависят от частоты отправки.
+    // Сначала уменьшаем размер снимков. Частоту снижаем при переполнении
+    // или одновременном росте RTT и устойчивых потерях.
+    const floor = Math.min(...this.samples.map(s => s.rtt));
+    const pressure = this.remoteLoss >= 18 && rtt - floor >= 65;
+    this.pressure = pressure ? (this.pressure || 0) + 1 : 0;
+    const reduceRate = this.drops >= 3 || this.pressure >= 2;
+    const reduceSize = this.drops || rtt >= 150 || LinkQuality.severity(this.remoteLoss, this.jitter);
+    const level = reduceRate ? 2 : reduceSize ? 1 : 0;
     if (level >= this.mode) {
       this.mode = level;
       this.good = 0;

@@ -6,15 +6,15 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { webcrypto } = require('node:crypto');
 
-const code = ['art','world','fighter','game','quality','online','match'].map(name =>
+const code = ['art','world','fighter','game','quality','frame-codec','net-view','online','match'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 function game(extra = {}) {
   const context = vm.createContext({
-    crypto: webcrypto, matchMedia: () => ({}), Snd: { play() {}, init() {} }, console, ...extra
+    crypto: webcrypto, performance, matchMedia: () => ({}), Snd: { play() {}, init() {} }, console, ...extra
   });
   return vm.runInContext(code + `
     Stage.granny = { say: '', t: 0 };
-    ({ G, Keys, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
+    ({ G, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
   `, context);
 }
 const DT = 1 / 60;
@@ -158,12 +158,16 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   channel.emit('data', stale);
   assert.equal(guest.G.time, before);
   guest.Keys.add('KeyA'); tick(70);
+  assert.ok(host.G.inputAck > 0);
+  assert.equal(guest.G.netView.input.seq,host.G.inputAck);
+  assert.equal(guest.G.netView.input.confirmed,true);
   guest.Keys.clear(); guest.Keys.add('KeyK'); tick(35);
   assert.ok(host.G.f[0].hp < host.G.f[0].ch.hp);
   guest.match.pause(true); flush();
   const time = host.G.time;
   tick(10); assert.equal(host.G.time, time);
   assert.equal(guest.screen(), 'pause');
+  assert.equal(guest.G.netView.input,null);
   guest.match.pause(false); flush(); tick(10);
   const hp = host.G.f[0].hp;
   channel.close();
@@ -376,7 +380,7 @@ test('Потери учитывают последнюю серию, но не �
   assert.equal(link.received.size,96);
 });
 
-test('10% потерь в канале кадров снижают трафик, при восстановлении возвращаются 30 кадров/с', () => {
+test('При 10% потерь без очереди сохраняются 30 кадров/с и сокращается объём эффектов', () => {
   let now=0;
   const { G, NetFrame, openLink, sendSnapshot } = game({performance:{now:()=>now}});
   G.start({mode:'online',p1:0,p2:1,remote:()=>({})});
@@ -392,7 +396,8 @@ test('10% потерь в канале кадров снижают трафик,
   a.dc.send = str => {
     if (str !== '?') {
       bytes += Buffer.byteLength(str);
-      if (lossy && JSON.parse(str).wire % 10 === 0) return;
+      const packet=JSON.parse(str);
+      if (lossy && (packet.wire ?? packet[1]) % 10 === 0) return;
     }
     b.dc.onmessage({data:str});
   };
@@ -414,12 +419,12 @@ test('10% потерь в канале кадров снижают трафик,
   assert.equal(burst(96),96);
   assert.equal(b.quality.loss(now),10);
   assert.equal(a.quality.stats(now).loss,10);
-  assert.equal(a.quality.mode,2);
+  assert.equal(a.quality.mode,1);
   const baseline=bytes/96;
   lossy=false;
-  assert.equal(burst(30),18);
-  assert.ok(bytes < 30*baseline*.6);
-  assert.equal(frames.at(-1).parts.length,0);
+  assert.equal(burst(30),30);
+  assert.ok(bytes < 30*baseline*.85);
+  assert.equal(frames.at(-1).parts.length,3);
   assert.equal(frames.at(-1).wire,undefined);
   assert.equal(data.parts.length,10);
   for(let n=0;n<14;n++) burst(30);
@@ -463,5 +468,133 @@ test('Стабильный дальний маршрут сохраняет ча
   link.sample(link.ping(4000),4020);
   link.sample(link.ping(4500),4800);
   assert.equal(link.stats(4800).grade,'bad');
-  assert.equal(link.mode,2);
+  assert.equal(link.mode,1);
+});
+
+test('Компактный кадр читается без предыдущего, сохраняет предметы, эффекты, исход и маршрут', () => {
+  const {G,NetFrame,FrameCodec}=game();
+  const guest=game().G;
+  for (const g of [G,guest]) g.start({mode:'online',p1:5,p2:7,remote:()=>({})});
+  const compact = frame => FrameCodec.decode(JSON.parse(JSON.stringify(FrameCodec.encode(frame))));
+  const initial=NetFrame.capture(G,[]);
+  assert.ok(Buffer.byteLength(JSON.stringify(FrameCodec.encode(initial))) < Buffer.byteLength(JSON.stringify(initial))*.55);
+  G.toss(G.f[0]); G.gas(G.f[1]); G.spit(G.f[1],40,{owner:G.f[1]});
+  G.f[1].line = {x:23,y:7,d:G.f[0]};
+  G.f[1].buffs.pow=3;
+  G.f[1].stats.hits=14;
+  G.f[1].jet={fuel:2};
+  G.f[1].pose.hFx=34.567;
+  G.f[0].wins=2;
+  G.f[0].say='Победа'; G.f[0].sayT=1;
+  G.phase='over'; G.winner=G.f[0]; G.inputAck=52;
+  const frame={...NetFrame.capture(G,['gong']),wire:112,seq:501,id:0,broadcast:true,direct:true};
+  const recv=compact(frame);
+  assert.equal(recv.win,0);
+  for(const key of ['wire','seq','id','ack','broadcast','direct']) assert.equal(recv[key],frame[key]);
+  NetFrame.apply(guest,recv);
+  assert.equal(guest.winner,guest.f[0]);
+  assert.equal(guest.f[0].say,'Победа');
+  assert.equal(guest.f[1].buffs.pow,3);
+  assert.equal(guest.f[1].stats.hits,14);
+  assert.equal(guest.f[1].line.d,guest.f[0]);
+  assert.equal(guest.f[1].jet.fuel,2);
+  assert.equal(guest.puke.length,1);
+  assert.equal(guest.items.at(-1).owner,true);
+  assert.ok(Math.abs(guest.f[1].pose.hFx-34.567)<.051);
+  assert.equal(guest.items.length,G.items.length);
+  for (let i=0;i<G.items.length;i++) {
+    assert.equal(guest.items[i].type,G.items[i].type);
+    assert.ok(Math.abs(guest.items[i].x-G.items[i].x)<.051);
+  }
+});
+
+test('Прогноз до подтверждения влияет только на отображение, отменяется при попадании и паузе',()=>{
+  const {G,NetView}=game();
+  G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
+  const view=new NetView(), f=G.f[1];
+  view.receive(G,0,10);
+  view.fighters(G,DT,11);
+  const input=(key,n,t)=>view.press(G,{l:false,r:false,[key]:true},n,t);
+  input('d',1,12);
+  assert.ok(view.fighters(G,DT,13)[1].pose.hy>12);
+  assert.equal(f.st,'idle');assert.equal(f.pose.hy,0);
+  view.receive(G,0,30);
+  assert.ok(view.fighters(G,DT,32)[1].pose.hy>20);
+  view.receive(G,1,50);
+  assert.ok(view.fighters(G,DT,52)[1].pose.hy<15);
+  input('L',2,55);
+  const jab=view.fighters(G,DT,56)[1];
+  assert.notEqual(jab.pose.hFx,f.pose.hFx);
+  assert.equal(G.f[0].hp,G.f[0].ch.hp);
+  assert.equal(f.stam,100);
+  f.st='hit'; view.receive(G,1,70);
+  assert.deepEqual(view.fighters(G,DT,71)[1].pose,f.pose);
+  f.st='idle';input('u',3,90);
+  assert.ok(view.fighters(G,DT,92)[1].y<0);
+  assert.equal(f.y,0);
+  G.paused=true;assert.equal(view.fighters(G,DT,100),G.f);
+  G.paused=false;assert.equal(view.action,null);
+  input('l',4,105);
+  assert.ok(view.fighters(G,DT,106)[1].x<f.x);
+  assert.equal(view.fighters(G,DT,500),G.f);
+  assert.equal(view.input,null);
+});
+
+test('Зритель видит плавное движение обоих бойцов без прогноза и без переноса между раундами',()=>{
+  const {G,NetView}=game();
+  G.start({mode:'online',p1:0,p2:1,local:1,watching:true});G.phase='fight';
+  const view=new NetView();
+  view.receive(G,0,0);view.fighters(G,DT,0);
+  G.f[0].x+=20;G.f[1].x-=20;
+  view.receive(G,1,33);
+  view.press(G,{d:true},2,35);
+  const mid=view.fighters(G,DT,49.5);
+  assert.equal(mid[0].x,-190);assert.equal(mid[1].x,190);
+  assert.equal(mid[1].pose.hy,0);
+  assert.equal(view.fighters(G,DT,66)[1].x,180);
+  G.nextRound();G.phase='fight';view.receive(G,1,70);
+  assert.equal(view.fighters(G,DT,70)[1].x,200);
+});
+
+test('Ограничение частоты требует признаков растущей очереди, после стабилизации снимается',()=>{
+  const {LinkQuality}=game();
+  const q=new LinkQuality();
+  const probe=(t,rtt,loss)=>q.sample({...q.ping(t),loss},t+rtt);
+  probe(0,90,0);
+  probe(500,180,21);
+  assert.equal(q.mode,1);
+  probe(1000,250,25);
+  assert.equal(q.mode,2);
+  for(let i=3;i<15;i++)probe(i*500,90,0);
+  assert.equal(q.mode,0);
+});
+
+test('Старый хозяин без подтверждений ввода не блокирует движение после замаха',()=>{
+  const {G,NetView}=game();
+  G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
+  const view=new NetView();
+  view.receive(G,undefined,0);
+  view.press(G,{L:true,l:false,r:false},1,1);
+  view.fighters(G,DT,10);
+  view.receive(G,undefined,120);
+  view.receive(G,undefined,230);
+  view.press(G,{l:true,r:false},2,231);
+  assert.ok(view.fighters(G,DT,232)[1].x<G.f[1].x);
+});
+
+test('При 30 снимках в секунду и экране 60 Гц соперник движется каждый кадр после разгона',()=>{
+  const {G,NetView}=game();
+  G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
+  const view=new NetView();
+  let prev;
+  for(let i=0;i<60;i++) {
+    const now=i*1000/60;
+    if (i%2===0) {
+      G.f[0].x=-600+4*i;
+      view.receive(G,0,now);
+    }
+    const x=view.fighters(G,DT,now)[0].x;
+    if (i>=4) assert.ok(Math.abs(x-prev-4)<.1,'Шаг '+i+' равен '+(x-prev));
+    prev=x;
+  }
 });
