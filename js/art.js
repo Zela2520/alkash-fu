@@ -26,8 +26,8 @@ const CHARS = [
   {
     id: 'tolik', name: 'Дядя Толик', style: 'Стиль пузатого журавля',
     perk: 'Лёгкие удары не выбивают бутылку изо рта',
-    way: { name: 'Прёт напролом', tip: 'Почти не закрывается: отступи и бей навстречу.', atk: 1.3, block: .55, think: .85 },
-    hp: 110, spd: .93, dmg: 1.02, tol: 1, wpn: 1, thr: 1, armorDrink: true,
+    way: { name: 'Прёт напролом', tip: 'Почти не закрывается: отступи и бей навстречу.', atk: 1.35, block: .3, dodge: .6, think: .82 },
+    hp: 110, spd: .93, dmg: .97, tol: 1, wpn: 1, thr: 1, armorDrink: true,
     skin: '#e2a184', top: '#e9e2d0', legs: '#27365e', shoe: '#3b6ea8', hair: '#6d5a4c',
     w: 26, belly: 25, arm: 1.12, leg: 1, L: 80, torso: 'tank', shoes: 'slides',
     lines: ['Ты меня уважаешь?!', 'Ща как дам!', 'Подержи моё пиво!', 'За жену! За тёщу!']
@@ -63,7 +63,7 @@ const CHARS = [
     id: 'lyoha', name: 'Лёха Семечка', style: 'Школа корточек',
     perk: 'Сидит на корточках (S) — лузгает семки и лечится',
     way: { name: 'Бьёт по ногам', tip: 'Подсечку пропускай прыжком и не давай лузгать.', low: 3.5 },
-    hp: 111, spd: 1.08, dmg: 1.09, tol: 1, wpn: 1, thr: 1,
+    hp: 113, spd: 1.08, dmg: 1.13, tol: 1, wpn: 1, thr: 1,
     skin: '#e0a27e', top: '#1f2f63', legs: '#1f2f63', shoe: '#e8e4dc', hair: '#5a4332', hat: '#5b5f55',
     w: 23, belly: 4, arm: 1, leg: .95, L: 80, torso: 'track', shoes: 'sneakers',
     lines: ['Есть чё? А если найду?', 'Э, слышь, сюда иди!', 'Семки есть?', 'Ты с какого района?']
