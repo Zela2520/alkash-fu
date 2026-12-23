@@ -2,13 +2,15 @@
 'use strict';
 
 const Snd = {
-  ctx: null, live: false, muted: false, drunk: 0, step: 0, next: 0,
+  ctx: null, live: false, level: 'on', drunk: 0, step: 0, next: 0,
+  tune: 'yard', rush: false, tuned: 'yard', // что играть, торопиться ли, что играет сейчас
+  LEVELS: { on: 'весь', effects: 'без музыки', off: 'выключен' },
   // Создание AudioContext подвешивает страницу на 0,2 с и дольше, поэтому оно идёт при загрузке, а не по первому нажатию.
   warm() {
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const a = this.ctx = new AC();
-    this.master = a.createGain(); this.master.gain.value = this.muted ? 0 : .8;
+    this.master = a.createGain(); this.master.gain.value = this.level === 'off' ? 0 : .8;
     const comp = a.createDynamicsCompressor(); this.master.connect(comp); comp.connect(a.destination);
     this.sfx = a.createGain(); this.sfx.gain.value = .9; this.sfx.connect(this.master);
     this.music = a.createGain(); this.music.gain.value = .2;
@@ -23,7 +25,10 @@ const Snd = {
     this.live = true; this.lfo.start(); this.next = this.ctx.currentTime + .1;
     setInterval(() => this.tick(), 40);
   },
-  setMuted(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .02); },
+  setLevel(v) { this.level = v; if (this.ctx) this.master.gain.setTargetAtTime(v === 'off' ? 0 : .8, this.ctx.currentTime, .02); },
+  nextLevel() { const all = Object.keys(this.LEVELS); return all[(all.indexOf(this.level) + 1) % all.length]; },
+  // раньше хранилось только «выключен»
+  restore(level, muted) { return Object.hasOwn(this.LEVELS, level ?? '') ? level : muted ? 'off' : 'on'; },
   noise(dur, freq, q, vol, type = 'bandpass', sweep, dest, at) {
     const a = this.ctx; if (!a) return; const t = at || a.currentTime;
     const s = a.createBufferSource(); s.buffer = this.nb; s.loop = true;
@@ -73,26 +78,44 @@ const Snd = {
       case 'snore': this.noise(.7, 190, 4, .9, 'bandpass', 330); break;
     }
   },
-  // Дворовый марш: «ум-па» в ля-миноре + пентатоника
+  // Мелодии по восемь тактов: бас, минор или мажор, ноты в полутонах от «до» (0 — тишина)
+  TUNES: {
+    yard: { // дворовый марш: «ум-па» в ля-миноре и пентатоника
+      root: [110, 110, 146.8, 110, 87.3, 98, 82.4, 110], minor: [1, 1, 1, 1, 0, 0, 0, 1], mel: [
+        [9, 0, 12, 0, 14, 0, 12, 9, 7, 0, 9, 0, 0, 0, 0, 0], [7, 0, 9, 0, 12, 0, 9, 7, 4, 0, 2, 0, 4, 0, 0, 0],
+        [14, 0, 14, 16, 14, 0, 12, 0, 9, 0, 12, 0, 14, 0, 0, 0], [16, 0, 14, 12, 9, 0, 7, 0, 9, 0, 0, 0, 0, 0, 0, 0],
+        [12, 0, 12, 0, 16, 0, 14, 12, 9, 0, 0, 0, 7, 0, 9, 0], [14, 0, 14, 0, 19, 0, 16, 14, 12, 0, 0, 0, 14, 0, 0, 0],
+        [16, 0, 0, 14, 12, 0, 11, 0, 8, 0, 11, 0, 16, 0, 0, 0], [9, 0, 12, 9, 7, 0, 4, 0, 9, 0, 0, 0, 0, 0, 0, 0]] },
+    station: { // платформа: ре минор, перестук на две доли
+      root: [73.4, 73.4, 98, 73.4, 116.5, 87.3, 110, 73.4], minor: [1, 1, 1, 1, 0, 0, 0, 1], mel: [
+        [2, 2, 0, 5, 2, 2, 0, 9, 7, 0, 5, 0, 2, 0, 0, 0], [2, 2, 0, 5, 7, 7, 0, 5, 9, 0, 0, 0, 0, 0, 0, 0],
+        [10, 10, 0, 9, 7, 7, 0, 5, 7, 0, 9, 0, 10, 0, 0, 0], [9, 9, 0, 7, 5, 5, 0, 4, 2, 0, 0, 0, 0, 0, 0, 0],
+        [14, 0, 0, 12, 10, 0, 0, 9, 10, 0, 12, 0, 14, 0, 0, 0], [12, 0, 0, 10, 9, 0, 0, 7, 5, 0, 7, 0, 9, 0, 0, 0],
+        [9, 9, 0, 13, 9, 9, 0, 13, 16, 0, 13, 0, 9, 0, 0, 0], [14, 0, 9, 0, 5, 0, 9, 0, 2, 0, 0, 0, 0, 0, 0, 0]] },
+    cop: { // участковый: тяжёлый шаг в ми миноре
+      root: [82.4, 82.4, 82.4, 73.4, 65.4, 65.4, 61.7, 82.4], minor: [1, 1, 1, 0, 0, 0, 0, 1], mel: [
+        [4, 0, 0, 0, 4, 0, 0, 0, 7, 0, 6, 0, 4, 0, 0, 0], [4, 0, 0, 0, 4, 0, 0, 0, 11, 0, 10, 0, 11, 0, 0, 0],
+        [16, 0, 0, 0, 14, 0, 0, 0, 11, 0, 7, 0, 4, 0, 0, 0], [6, 0, 6, 0, 9, 0, 6, 0, 2, 0, 0, 0, 0, 0, 0, 0],
+        [7, 0, 0, 7, 7, 0, 4, 0, 7, 0, 0, 7, 12, 0, 0, 0], [11, 0, 0, 11, 11, 0, 7, 0, 4, 0, 7, 0, 12, 0, 0, 0],
+        [11, 0, 10, 0, 11, 0, 15, 0, 18, 0, 15, 0, 11, 0, 0, 0], [16, 0, 11, 0, 7, 0, 6, 0, 4, 0, 0, 0, 4, 0, 0, 0]] }
+  },
   tick() {
-    const a = this.ctx; if (!a || a.state !== 'running') return;
+    const a = this.ctx; if (!a || a.state !== 'running' || this.level !== 'on') return;
+    if (this.tuned !== this.tune) { this.tuned = this.tune; this.step = 0; }
+    const T = this.TUNES[this.tuned];
     if (this.next < a.currentTime - .5) this.next = a.currentTime + .05;
     const d = clamp(this.drunk / 4, 0, 1);
     this.lfoG.gain.value = d * 85; this.lp.frequency.value = lerp(5200, 1500, d);
     while (this.next < a.currentTime + .14) {
       const s = this.step++, t = this.next, i = s % 16, bar = (s / 16 | 0) % 8, D = this.music;
-      const root = [110, 110, 146.8, 110, 87.3, 98, 82.4, 110][bar], minor = [1, 1, 1, 1, 0, 0, 0, 1][bar];
+      const root = T.root[bar], minor = T.minor[bar];
       if (i % 8 === 0) { this.tone('triangle', root, root, .3, .95, t, D, 1); this.tone('sine', 120, 42, .12, 1, t, D); }
       if (i % 8 === 4) { this.tone('triangle', root * .75, root * .75, .26, .8, t, D, 1); this.noise(.1, 1700, .8, .5, 'bandpass', 0, D, t); }
       if (i % 4 === 2) for (const k of [2, minor ? 2.378 : 2.52, 3]) this.tone('sawtooth', root * k, root * k, .12, .12, t, D, 1);
       if (i % 2 === 0) this.noise(.03, 7600, 1, .14, 'highpass', 0, D, t);
-      const mel = [
-        [9, 0, 12, 0, 14, 0, 12, 9, 7, 0, 9, 0, 0, 0, 0, 0], [7, 0, 9, 0, 12, 0, 9, 7, 4, 0, 2, 0, 4, 0, 0, 0],
-        [14, 0, 14, 16, 14, 0, 12, 0, 9, 0, 12, 0, 14, 0, 0, 0], [16, 0, 14, 12, 9, 0, 7, 0, 9, 0, 0, 0, 0, 0, 0, 0],
-        [12, 0, 12, 0, 16, 0, 14, 12, 9, 0, 0, 0, 7, 0, 9, 0], [14, 0, 14, 0, 19, 0, 16, 14, 12, 0, 0, 0, 14, 0, 0, 0],
-        [16, 0, 0, 14, 12, 0, 11, 0, 8, 0, 11, 0, 16, 0, 0, 0], [9, 0, 12, 9, 7, 0, 4, 0, 9, 0, 0, 0, 0, 0, 0, 0]][bar][i];
+      const mel = T.mel[bar][i];
       if (mel && (s / 128 | 0) % 3 !== 2) { const f = 261.63 * Math.pow(2, mel / 12); this.tone('square', f, f, .2, .15, t, D, 1); this.tone('triangle', f * 2, f * 2, .16, .14, t, D, 1); }
-      this.next += .128 * (1 + d * .16 * Math.sin(s * .4)) * (s % 2 ? .92 : 1.08);
+      this.next += (this.rush ? .108 : .128) * (1 + d * .16 * Math.sin(s * .4)) * (s % 2 ? .92 : 1.08);
     }
   }
 };

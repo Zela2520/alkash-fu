@@ -8,14 +8,14 @@
 
   G.demo = demo;
   // --- настройки ---
-  G.soft = store.get('soft', matchMedia('(prefers-reduced-motion: reduce)').matches); Snd.muted = store.get('mute', false);
-  const labels = () => { for (const i of ['b-mute', 'b-pmute']) $(i).textContent = 'Звук: ' + (Snd.muted ? 'выключен' : 'включён'); for (const i of ['b-soft', 'b-psoft']) $(i).textContent = 'Пьяный экран: ' + (G.soft ? 'мягкий' : 'полный'); };
+  G.soft = store.get('soft', matchMedia('(prefers-reduced-motion: reduce)').matches); Snd.level = Snd.restore(store.get('sound', null), store.get('mute', false));
+  const labels = () => { for (const i of ['b-mute', 'b-pmute']) $(i).textContent = 'Звук: ' + Snd.LEVELS[Snd.level]; for (const i of ['b-soft', 'b-psoft']) $(i).textContent = 'Пьяный экран: ' + (G.soft ? 'мягкий' : 'полный'); };
   Rumble.on = store.get('rumble', !matchMedia('(prefers-reduced-motion: reduce)').matches);
   const shiver = () => { $('b-rumble').hidden = !Rumble.able(); $('b-rumble').textContent = 'Вибрация: ' + (Rumble.on ? 'включена' : 'выключена'); };
   $('b-rumble').onclick = () => { Rumble.on = !Rumble.on; store.set('rumble', Rumble.on); shiver(); if (Rumble.on) Rumble.send(0, 'heavy'); };
   const yard = () => { $('b-season').textContent = 'Двор: ' + Season.NAMES[Season.valid(store.get('season', 'auto'))]; $('tagline').textContent = `Двор, ${Season.NAMES[Stage.season]}, получка.`; };
   $('b-season').onclick = () => { store.set('season', Season.next(store.get('season', 'auto'))); G.dress(); yard(); };
-  const mute = () => { Snd.setMuted(!Snd.muted); store.set('mute', Snd.muted); labels(); };
+  const mute = () => { Snd.setLevel(Snd.nextLevel()); store.set('sound', Snd.level); labels(); };
   const soft = () => { G.soft = !G.soft; store.set('soft', G.soft); labels(); };
   $('b-mute').onclick = $('b-pmute').onclick = mute; $('b-soft').onclick = $('b-psoft').onclick = soft; labels();
 

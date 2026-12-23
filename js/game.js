@@ -201,6 +201,11 @@ const G = {
   pop(x, y, s, col, size) { this.pops.push({ x, y, s, col, size, t: 0, a: rnd(-.1, .1) }); if (this.pops.length > 14) this.pops.shift(); },
 
   /* ---------- шаг ---------- */
+  // какую музыку играть: место или босс; конец раунда и мало здоровья — быстрее
+  mood() {
+    const real = !['demo', 'train'].includes(this.o.mode);
+    return { tune: this.o.boss ? 'cop' : this.o.place || 'yard', rush: real && this.phase === 'fight' && (this.clock < 11 || this.f.some(f => f.hp < f.ch.hp * .25)) };
+  },
   // повтор подключается отдельным файлом; онлайн и показательные бои обходятся без него
   replay: null,
   replayable() { return this.replay && !this.soft && (this.solo || this.o.mode === 'duo') && this.f.some(f => f.wins >= (this.o.goal || 2) - 1); },
@@ -314,7 +319,7 @@ const G = {
     if (this.o.event === 'dark') Stage.drawDark(c, this.cam, vw, fighters);
     // насколько мутно
     let e = demo || this.o.watching ? 0 : this.o.mode === 'duo' ? Math.max(a.eff, b.eff) * .62 : this.f[this.local].eff; let v = clamp((e - .3) / 4, 0, 1); v = Math.pow(v, .85); if (!demo && !this.o.watching && (this.solo || this.o.mode === 'online') && this.f[this.local].st === 'pass') v = 1; if (this.soft) v *= .3;
-    this.vis += (v - this.vis) * Math.min(1, dt * 1.6); Snd.drunk = this.vis * 4;
+    this.vis += (v - this.vis) * Math.min(1, dt * 1.6); Snd.drunk = this.vis * 4; Object.assign(Snd, this.mood());
     const simple = this.low > 0 || !!Post.lost;
     if (this.out.hidden !== simple) {
       this.out.hidden = simple;
