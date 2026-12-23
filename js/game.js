@@ -51,9 +51,9 @@ const G = {
     if (o.vsBot) {
       this.f[this.local].read = human(SOLO);
       this.f[1 - this.local].read = bot(lv);
-      this.f[1 - this.local].botDmg = DIFF[lv].dmg;
+      this.f[1 - this.local].botDmg = skill(lv).dmg;
     }
-    if (this.solo) this.f[1].botDmg = DIFF[lv].dmg;
+    if (this.solo) this.f[1].botDmg = skill(lv).dmg;
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
     this.round = 0; this.paused = false; this.nextRound();
   },

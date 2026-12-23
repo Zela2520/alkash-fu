@@ -321,9 +321,13 @@ const DIFF = [
   { name: 'Нормальный', think: .19, atk: .66, block: .38, dodge: .16, dmg: 1, limit: 3.2, risk: .2 },
   { name: 'Чемпион двора', think: .1, atk: .9, block: .62, dodge: .3, dmg: 1.12, limit: 2.8, risk: .08 }
 ];
+// Дробный уровень — смесь соседних: 1.5 посередине между «Нормальным» и «Чемпионом»
+const skill = level => { const a = DIFF[Math.floor(level)], b = DIFF[Math.ceil(level)], r = {}; for (const k in a) r[k] = typeof a[k] === 'number' ? lerp(a[k], b[k], level % 1) : a[k]; return r; };
+// Сложность соперника в турнире с ботами: строка — выбранный уровень, столбец — этап
+const CUP_LEVELS = [[0, .25, .5, .8], [.6, .9, 1.2, 1.5], [1.1, 1.4, 1.7, 2]];
 const T0 = i => ITEMS[i.type].drink && !i.empty;
 function bot(level) {
-  const D = DIFF[level]; let next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0;
+  const D = skill(level); let next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0;
   const press = k => { pulse[k] = 3; };
   const fn = (f, foe, G) => {
     const o = nope(), dt = 1 / 60; next -= dt; holdT -= dt; if (holdT <= 0) hold = {};
@@ -378,7 +382,7 @@ function bot(level) {
           else if (f.bac > 1.3) { hold = { d: 1 }; holdT = .16; press('H'); }
           else { hold = { [away]: 1 }; holdT = .25; }
         }
-      } else if (dist < 260 && Math.random() < .14) { hold = { u: 1, [to]: 1 }; holdT = .18; setTimeout(() => press(Math.random() < .5 ? 'L' : 'H'), 260); }
+      } else if (dist < 260 && Math.random() < .14) { hold = { u: 1, [to]: 1 }; holdT = .18; later.push({ t: .26, k: Math.random() < .5 ? 'L' : 'H' }); }
       else if (Math.random() < .88) { hold = { [to]: 1 }; holdT = .3; } else { hold = { [away]: 1 }; holdT = .22; }
     }
     if (goal && G.items.includes(goal)) { const gx = goal.x - f.x; if (Math.abs(gx) < 40) { press('E'); goal = null; next = .3; } else { hold = { [gx > 0 ? 'r' : 'l']: 1 }; holdT = .1; } }

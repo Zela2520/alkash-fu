@@ -26,7 +26,7 @@ const CHARS = [
   {
     id: 'tolik', name: 'Дядя Толик', style: 'Стиль пузатого журавля',
     perk: 'Лёгкие удары не выбивают бутылку изо рта',
-    hp: 110, spd: .93, dmg: 1.05, tol: 1, wpn: 1, thr: 1, armorDrink: true,
+    hp: 110, spd: .93, dmg: 1.02, tol: 1, wpn: 1, thr: 1, armorDrink: true,
     skin: '#e2a184', top: '#e9e2d0', legs: '#27365e', shoe: '#3b6ea8', hair: '#6d5a4c',
     w: 26, belly: 25, arm: 1.12, leg: 1, L: 80, torso: 'tank', shoes: 'slides',
     lines: ['Ты меня уважаешь?!', 'Ща как дам!', 'Подержи моё пиво!', 'За жену! За тёщу!']
@@ -34,7 +34,7 @@ const CHARS = [
   {
     id: 'mihalych', name: 'Михалыч', style: 'Железная тельняшка',
     perk: 'Арматура, ветка и кирпич бьют на 25% больнее',
-    hp: 100, spd: 1, dmg: 1.07, tol: 1, wpn: 1.25, thr: 1,
+    hp: 96, spd: 1, dmg: 1.04, tol: 1, wpn: 1.25, thr: 1,
     skin: '#d18f70', top: '#eef0ee', legs: '#5d6642', shoe: '#2d2526', hair: '#8d8b8b',
     w: 27, belly: 9, arm: 1.2, leg: 1.05, L: 84, torso: 'telnyashka', shoes: 'boots',
     lines: ['Никто кроме нас!', 'Равняйсь! Смирно!', 'Я служил, сынок!', 'Упал, отжался!']
@@ -58,7 +58,7 @@ const CHARS = [
   {
     id: 'lyoha', name: 'Лёха Семечка', style: 'Школа корточек',
     perk: 'Сидит на корточках (S) — лузгает семки и лечится',
-    hp: 110, spd: 1.08, dmg: 1.07, tol: 1, wpn: 1, thr: 1,
+    hp: 111, spd: 1.08, dmg: 1.09, tol: 1, wpn: 1, thr: 1,
     skin: '#e0a27e', top: '#1f2f63', legs: '#1f2f63', shoe: '#e8e4dc', hair: '#5a4332', hat: '#5b5f55',
     w: 23, belly: 4, arm: 1, leg: .95, L: 80, torso: 'track', shoes: 'sneakers',
     lines: ['Есть чё? А если найду?', 'Э, слышь, сюда иди!', 'Семки есть?', 'Ты с какого района?']
@@ -66,7 +66,7 @@ const CHARS = [
   {
     id: 'zahar', name: 'Дед Захар', style: 'Клюка мудрости',
     perk: 'Клюка всегда при нём: бросил — сама вернётся в руку',
-    hp: 101, spd: .95, dmg: 1.02, tol: .8, wpn: 1, thr: 1, cane: true,
+    hp: 104, spd: .96, dmg: 1.05, tol: .8, wpn: 1, thr: 1, cane: true,
     skin: '#dba58c', top: '#5d6350', legs: '#4a3f45', shoe: '#6a6660', hair: '#ece8e0', hat: '#b23a48',
     w: 24, belly: 8, arm: 1.05, leg: .96, L: 76, torso: 'vatnik', shoes: 'boots',
     lines: ['Вот в наше время дрались!', 'Молокосос!', 'Я ещё ого-го!', 'Уступи место, хамло!']
