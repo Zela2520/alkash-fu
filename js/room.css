@@ -11,7 +11,7 @@
 #menu nav span,#menu nav svg{transform:skew(6deg)}
 #menu nav svg,.tools svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #menu nav svg{color:var(--gold)}
-#menu #b-online{background:#d5393b;font-size:26px;min-height:70px;box-shadow:0 4px #160f19,inset 0 -5px #ae2536,inset 0 3px #fb6760}
+#menu #b-online{background:#cc3436;font-size:26px;min-height:70px;box-shadow:0 4px #160f19,inset 0 -5px #ae2536,inset 0 3px #fb6760}
 #b-online small{font:600 13px Rubik,sans-serif;margin:1px 0;color:inherit}
 #b-online:after{content:'›';font:38px/1 "Russo One",sans-serif;margin-left:auto}
 #menu #b-online svg{width:31px;height:31px;color:inherit}
@@ -41,7 +41,7 @@
 .ticket button{font-size:17px}
 .ticket .main{background:#c8323a;text-align:center}
 .ticket .back{border:none;background:none;box-shadow:none;padding:6px 10px}
-#join{display:flex;gap:8px;margin-top:10px}
+#join{display:flex;gap:8px;margin-top:10px}#join button{flex:none}
 .ticket input{font:600 18px Rubik,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:6px;padding:8px 12px;width:100%}
 .ticket label{display:block;color:var(--gold);margin-top:20px;font-weight:bold}
 #invite{display:grid;grid-template-columns:152px 1fr;gap:16px;align-items:center}

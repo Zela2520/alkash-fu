@@ -10,6 +10,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script id="guard">
+// Не дошёл хоть один скрипт — меню мертво. Пробуем загрузиться ещё раз, потом говорим прямо.
+{ let lost = false;
+  addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') lost = true; }, true);
+  addEventListener('load', () => {
+    let again = false;
+    try { if (!lost) sessionStorage.removeItem('retry'); else if (!sessionStorage.getItem('retry')) { sessionStorage.setItem('retry', '1'); again = true; } } catch { }
+    if (again) location.reload(); else document.getElementById('broken').hidden = !lost;
+  }); }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600&family=Russo+One&display=swap" rel="stylesheet">
 <style>
@@ -89,6 +99,9 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 
 /* --- «?» и пауза --- */
 [hidden]{display:none!important}
+#broken{position:fixed;z-index:9;inset:12px 12px auto;margin:auto;width:fit-content;max-width:calc(100vw - 24px);display:flex;gap:16px;align-items:center;padding:12px 16px;background:var(--cream);color:var(--ink);border:4px solid var(--red);border-radius:12px}
+#broken p{margin:0;font-weight:600}
+#broken button{flex:none}
 .ico{position:fixed;display:none;width:44px;height:44px;min-height:0;padding:0;border:0;background:none;color:var(--cream);place-items:center;z-index:2}
 .ico i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,243,220,.7);background:rgba(29,17,24,.6);font:400 18px/1 "Russo One",sans-serif;opacity:.75}
 .ico:focus-visible{background:none;color:var(--cream);box-shadow:none}
@@ -344,6 +357,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <section class="screen" id="over"><div><h2 id="o-t"></h2><div id="sum"></div><nav><button id="b-again">Реванш</button><button id="b-pick">Сменить бойцов</button><button id="b-menu">В меню</button></nav></div></section>
 
 <div id="coach" hidden><div role="status"><small id="coach-n"></small><b id="coach-t"></b><span id="coach-k"></span></div><button id="coach-skip">Пропустить<u class="desk"> · Enter</u></button></div>
+<div id="broken" role="alert" hidden><p>Игра загрузилась не до конца. Проверь интернет.</p><button onclick="location.reload()">Обновить</button></div>
 <div id="medal" role="status" hidden></div>
 <div id="turn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="14" rx="1.500"/><path d="M3 14c0 4 3 7 7 7M10 21l-2.500-2M10 21l-2 2"/></svg><span>Поверни телефон: в ширину двор больше, а драться удобнее.</span></div>
 <button class="ico" id="b-stop" aria-label="Пауза" title="Пауза"><i>II</i></button>
