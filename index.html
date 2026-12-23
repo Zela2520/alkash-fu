@@ -188,6 +188,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .touch #cup>h2{order:-2;padding:0}
 }
 </style>
+<link rel="stylesheet" href="js/room.css">
 </head>
 <body data-cur="menu">
 <div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
@@ -196,18 +197,41 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 
 <section class="screen on" id="menu"><div>
   <h1>Алкаш-фу</h1>
-  <p>Двор, осень, получка. Дерись руками и ногами, подбирай бутылки и пей: чем больше выпил, тем сильнее бьёшь и тем хуже понимаешь, где лево.</p>
+  <p>Двор, осень, получка.</p>
   <nav>
-    <button id="b-solo">Против бота</button>
-    <button id="b-cup">Турнир двора</button>
-    <button id="b-duo" class="desk">Вдвоём за клавиатурой</button>
-    <button id="b-keys">Управление и напитки</button>
-    <button id="b-mute"></button>
-    <button id="b-soft"></button>
-    <button id="b-full" class="only"></button>
+    <button id="b-online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4 6q8 4 16 0M4 18q8-4 16 0"/></svg><span>Играть онлайн<small>Позови собутыльника</small></span></button>
+    <button id="b-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v6c0 3-3 5-3 7H8c0-3-5-5-5-8a2 2 0 0 1 2-3h6a2 2 0 0 1 0 4H8M9 7v3M13 7v4M17 8v3"/></svg><span>Против бота</span></button>
+    <button id="b-cup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6m-5 1h10"/></svg><span>Турнир двора</span></button>
+    <button id="b-duo" class="desk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M9 9h.1M13 9h.1M17 9h1M5 12h.1M9 12h.1M13 12h.1M17 12h1M8 15h8"/></svg><span>За одной клавиатурой</span></button>
   </nav>
-  <small><span class="desk">Играй с клавиатуры или с телефона.</span><span class="only">Кнопки появятся на экране, как начнётся бой.</span> В игре перепой портит экран, в жизни — здоровье. <a href="studio.html">Кто это сделал: студии</a></small>
+  <div class="tools">
+    <button id="b-keys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.1"/></svg>Управление</button>
+    <button id="b-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>Настройки</button>
+  </div>
+  <small class="credit">В игре перепой портит экран, в жизни — здоровье.<br><a href="studio.html">Студии</a> · Версия 2.0</small>
 </div></section>
+
+<section class="screen" id="settings"><div class="ticket">
+  <h2>Настройки</h2>
+  <nav><button id="b-mute"></button><button id="b-soft"></button><button id="b-full" class="only"></button><button id="settings-back">Назад</button></nav>
+</div></section>
+<section class="screen" id="room"><div class="ticket">
+  <div class="strap">Онлайн · 1 на 1 <span id="ping"></span></div>
+  <h2 id="room-title">Позови собутыльника</h2>
+  <p id="room-msg" role="status"></p>
+  <div id="room-start">
+    <button class="main" id="create">Создать комнату</button>
+    <label for="code">Есть приглашение?</label>
+    <form id="join"><input id="code" maxlength="512" placeholder="Код или ссылка" autocomplete="off" spellcheck="false" aria-label="Код или ссылка"><button>Войти</button></form>
+  </div>
+  <div id="invite" hidden>
+    <canvas id="qr" aria-label="QR-код для входа в комнату"></canvas>
+    <div><strong id="room-code"></strong><input id="room-url" readonly aria-label="Ссылка на комнату"><button class="main" id="copy">Копировать ссылку</button></div>
+  </div>
+  <div id="lobby" hidden><div><b id="p0"></b><span id="choice0"></span></div><div><b id="p1"></b><span id="choice1"></span></div></div>
+  <div id="room-actions"><button class="back" id="leave">В меню</button><button class="main" id="room-action" hidden></button></div>
+</div></section>
+<div id="net-hud" hidden></div>
 
 <section class="screen panel" id="select">
   <h2 id="sel-t">Выбери бойца</h2>
@@ -244,6 +268,10 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/fighter.js"></script>
 <script charset="utf-8" src="js/touch.js"></script>
 <script charset="utf-8" src="js/game.js"></script>
+<script src="js/vendor/peerjs.min.js"></script>
+<script src="js/vendor/qrcode.min.js"></script>
+<script src="js/online.js"></script>
+<script src="js/match.js"></script>
 <script charset="utf-8" src="js/ui.js"></script>
 </body>
 </html>

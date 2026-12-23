@@ -1,0 +1,88 @@
+/* Афиша дворового боя */
+:root{--gold:#ffca50;--paper:#fff1d2;--sky:#9ad5e9}
+.screen{scrollbar-color:#835571 var(--ink)}
+#menu{background:linear-gradient(90deg,#1c101af5,#29162bec 22%,#2f182dc4 35%,transparent 61%)}
+#menu>div{width:min(100%,570px);margin:auto 0;padding:36px 0 24px clamp(22px,6vw,104px)}
+#menu h1{font-size:clamp(54px,7vw,100px);color:var(--gold);letter-spacing:-.04em;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+#menu p{font-size:clamp(15px,1.4vw,20px);color:var(--paper);font-weight:600;margin:18px 0 26px}
+#menu nav{gap:10px;width:min(93%,370px)}
+#menu nav button,.ticket button,#pause nav button,#over nav button{border:3px solid #160f19;box-shadow:0 4px #150f19,inset 0 2px #ffffff18;transition:background .14s,transform .14s;border-radius:6px}
+#menu nav button{display:flex;align-items:center;gap:14px;transform:skew(-6deg);padding:10px 20px;background:#472941;font-size:19px}
+#menu nav span,#menu nav svg{transform:skew(6deg)}
+#menu nav svg,.tools svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#menu nav svg{color:var(--gold)}
+#menu #b-online{background:#d5393b;font-size:26px;min-height:70px;box-shadow:0 4px #160f19,inset 0 -5px #ae2536,inset 0 3px #fb6760}
+#b-online small{font:600 13px Rubik,sans-serif;margin:1px 0;color:inherit}
+#b-online:after{content:'›';font:38px/1 "Russo One",sans-serif;margin-left:auto}
+#menu #b-online svg{width:31px;height:31px;color:inherit}
+#menu nav button:is(:hover,:focus-visible),#menu #b-online:is(:hover,:focus-visible),.ticket button:is(:hover,:focus-visible){color:var(--ink);background:var(--gold);box-shadow:0 4px #160f19,inset 0 -4px #da862e}
+#menu nav button:is(:hover,:focus-visible){transform:translateX(6px) skew(-6deg)}
+#menu nav button:is(:hover,:focus-visible) svg{color:inherit}
+.tools{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px}
+.tools button{background:transparent;padding:4px 0;border:none;font:600 15px Rubik,sans-serif;display:flex;align-items:center;gap:6px}
+.tools button:is(:hover,:focus-visible){color:var(--gold)}
+.tools svg{width:20px;height:20px}
+#menu .credit{font-size:13px;margin:6px 0;color:#dac3c0}
+[data-cur=menu] #b-info,.touch #menu #b-duo{display:none}
+#cards button{background:#472941;border-radius:7px;box-shadow:0 4px #180f19}
+#cards canvas{background:radial-gradient(ellipse at 50% 110%,#ffdb93,transparent 90%),linear-gradient(120deg,var(--card),#260f2840),var(--card);object-fit:contain}
+.touch #cards canvas{object-fit:contain}
+#cards button:is(:hover,:focus-visible){background:var(--gold);color:var(--ink);border-color:var(--gold)}
+#cards i{color:#ffdc95;opacity:1}
+#cards button:is(:hover,:focus-visible) i{color:inherit}
+#select,#help,#cup{background:linear-gradient(135deg,#251428fa,#49243af5)}
+#pause>div,#over>div{margin:auto}
+#room,#settings{background:#201024b8;padding:18px max(16px,var(--l,0px)) 18px max(16px,var(--r,0px))}
+.ticket{width:min(100%,560px);margin:auto;background:linear-gradient(130deg,#48283e,#291929);border:4px solid #190f18;border-radius:12px;padding:24px 30px 28px;box-shadow:inset 0 3px #784354,0 8px #170f18}
+.ticket h2{color:var(--gold);font-size:clamp(25px,4vw,39px);line-height:1.15;letter-spacing:-.025em;text-shadow:0 3px var(--ink)}
+.ticket .strap{display:flex;justify-content:space-between;color:var(--paper);font:600 13px Rubik,sans-serif;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
+.ticket nav{width:100%;margin-top:18px}
+.ticket p{margin:12px 0 18px}
+.ticket button{font-size:17px}
+.ticket .main{background:#c8323a;text-align:center}
+.ticket .back{border:none;background:none;box-shadow:none;padding:6px 10px}
+#join{display:flex;gap:8px;margin-top:10px}
+.ticket input{font:600 18px Rubik,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:6px;padding:8px 12px;width:100%}
+.ticket label{display:block;color:var(--gold);margin-top:20px;font-weight:bold}
+#invite{display:grid;grid-template-columns:152px 1fr;gap:16px;align-items:center}
+#qr{width:100%;border-radius:6px;image-rendering:pixelated}
+#invite button,#create{width:100%}
+#room-code{display:block;letter-spacing:.07em;color:var(--gold);font:clamp(20px,4vw,29px) "Russo One",sans-serif}
+#room-url{font-size:13px;padding:7px;margin:8px 0}
+#ping,.strap span{color:#a7e4c4}
+#net-hud{position:fixed;top:calc(var(--top,0px) + var(--u)*100px);left:50%;transform:translateX(-50%);pointer-events:none;background:#1d1118cf;border-radius:12px;padding:2px 9px;color:#b1ebc4;font:600 13px Rubik,sans-serif}
+.touch #net-hud{top:calc(var(--top) + var(--u)*94px + 46px)}
+#room-actions{display:flex;margin-top:18px;gap:10px;justify-content:space-between}
+#room-msg{min-height:24px}
+#lobby{background:#201222;border-radius:6px;padding:14px;display:grid;gap:8px}
+#lobby div{display:flex;justify-content:space-between;gap:8px}
+#lobby b{color:var(--gold)}
+#lobby div+div b{color:var(--sky)}
+#room .main:disabled,#over button:disabled{opacity:.65;pointer-events:none}
+@media(max-width:550px){
+ #invite{grid-template-columns:1fr}#qr{width:144px;margin:auto}
+ #menu>div{padding-right:12px}#menu h1{font-size:15vw}
+ #menu nav button{font-size:16px}#menu #b-online{font-size:21px}
+ .ticket{padding:18px}.ticket button{font-size:15px;padding:8px 12px}
+}
+@media(max-height:650px) and (orientation:landscape){
+ #menu>div,.touch #menu>div{padding:18px 0 12px calc(var(--l,0px) + 32px);width:min(70%,490px)}
+ #menu h1,.touch #menu h1{font-size:clamp(34px,12vh,62px)}
+ #menu p,.touch #menu p{font-size:14px;margin:12px 0}
+ #menu nav{grid-template-columns:1fr 1fr;width:94%;gap:7px}
+ #menu nav button,#menu #b-online{min-height:42px;font-size:15px;padding:5px 9px;gap:7px}
+ #menu nav svg,#menu #b-online svg{width:19px;height:19px}
+ #menu #b-online,.touch #menu #b-solo{grid-column:span 2}
+ #b-online small{display:inline;margin-left:10px;font-size:12px}
+ #b-online:after{font-size:24px}
+ #menu .tools{margin-top:6px;gap:12px}#menu .tools button{font-size:13px;min-height:38px}
+ #menu .credit{font-size:11px;margin:0}
+ #room,#settings{padding-block:8px 14px}
+ .ticket{padding:12px 18px}.ticket h2{font-size:25px}.ticket .strap{font-size:11px;margin-bottom:3px}
+ .ticket p,#room-actions,.ticket label{margin:8px 0 0}.ticket p{margin-bottom:8px;font-size:14px}
+ .ticket button{min-height:40px;padding:6px 12px;font-size:15px}
+ #invite{grid-template-columns:132px 1fr}#qr{width:130px}
+ #room-code{font-size:21px}
+}
+@media(orientation:portrait){.touch #menu>div{padding-top:72px}.touch #menu h1{font-size:15vw}}
+@media(prefers-reduced-motion:reduce){#menu nav button{transition:none}}

@@ -34,6 +34,7 @@ const Snd = {
     o.connect(g); g.connect(dest || this.sfx); o.start(t); o.stop(t + dur + .02);
   },
   play(n) {
+    if (this.events) this.events.push(n);
     const a = this.ctx; if (!a || a.state !== 'running') return; const t = a.currentTime, r = .92 + Math.random() * .16;
     switch (n) {
       case 'whoosh': this.noise(.16, 900 * r, 1.2, .28, 'bandpass', 2600); break;

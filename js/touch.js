@@ -49,7 +49,7 @@ const Touch = {
       for (const [id, q] of this.ptr) if (!q.btn) this.ptr.delete(id); // стик один
       const R = this.stick.offsetWidth / 2; p.btn = false; p.k = []; p.x = Math.max(x, R * .8); p.y = Math.min(y, innerHeight - R * .8); this.ptr.set(e.pointerId, p); this.steer(p, x, y);
     }
-    if (G.f && G.f[0].st === 'pass') p.wake = 'LH'[this.wakeN++ % 2]; // будим бойца касанием где угодно
+    if (G.f && G.f[G.local].st === 'pass') p.wake = 'LH'[this.wakeN++ % 2]; // будим бойца касанием где угодно
     this.ptr.set(e.pointerId, p); this.sync();
   },
   move(e) {

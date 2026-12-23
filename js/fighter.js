@@ -262,13 +262,9 @@ class Fighter {
     if (m.dive && t < .12) { this.vy = Math.min(this.vy, 0) * .8; }
     if (m.breath && !F.br && t > m.breath) { F.br = true; Snd.play('burp'); G.gas(this); this.bac = Math.max(0, this.bac - .55); }
     if (m.toss && !F.ts && t > m.toss) { F.ts = true; G.toss(this); }
-    if (m.hook && !F.hk && t > m.hook) { F.hk = true; G.cast(this, foe); }
+    if (m.hook && !F.hk && t > m.hook) { F.hk = true; G.attacks.push({ a: this, d: foe, m }); }
     if (m.bonk && !F.bk && t > m.bonk) { F.bk = true; G.shards(this.x + this.dir * 14, this.y - 235, ITEMS[this.item.type].glass, 14); Snd.play('glass'); this.item = { type: 'rose', dur: ITEMS.rose.dur, glass: ITEMS[this.item.type].glass }; this.hp = Math.max(1, this.hp - 2); this.stats.broke++; G.pop(this.x, this.y - 290, 'Розочка!', '#8fe0b0', 28); }
-    if (!this.did && t >= m.hit[0] && t <= m.hit[1] && foe) {
-      const reach = m.weapon && this.item ? 84 + ITEMS[this.item.type].reach : m.weapon ? 96 : m.reach;
-      const x0 = this.x - this.dir * 6, x1 = this.x + this.dir * reach, a = Math.min(x0, x1), z = Math.max(x0, x1), cy = this.y + m.y, H = foe.height();
-      if (foe.x + 42 > a && foe.x - 42 < z && cy + m.h / 2 > foe.y - H && cy - m.h / 2 < foe.y) this.did = G.strike(this, foe, m);
-    }
+    if (!this.did && t >= m.hit[0] && t <= m.hit[1] && foe) G.attacks.push({ a: this, d: foe, m });
     // серия лёгких
     if (m.next && this.buf.L > 0 && t > m.hit[1] + .03 && !this.item && !this.cur.d) { this.buf.L = 0; if (Math.abs(foe.x - this.x) > 8) this.dir = foe.x > this.x ? 1 : -1; return this.attack(m.next), this.pose; }
     if (this.did && !m.heavy && this.buf.H > 0 && t > m.hit[1]) { this.buf.H = 0; const mx = (this.cur.r ? 1 : 0) - (this.cur.l ? 1 : 0); this.attack(this.item ? (this.item.type === 'rose' ? 'lungeStab' : 'smash') : this.cur.u ? 'upper' : this.grounded ? (mx === this.dir ? 'palms' : 'tornado') : 'dive'); return this.pose; }

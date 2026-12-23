@@ -36,20 +36,37 @@ const G = {
   },
 
   start(o) {
-    this.o = o; const lv = o.diff ?? 1; this.solo = o.mode === 'solo' || o.mode === 'cup';
-    const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
+    this.o = o; this.local = o.local || 0; this.winner = null;
+    const lv = o.diff ?? 1; this.solo = o.mode === 'solo' || o.mode === 'cup';
+    const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'online' ? o.remote : o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
     this.f = [new Fighter(who(o.p1), 0, r1), new Fighter(Object.assign({}, who(o.p1 === o.p2 ? o.p2 + CHARS.length : o.p2)), 1, r2)];
     if (this.solo) this.f[1].botDmg = DIFF[lv].dmg;
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
     this.round = 0; this.paused = false; this.nextRound();
   },
   nextRound() {
-    this.round++; for (const f of this.f) f.reset();
+    this.winner = null; this.round++; for (const f of this.f) f.reset();
     this.items = []; this.parts = []; this.pops = []; this.clouds = []; this.puke = []; this.jetWait = rnd(6, 16); this.clock = 90; this.phase = 'intro'; this.pt = 0; this.said = false; this.slow = 0; this.stop = 0; this.drop = 7;
     for (const [t, x] of [['beer', -330], ['vodka', 340], ['branch', -560], ['wine', -30], ['rebar', 590], ['brick', 90], ['beer', 480], ['samogon', -700]]) this.items.push({ type: t, x: x + rnd(-40, 40), y: 0, vx: 0, vy: 0, rot: ITEMS[t].drink ? Math.PI / 2 : 0, rest: true });
   },
 
   /* ---------- события боя ---------- */
+  // Сначала проверяем обе атаки на одном кадре. Оглушение и потеря
+  // оружия от первого удара не должны отменять уже летящий встречный.
+  resolveAttacks() {
+    this.impacts = [];
+    for (const { a, d, m } of this.attacks) {
+      if (m.hook) { this.cast(a, d); continue; }
+      const reach = m.weapon ? (a.item ? 84 + ITEMS[a.item.type].reach : 96) : m.reach;
+      const dx = (d.x - a.x) * a.dir, cy = a.y + m.y;
+      if (dx > -48 && dx < reach + 42 && cy + m.h / 2 > d.y - d.height() && cy - m.h / 2 < d.y)
+        a.did = this.strike(a, d, m);
+    }
+    const impacts = this.impacts;
+    this.impacts = null;
+    for (const apply of impacts) apply();
+    if (this.f.some(f => f.hp <= 0)) this.end(this.f.find(f => f.hp > 0) || null);
+  },
   strike(a, d, m) {
     if (d.st === 'ko' || d.st === 'down') return false;
     if (d.inv > 0) { if (d.st === 'dodge' && !(m.flags || a.flags).miss) { (m.flags || a.flags).miss = true; this.pop(d.x, d.y - 260, 'Мимо!', '#bfe6f2', 24); d.stam = Math.min(100, d.stam + 14); } return false; }
@@ -69,30 +86,32 @@ const G = {
       if (d.stam <= 0) { d.set('stun'); d.stun = 1.05; this.pop(d.x, d.y - 270, 'Блок пробит!', '#ea5a3c', 34); Snd.play('heavy'); }
       this.wear(a, it, hx, hy); return true;
     }
-    this.hurt(a, d, dmg, m, hx, hy);
+    const melee = !!this.impacts, dir = a.dir;
+    const apply = () => this.hurt(a, d, dmg, m, hx, hy, melee, dir);
+    if (this.impacts) this.impacts.push(apply); else apply();
     if (it) { if (it.type === 'rebar') Snd.play('clang'); if (it.type === 'branch') Snd.play('wood'); if (T.bleed) d.bleed = Math.max(d.bleed, 2.6); this.wear(a, it, hx, hy, m.heavy); }
     return true;
   },
-  hurt(a, d, dmg, m, hx, hy) {
+  hurt(a, d, dmg, m, hx, hy, melee = false, dir = a.dir) {
     if (d.st === 'fly' && d.jet) { d.jet.fuel -= 1.2; this.pop(d.x, d.y - 300, 'Сбит!', '#ff8a3a', 34); }
     a.combo = a.comboT > 0 ? a.combo + 1 : 1; a.comboT = 1.15; a.stats.combo = Math.max(a.stats.combo, a.combo); a.stats.hits++;
     dmg *= .56 * Math.max(.45, 1 - (a.combo - 1) * .09) * d.armor(); a.stats.dmg += dmg; d.hp -= dmg; d.hurtT = .4; d.flash = .1;
-    const big = !!m.heavy; Snd.play(big ? 'heavy' : 'hit'); this.stop = big ? .11 : .05; this.shake(big ? 13 : 4); if (big) this.hitFx = .8;
+    const big = !!m.heavy, shock = a.ch.shock && melee && big && !m.weapon && a.zap <= 0 && d.hp > 0; Snd.play(big ? 'heavy' : 'hit'); this.stop = big ? .11 : .05; this.shake(big ? 13 : 4); if (big) this.hitFx = .8;
     this.part(big ? 'burst' : 'star', hx, hy, 0, 0, big ? '#ffcf4a' : '#fff3c4'); this.sparks(hx, hy, big ? 12 : 5, '#ffd98a');
-    if (big) { this.part('tooth', d.x + d.dir * 12, d.y - 190, a.dir * rnd(60, 260), rnd(-520, -300), '#fff8e0'); this.pop(hx + rnd(-20, 20), hy - 50, pick(['Хрясь!', 'Бац!', 'Н-на!', 'Бдыщ!', 'Кий-я!']), '#ffcf4a', 42); if (Math.random() < .3) this.granny(pick(['Милицию вызову!', 'Так его, ирода!', 'Хулиганьё!', 'Ой, что делается!'])); if (Math.random() < .3) a.speak(pick(a.ch.lines)); }
-    for (let i = 0; i < 4; i++) this.part('drop', hx, hy, a.dir * rnd(20, 240), rnd(-240, 40), '#dff1f2');
+    if (big) { this.part('tooth', d.x + d.dir * 12, d.y - 190, dir * rnd(60, 260), rnd(-520, -300), '#fff8e0'); if (!shock) this.pop(hx + rnd(-20, 20), hy - 50, pick(['Хрясь!', 'Бац!', 'Н-на!', 'Бдыщ!', 'Кий-я!']), '#ffcf4a', 42); if (Math.random() < .3) this.granny(pick(['Милицию вызову!', 'Так его, ирода!', 'Хулиганьё!', 'Ой, что делается!'])); if (Math.random() < .3) a.speak(pick(a.ch.lines)); }
+    for (let i = 0; i < 4; i++) this.part('drop', hx, hy, dir * rnd(20, 240), rnd(-240, 40), '#dff1f2');
     if (d.st === 'drink' && d.ch.armorDrink && !big && d.hp > 0) return;
     const lose = d.item && (big || d.st === 'drink') && Math.random() < (d.st === 'drink' ? 1 : .45);
-    if (lose) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: a.dir * 90, vy: -330, rot: 0, vr: 9 }); d.item = null; }
+    if (lose) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 90, vy: -330, rot: 0, vr: 9 }); d.item = null; }
     if (d.st === 'pass') { d.bac = 2.6; }
-    if (a.ch.shock && m.heavy && a.mv === m && !m.weapon && a.zap <= 0 && d.hp > 0) { // Вован: 220 вольт
-      a.zap = 7; d.set('stun'); d.stun = .8; d.shockT = .8; d.vx = 0; d.dir = -a.dir; Snd.play('zap'); this.pop(d.x, d.y - 290, '220!', '#ffe04a', 46);
-      if (d.item) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: a.dir * 120, vy: -330, rot: 0, vr: 9 }); d.item = null; } return;
+    if (shock) { // Вован: 220 вольт
+      a.zap = 7; d.set('stun'); d.stun = .8; d.shockT = .8; d.vx = 0; d.dir = -dir; Snd.play('zap'); this.pop(d.x, d.y - 290, '220!', '#ffe04a', 46);
+      if (d.item) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 120, vy: -330, rot: 0, vr: 9 }); d.item = null; } return;
     }
     if (m.knock || !d.grounded || a.combo >= 8 || d.hp <= 0) {
-      d.set('air'); d.bounced = false; d.y = Math.min(d.y, -2); d.vy = m.up || -280; d.vx = a.dir * (m.kb || 200); d.dir = -a.dir; if (d.hp <= 0) { d.vy = Math.min(d.vy, -480); d.vx = a.dir * Math.max(300, m.kb || 0); }
-    } else { d.set('hit'); d.stun = m.stun || .3; d.lowHit = m.y > -120; d.vx = a.dir * (m.kb || 120) * 2; d.dir = -a.dir; }
-    if (d.hp <= 0) { d.hp = 0; this.end(a); }
+      d.set('air'); d.bounced = false; d.y = Math.min(d.y, -2); d.vy = m.up || -280; d.vx = dir * (m.kb || 200); d.dir = -dir; if (d.hp <= 0) { d.vy = Math.min(d.vy, -480); d.vx = dir * Math.max(300, m.kb || 0); }
+    } else { d.set('hit'); d.stun = m.stun || .3; d.lowHit = m.y > -120; d.vx = dir * (m.kb || 120) * 2; d.dir = -dir; }
+    if (d.hp <= 0) { d.hp = 0; if (!melee) this.end(a); }
   },
   wear(a, it, x, y, heavy) {
     if (!it) return; const T = ITEMS[it.type]; it.dur = (it.dur ?? T.dur) - (heavy && T.bottle ? 9 : 1); if (it.dur > 0) return;
@@ -109,7 +128,17 @@ const G = {
     const dx = (d.x - f.x) * f.dir, ok = dx > 0 && dx < 440 && (d.y > -190 || d.st === 'fly') && !['down', 'ko', 'getup'].includes(d.st); f.line = { t: 0, d: null, x: f.x + f.dir * 420, y: f.y - 30 };
     if (ok && d.inv > 0) { this.pop(d.x, d.y - 260, 'Сорвалось!', '#bfe6f2', 24); return; }
     if (ok && d.st === 'block' && Math.sign(f.x - d.x) === d.dir) { f.line.d = d; d.useStam(14); this.pop(d.x, d.y - 260, 'Леска лопнула!', '#ffe9b0', 24); Snd.play('block'); return; }
-    if (ok) { f.line.d = d; const far = Math.max(0, dx - BODY - 6); this.hurt(f, d, 5, { y: -150, kb: 0, stun: .55 }, d.x, d.y - 150); if (d.st === 'hit') { d.vx = -f.dir * far * 6.6; d.dir = -f.dir; } else if (d.st === 'air') d.vx = -f.dir * far * 1.6; this.pop(f.x, f.y - 290, pick(['Подсёк!', 'Клюёт!', 'Крупная!']), '#ffcf4a', 32); return; }
+    if (ok) {
+      f.line.d = d;
+      const dir = f.dir, far = Math.max(0, dx - BODY - 6);
+      this.impacts.push(() => {
+        this.hurt(f, d, 5, { y: -150, kb: 0, stun: .55 }, d.x, d.y - 150, true, dir);
+        if (d.st === 'hit') { d.vx = -dir * far * 6.6; d.dir = -dir; }
+        else if (d.st === 'air') d.vx = -dir * far * 1.6;
+        this.pop(f.x, f.y - 290, pick(['Подсёк!', 'Клюёт!', 'Крупная!']), '#ffcf4a', 32);
+      });
+      return;
+    }
     const i = this.items.filter(i => !i.owner && i.type !== 'cane' && i.y > -60 && (i.x - f.x) * f.dir > 0 && Math.abs(i.x - f.x) < 440).sort((p, q) => Math.abs(p.x - f.x) - Math.abs(q.x - f.x))[0];
     if (i) { f.line.x = i.x; f.line.y = 0; this.items.splice(this.items.indexOf(i), 1); this.take(f, i); this.pop(f.x, f.y - 290, 'Улов: ' + ITEMS[i.type].name, '#ffcf4a', 26); Snd.play('pick'); }
   },
@@ -128,7 +157,9 @@ const G = {
     this.puke = this.puke.filter(p => !p.dead && p.t < 2);
   },
   blots(x, y, n) { for (let i = 0; i < n; i++) this.part('drop', x, y, rnd(-190, 190), rnd(-260, -20), pick(['#c6e05a', '#a9c24a', '#f08a3a'])); },
-  end(w) { if (this.phase !== 'fight') return; this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong'); },
+  end(w) { if (this.phase !== 'fight') return;
+    for (const f of this.f) if (['drink', 'pickup', 'attack'].includes(f.st)) f.set('idle');
+    this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong'); },
   granny(s) { Stage.granny.say = s; Stage.granny.t = 2.4; },
   shake(n) { this.shakeV = Math.max(this.shakeV, this.soft ? n * .3 : n); },
 
@@ -147,22 +178,29 @@ const G = {
     this.pt += dt; const [a, b] = this.f;
     if (this.phase === 'intro') { if (!this.said && this.pt > .2) { this.said = true; Snd.play('gong'); a.speak(pick(a.ch.lines), 1.6); } if (this.pt > 1.1 && b.sayT <= 0 && !this.said2) { this.said2 = true; b.speak(pick(b.ch.lines), 1.4); } if (this.pt > 2.1) { this.phase = 'fight'; this.pt = 0; this.said2 = false; Snd.play('ok'); } }
     if (this.phase === 'fight') {
-      this.clock -= dt; if (this.clock <= 0) { this.clock = 0; const p = a.hp / a.ch.hp, q = b.hp / b.ch.hp; this.end(Math.abs(p - q) < .005 ? null : p > q ? a : b); }
+      this.clock = Math.max(0, this.clock - dt);
       this.drop -= dt; if (this.drop <= 0) { this.drop = rnd(4, 7); if (this.items.length < 8) { const t = pick(SPAWN); this.items.push({ type: t, x: rnd(-620, 620), y: -760, vx: 0, vy: 150, rot: Math.PI / 2, bag: true }); if (Math.random() < .6) this.granny(pick(['Гуманитарка пошла!', 'Кто из окна кидается?!', 'Валерка опять получку пропил!'])); } }
       // ранец прилетает раз-другой за раунд, второго такого во дворе не бывает
       if ((this.jetWait -= dt) <= 0) { this.jetWait = rnd(20, 32); if (Math.random() < .7 && !a.jet && !b.jet && !this.items.some(i => i.type === 'jet')) { this.items.push({ type: 'jet', x: rnd(-480, 480), y: -760, vx: 0, vy: 190, rot: 0, bag: true }); this.granny('Дед гороховый ранец с балкона спустил!'); } }
     }
     if (this.phase === 'ko') {
       const w = this.winner; if (w && this.pt > 1 && w.grounded && w.st !== 'win' && w.st !== 'pass') { w.set('win'); w.speak(pick(w.ch.lines), 2); }
-      if (this.pt > 3.1) { const m = this.f.find(f => f.wins >= 2); if (m) { if (this.o.mode === 'demo') this.demo(); else { this.phase = 'over'; this.onEnd && this.onEnd(m); } } else this.nextRound(); }
+      if (this.pt > 3.1) { const m = this.f.find(f => f.wins >= 2); if (m) { if (this.o.mode === 'demo') this.demo(); else { this.phase = 'over'; this.onEnd && this.onEnd(m); } } else this.nextRound(); return; }
     }
+    this.attacks = [];
     a.update(dt, b, this); b.update(dt, a, this);
+    if (this.phase === 'fight' && this.attacks.length) this.resolveAttacks();
     for (const f of this.f) if (f.hp <= 0 && f.st === 'down') f.set('ko');
     this.collide(a, b);
     this.stepItems(dt); this.stepPuke(dt);
     for (const c of this.clouds) {
       c.t += dt; c.x += c.dir * 270 * dt * Math.exp(-c.t * 1.5); const d = this.f[c.owner.side ? 0 : 1];
       if (c.t < 1.1 && (c.hit -= dt) <= 0 && c.n < 4 && Math.abs(d.x - c.x) < 84 + c.t * 40 && d.inv <= 0 && d.y > -170 && d.st !== 'ko' && this.phase === 'fight') { c.hit = .2; c.n++; const k = d.st === 'block'; this.hurt(c.owner, d, 4.4 * c.owner.power(), { y: -170, kb: 60, stun: c.n === 4 ? .7 : .3, ...(k ? { stun: .1 } : {}) }, d.x, d.y - 190); if (c.n === 1) this.pop(d.x, d.y - 280, 'Перегар!', '#b9d44a', 38); }
+    }
+    // Последний шаг целиком входит в раунд.
+    if (this.phase === 'fight' && this.clock <= 0) {
+      const p = a.hp / a.ch.hp, q = b.hp / b.ch.hp;
+      this.end(Math.abs(p - q) < .005 ? null : p > q ? a : b);
     }
     this.clouds = this.clouds.filter(c => c.t < 1.5);
     for (const p of this.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (['shard', 'drop', 'tooth', 'spark', 'husk', 'can'].includes(p.k)) p.vy += 1500 * dt; if (p.y > 4 && p.vy > 0 && p.k !== 'spark') { p.y = 4; p.vy *= -.3; p.vx *= .5; p.vr *= .4; } p.r += p.vr * dt; }
@@ -218,7 +256,7 @@ const G = {
     c.fillStyle = 'rgba(28,8,34,.42)';
     for (const f of this.f) { const s = clamp(1 + f.y / 500, .4, 1), l = ['down', 'ko', 'pass'].includes(f.st) ? 1.7 : 1; ell(c, f.x - 6, 3, 62 * s * l, 11 * s); c.fill(); }
     for (const i of this.items) { ell(c, i.x, 3, 24, 5); c.fill(); }
-    const who = this.o.mode === 'duo' ? this.f : [a];
+    const who = this.o.mode === 'duo' ? this.f : [this.f[this.local]];
     const hot = demo ? [] : who.filter(f => !f.item || (this.near(f) || {}).type === 'jet').map(f => this.near(f)).filter(Boolean);
     for (const i of this.items) this.paintItem(c, i, t, hot.includes(i));
     const order = a.st === 'attack' || b.st === 'ko' || b.st === 'down' ? [b, a] : [a, b];
@@ -228,7 +266,7 @@ const G = {
     this.paintParts(c); c.restore();
     Stage.drawFront(c, this.cam, vw, t, dt);
     // насколько мутно
-    let e = demo ? 0 : this.o.mode === 'duo' ? Math.max(a.eff, b.eff) * .62 : a.eff; let v = clamp((e - .3) / 4, 0, 1); v = Math.pow(v, .85); if (!demo && this.solo && a.st === 'pass') v = 1; if (this.soft) v *= .3;
+    let e = demo ? 0 : this.o.mode === 'duo' ? Math.max(a.eff, b.eff) * .62 : this.f[this.local].eff; let v = clamp((e - .3) / 4, 0, 1); v = Math.pow(v, .85); if (!demo && (this.solo || this.o.mode === 'online') && this.f[this.local].st === 'pass') v = 1; if (this.soft) v *= .3;
     this.vis += (v - this.vis) * Math.min(1, dt * 1.6); Snd.drunk = this.vis * 4;
     Post.draw(this.vis, t, this.soft ? 0 : this.hitFx);
     this.paintHud(dt);
@@ -261,8 +299,8 @@ const G = {
     // точка для шлейфа
     const q = m && m.foot ? f.o.foot : f.o.hand, spin = Math.cos(p.spin), ext = wpn && m && !m.foot ? ITEMS[wpn.type].len * .8 : 0;
     if (q) { const y0 = -HIP + p.hy, X = (q[0] + Math.cos(p.w) * ext - p.hx) * spin, Y = q[1] + Math.sin(p.w) * ext - y0, cs = Math.cos(p.rot), sn = Math.sin(p.rot); (f.trail = f.trail || []).push([f.x + f.dir * 1.04 * (p.hx + X * cs - Y * sn), f.y + 1.04 * (p.dy + y0 + X * sn + Y * cs)]); if (f.trail.length > 8) f.trail.shift(); }
-    if (this.o.mode !== 'demo' && f.sayT <= 0 && !['ko', 'win'].includes(f.st)) { // метка: кто есть кто
-      const s = this.o.mode === 'duo' ? 'Игрок ' + (f.side + 1) : f.side ? 'Бот' : 'Ты', y = f.y - (['down', 'pass'].includes(f.st) ? 120 : 306) + Math.sin(t * 4 + f.side) * 3, col = f.side ? '#8fd3ee' : '#ffcf4a';
+    if (this.o.mode !== 'demo' && this.phase === 'fight' && this.pt > .8 && f.sayT <= 0 && !this.pops.some(p => p.t < .65 && Math.abs(p.x - f.x) < 70 && Math.abs(p.y - f.y + 300) < 55) && !['ko', 'win'].includes(f.st)) { // метка: кто есть кто
+      const s = this.o.mode === 'duo' ? 'Игрок ' + (f.side + 1) : f.side === this.local ? 'Ты' : this.o.mode === 'online' ? 'Соперник' : 'Бот', y = f.y - (['down', 'pass'].includes(f.st) ? 120 : 306) + Math.sin(t * 4 + f.side) * 3, col = f.side ? '#8fd3ee' : '#ffcf4a';
       c.beginPath(); c.moveTo(f.x - 10, y + 14); c.lineTo(f.x + 10, y + 14); c.lineTo(f.x, y + 27); c.closePath(); ink(c, col, 3);
       c.font = '20px ' + DISPLAY; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 5; c.strokeStyle = INK; c.strokeText(s, f.x, y); c.fillStyle = col; c.fillText(s, f.x, y);
     }
@@ -290,7 +328,7 @@ const G = {
     for (const p of this.pops) {
       const q = p.t / 1.15, s = p.t < .1 ? .5 + p.t * 7 : 1.2 - Math.min(.2, (p.t - .1) * 2); c.save(); c.translate(p.x, p.y - q * 34); c.rotate(p.a); c.scale(s, s); c.globalAlpha = clamp((1 - q) * 3, 0, 1); c.font = p.size + 'px ' + DISPLAY; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = p.size * .26; c.strokeStyle = INK; c.strokeText(p.s, 0, 0); c.fillStyle = p.col; c.fillText(p.s, 0, 0); c.restore();
     }
-    for (const f of this.f) if (f.sayT > 0) bubble(c, f.x + f.dir * 20, f.y - 320, f.say);
+    for (const f of this.f) if (f.sayT > 0) bubble(c, f.x + f.dir * 20, f.y - (this.phase === 'intro' ? 385 : 320), f.say);
   },
 
   paintHud(dt) {
@@ -330,11 +368,11 @@ const G = {
     if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
     if (this.phase === 'ko') { const w = this.winner, l = w && this.f.find(f => f !== w); this.pt < 1.25 ? big(!w ? 'Ничья!' : this.clock <= 0 ? 'Время!' : 'Готов!', 128, '#ff6a4a', this.pt) : w && big(l.ch.name + (l.ch.fem ? ' прилегла' : ' прилёг'), Math.min(68, vw / 16), '#fff3dc', this.pt - 1.25); }
     // белочка
-    const seer = this.o.mode === 'duo' ? null : this.f[0]; if (seer && seer.bac >= 4 && this.phase === 'fight') squirrel(h, vw, this.time);
+    const seer = this.o.mode === 'duo' ? null : this.f[this.local]; if (seer && seer.bac >= 4 && this.phase === 'fight') squirrel(h, vw, this.time);
     // что делать, когда перебрал
-    if (this.solo && this.phase === 'fight') { const f = this.f[0], m = f.st === 'pass' ? (Touch.on ? 'Уснул! Стучи по экрану, чтобы проснуться' : 'Уснул! Жми любые клавиши, чтобы проснуться') : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: ' + (Touch.on ? 'стик вниз + Сильный' : 'S + K') : ''; if (m) txt(m, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7); }
+    if ((this.solo || this.o.mode === 'online') && this.phase === 'fight') { const f = this.f[this.local], m = f.st === 'pass' ? (Touch.on ? 'Уснул! Стучи по экрану, чтобы проснуться' : 'Уснул! Жми любые клавиши, чтобы проснуться') : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: ' + (Touch.on ? 'стик вниз + Сильный' : 'S + K') : ''; if (m) txt(m, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7); }
     // подсказки: в одиночку внизу по центру, вдвоём у каждого с его стороны и только про ранец и мочу
-    if (this.phase === 'fight') for (const f of this.o.mode === 'duo' ? this.f : [this.f[0]]) {
+    if (this.phase === 'fight') for (const f of this.o.mode === 'duo' ? this.f : [this.f[this.local]]) {
       const duo = this.o.mode === 'duo', i = f.item, T = i && ITEMS[i.type], n = this.near(f), jetNear = n && n.type === 'jet', full = T && T.drink && !i.empty, wet = full && T.bac > 0 && f.risk > 0, K = duo && f.side ? { u: '↑', L: '[', H: ']', E: "'", Q: 'Enter' } : Touch.on ? { u: 'Стик вверх,', d: 'Стик вниз', ...Touch.NAMES } : { u: 'W', d: 'S', L: 'J', H: 'K', E: 'I', Q: 'U' };
       const s = f.st === 'fly' ? Touch.on ? `${K.u} держать   ${K.L} — блевать вниз` : `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q}${Touch.on ? '' : ' — выпить'}, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
         : !i ? (n ? K.E + ' — поднять: ' + ITEMS[n.type].name : f.ch.hook ? K.E + ' — закинуть спиннинг' : f.ch.id === 'lyoha' && f.hp < f.ch.hp * .8 && f.seeds > 0 ? K.d + ' — на корточки, погрызть семки' : '') : full ? `${K.Q}${Touch.on ? '' : ' — выпить'}   ${K.E} — бросить${Touch.on ? '' : `   ${K.L} / ${K.H} — бить`}` : i.empty && T.bottle ? `${K.Q} — сделать розочку   ${K.E} — бросить` : `${K.L} / ${K.H} — бить   ${K.E} — бросить`;

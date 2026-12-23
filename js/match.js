@@ -1,0 +1,234 @@
+// Экран комнаты и согласование состояний двух браузеров.
+'use strict';
+function onlineMatch({ show, screen, demo, select, begin, results }) {
+  const $ = id => document.getElementById(id);
+  const localInput = human(SOLO);
+  const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
+  let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
+  const inputs = [];
+  const resetInput = () => {
+    Keys.clear(); Touch.reset(); inputs.length = 0; heldMask = 0; lastMask = -1;
+  };
+  const remote = () => {
+    if (inputs.length) heldMask = inputs.shift();
+    return Object.fromEntries(KEYS.map((k, i) => [k, !!(heldMask & (1 << i))]));
+  };
+  const guestInput = () => {
+    const keys = localInput();
+    const mask = KEYS.reduce((m, k, i) => keys[k] ? m | (1 << i) : m, 0);
+    if (mask !== lastMask) room.send({ t: 'keys', mask });
+    lastMask = mask;
+  };
+  function page(title, msg, section, label, action) {
+    $('room-title').textContent = title;
+    $('room-msg').textContent = msg;
+    for (const id of ['invite','room-start','lobby']) $(id).hidden = id !== section;
+    $('room').scrollTop = 0;
+    $('leave').textContent = room ? 'Выйти' : 'В меню';
+    $('room-action').hidden = !action;
+    $('room-action').textContent = label || '';
+    $('room-action').onclick = action || null;
+    show('room');
+    const first = action ? 'room-action' : section === 'invite' ? 'copy' : section === 'room-start' ? 'create' : 'leave';
+    $(first).focus({ preventScroll: true });
+  }
+  function home(reason) {
+    page('Позови собутыльника', reason || 'Создай комнату и отправь другу ссылку. Пока играете, держи вкладку открытой.', 'room-start');
+  }
+  function leave(reason) {
+    room?.close();
+    room = null;
+    stage = null;
+    resetInput();
+    $('ping').textContent = $('net-hud').textContent = '';
+    $('net-hud').hidden = true;
+    $('b-again').disabled = false;
+    $('b-again').textContent = 'Реванш';
+    if (location.hash.startsWith('#room=')) history.replaceState(null, '', location.pathname + location.search);
+    if (G.o.mode !== 'demo') demo();
+    if (reason) home(reason); else show('menu');
+  }
+  function invite(code) {
+    const url = new URL(location.href);
+    url.hash = 'room=' + code;
+    $('room-url').value = url.href;
+    $('room-code').textContent = code.slice(0,5) + ' ' + code.slice(5);
+    $('copy').textContent = 'Копировать ссылку';
+    const qr = qrcode(0, 'M');
+    qr.addData(url.href);
+    qr.make();
+    const canvas = $('qr'), ctx = canvas.getContext('2d'), n = qr.getModuleCount();
+    canvas.width = canvas.height = (n + 8) * 6;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#1d1118';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+      if (qr.isDark(y, x)) ctx.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6);
+    page('Ждём второго бойца', 'Отправь другу ссылку или покажи QR-код. Не закрывай эту вкладку.', 'invite');
+  }
+  $('copy').onclick = async () => {
+    const field = $('room-url');
+    try {
+      await navigator.clipboard.writeText(field.value);
+      $('copy').textContent = 'Ссылка скопирована!';
+    } catch {
+      field.focus(); field.select();
+      $('room-msg').textContent = 'Скопируй выделенную ссылку вручную.';
+    }
+  };
+  $('room-url').onclick = e => e.target.select();
+  $('create').onclick = () => open('');
+  $('join').onsubmit = e => {
+    e.preventDefault();
+    const code = PeerRoom.code($('code').value);
+    if (code) open(code);
+    else $('room-msg').textContent = 'Введи 10 символов кода или вставь ссылку на комнату.';
+  };
+  $('leave').onclick = () => leave();
+
+  function open(code) {
+    if (room) return;
+    if (location.protocol === 'file:') return home('Открой игру по ссылке на GitHub Pages. Из локального файла приглашение работать не будет.');
+    Snd.init();
+    side = code ? 1 : 0;
+    stage = 'lobby'; choices = [null, null]; votes = [false,false]; holds = [false,false];
+    room = new PeerRoom(code, {
+      invite, message,
+      ready() { if (room.host) publish(); },
+      wait(msg) {
+        resetInput();
+        if (stage === 'fight') G.paused = true;
+        page('Восстанавливаем связь', msg);
+      },
+      fail(reason) { room = null; leave(reason); },
+      ping(ms) { $('ping').textContent = $('net-hud').textContent = ms + ' мс'; }
+    });
+    page(code ? 'Ищем двор…' : 'Собираем двор…', 'Подключение через PeerJS');
+    room.open();
+  }
+  function lobby() {
+    for (const i of [0,1]) {
+      $('p' + i).textContent = (side === i ? 'Ты' : 'Соперник') + (i ? ' · справа' : ' · слева');
+      $('choice' + i).textContent = CHARS[choices[i]]?.name || 'Выбирает бойца…';
+    }
+    const picked = valid(choices[side]);
+    page('Оба на месте', picked ? 'Ждём выбора соперника. Бой начнётся автоматически.' : 'Выберите бойцов. На каждом устройстве своё управление.',
+      'lobby', picked ? 'Сменить бойца' : 'Выбрать бойца', () => select('online'));
+  }
+  function start() {
+    resetInput(); frames = 0; sounds = [];
+    $('b-again').disabled = false;
+    $('b-again').textContent = 'Реванш';
+    begin({ mode:'online', p1:choices[0], p2:choices[1], local:side, remote });
+  }
+  function syncPause() {
+    resetInput();
+    G.paused = holds.some(Boolean);
+    if (!G.paused) show(null);
+    else if (holds[side]) { if (screen() !== 'help') show('pause'); }
+    else page('Перекур', 'Соперник поставил бой на паузу. Ждём возвращения.');
+  }
+  function syncVotes() {
+    $('b-again').disabled = votes[side];
+    $('b-again').textContent = votes[side] ? 'Ждём соперника…' : votes[1-side] ? 'Принять реванш' : 'Реванш';
+  }
+  function snapshot() {
+    const frame = NetFrame.capture(G, sounds);
+    sounds = [];
+    room.send(frame);
+  }
+  // Менять этап матча может только хозяин. При переподключении повторяем его целиком.
+  function publish() {
+    room.send({ t:'sync', stage, choices, votes, holds });
+    if (stage === 'lobby') lobby();
+    else {
+      snapshot();
+      if (stage === 'fight') syncPause();
+      else { results(G.winner); syncVotes(); }
+    }
+  }
+  function command(m, from = side) {
+    if (!room?.connected) return;
+    if (!room.host) { room.send(m); return; }
+    if (m.t === 'pick' && stage === 'lobby' && valid(m.id)) {
+      choices[from] = m.id;
+      if (choices.every(valid)) { stage = 'fight'; start(); }
+      publish();
+    } else if (m.t === 'pause' && stage === 'fight') {
+      holds[from] = !!m.value;
+      snapshot();
+      syncPause();
+      room.send({ t:'held', holds });
+    } else if (m.t === 'again' && stage === 'over') {
+      votes[from] = true;
+      if (votes.every(Boolean)) {
+        votes = [false,false]; stage = 'fight'; start(); publish();
+      } else {
+        syncVotes(); room.send({ t:'votes', votes });
+      }
+    } else if (m.t === 'repick' && stage === 'over') {
+      stage = 'lobby'; choices = [null,null]; votes = [false,false];
+      demo(); publish();
+    }
+  }
+  function message(m) {
+    if (room.host) {
+      if (m.t === 'keys' && stage === 'fight' && !G.paused && Number.isInteger(m.mask) && m.mask >= 0 && m.mask < 1024) {
+        if (inputs.length >= 8) inputs.shift();
+        inputs.push(m.mask);
+      } else command(m, 1);
+      return;
+    }
+    if (m.t === 'sync') {
+      const wasPicking = stage === 'lobby' && screen() === 'select';
+      if (!['lobby','fight','over'].includes(m.stage) || m.choices.length !== 2 ||
+          !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
+      stage = m.stage; choices = m.choices; votes = m.votes; holds = m.holds;
+      if (stage === 'lobby') {
+        if (G.o.mode !== 'demo') demo();
+        if (!wasPicking) lobby();
+      } else {
+        start();
+        if (stage === 'fight') syncPause();
+      }
+    } else if (m.t === 'held' && stage === 'fight') {
+      holds = m.holds; syncPause();
+    } else if (m.t === 'votes' && stage === 'over') {
+      votes = m.votes; syncVotes();
+    } else if (m.t === 'frame' && G.o.mode === 'online') {
+      NetFrame.apply(G, m);
+      if (G.phase === 'over') { stage = 'over'; results(G.winner); syncVotes(); }
+    }
+  }
+  const release = () => {
+    if (side && stage === 'fight' && room?.connected) {
+      room.send({ t:'keys', mask:0 });
+      lastMask = 0;
+    }
+  };
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  const joinLink = () => {
+    if (!location.hash.startsWith('#room=') || room || screen() !== 'menu') return;
+    const code = PeerRoom.code(location.hash);
+    if (code) open(code); else home('Ссылка повреждена. Попроси новое приглашение.');
+  };
+  addEventListener('hashchange', joinLink);
+  addEventListener('pagehide', e => { if (!e.persisted) room?.close(); });
+  return {
+    home, leave, joinLink, lobby,
+    get active() { return !!room; },
+    pick(id) { if (side) lobby(); command({ t:'pick', id }); },
+    again() { command({ t:'again' }); },
+    repick() { command({ t:'repick' }); },
+    pause(value) { command({ t:'pause', value }); },
+    step(dt) {
+      if (!room?.connected || stage !== 'fight' || G.paused) return;
+      if (!room.host) { guestInput(); return; }
+      Snd.events = sounds;
+      try { G.step(dt); } finally { Snd.events = null; }
+      if (G.phase === 'over') { stage = 'over'; publish(); }
+      else if (++frames % 2 === 0 || sounds.length) snapshot();
+    }
+  };
+}
