@@ -107,3 +107,30 @@ test('День считается по местному времени', () => {
   assert.equal(Night.today(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
   assert.equal(Night.today(new Date(2026, 11, 31, 23, 59)), '2026-12-31');
 });
+
+test('Каждый третий бой с происшествием, у «Смены дня» оно у всех одно', () => {
+  const { Night } = load(), run = Night.daily('2026-12-23'), twin = Night.daily('2026-12-23'), seen = [];
+  for (let n = 1; n <= 12; n++) {
+    const f = Night.fight(run);
+    assert.equal(f.event, Night.fight(twin).event);
+    assert.equal(!!f.event, n % 3 === 0);
+    if (f.event) { assert.ok(Night.EVENTS[f.event].name && Night.EVENTS[f.event].text); seen.push(f.event); }
+    for (const r of [run, twin]) { Night.won(r, .5); Night.take(r, r.offer[0]); }
+  }
+  assert.equal(new Set(seen).size, 4, 'четыре происшествия подряд не повторяются');
+});
+
+test('Происшествия меняют бой, а обычный бой не трогают', () => {
+  const start = event => {
+    const { G, Night } = load(); G.onEnd = () => {};
+    G.start({ ...Night.fight(Night.fresh(0)), event }); until(G, 'fight');
+    for (const f of G.f) f.read = () => ({}); return G;
+  };
+  const slide = event => { const G = start(event), f = G.f[0]; f.vx = 300; const x = f.x; for (let i = 0; i < 40; i++) { f.vx = i ? f.vx : 300; G.step(1 / 60); } return f.x - x; };
+  assert.ok(slide('ice') > slide(null) * 2, 'на льду уносит дальше');
+  const drink = (event, type, bac) => { const G = start(event), f = G.f[0]; f.item = { type }; f.greed = 0; f.bac = bac; f.swallow(G); return f.bac - bac; };
+  assert.ok(Math.abs(drink('strong', 'vodka', 0) - drink(null, 'vodka', 0) * 1.5) < .01);
+  assert.equal(drink('strong', 'brine', 5), drink(null, 'brine', 5), 'рассол трезвит как обычно');
+  const bags = event => { const G = start(event); let n = 0, last = new Set(); for (let i = 0; i < 60 * 12; i++) { G.step(1 / 60); for (const it of G.items) if (it.y < -500 && !last.has(it)) { last.add(it); n++; } if (G.items.length > 7) G.items.length = 4; for (const f of G.f) f.hp = 100; } return n; };
+  assert.ok(bags('rain') > bags(null) * 2, 'посылки чаще');
+});

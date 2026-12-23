@@ -305,6 +305,16 @@ const Stage = {
     if (talk) bubble(c, 20, -122, g.say);
     c.restore();
   },
+  // темнота с дырами: фонарь, витрина ларька и круг света у каждого бойца
+  drawDark(c, cam, vw, fighters) {
+    const cv = this.dark ||= document.createElement('canvas'), k = .25; cv.width = Math.ceil(vw * k); cv.height = 720 * k;
+    const d = cv.getContext('2d'); d.fillStyle = 'rgba(6,6,24,.9)'; d.fillRect(0, 0, cv.width, cv.height);
+    d.globalCompositeOperation = 'destination-out'; d.translate(vw / 2 * k, GROUND * k); d.scale(cam.z * k, cam.z * k); d.translate(-cam.x, -GROUND);
+    for (const [x, y, r] of [[130, 100, 150], [530, 430, 190], ...fighters.map(f => [f.x, GROUND - 90 + f.y, 250])]) {
+      const g = d.createRadialGradient(x, y, r * .35, x, y, r); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    c.drawImage(cv, 0, 0, vw, 720);
+  },
   drawFront(c, cam, vw, t, dt) {
     // свет фонаря поверх бойцов
     c.save(); c.translate(vw / 2, GROUND); c.scale(cam.z, cam.z); c.translate(-cam.x, -GROUND);
