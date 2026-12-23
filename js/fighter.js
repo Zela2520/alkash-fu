@@ -189,7 +189,6 @@ class Fighter {
     if (target) { const k = 1 - Math.exp(-rate * dt); for (const i of PK) if (!(i === 'rot' && this.st === 'dodge')) this.pose[i] += (target[i] - this.pose[i]) * k; }
     if (this.st === 'attack' && this.mv && this.mvName === 'tornado') this.pose.spin = target.spin;
     if (this.hurtT > 0 && this.st !== 'ko') face = 'h';
-    if (this.free && this.stats.lead) face = 'n';
     this.face = face;
   }
 

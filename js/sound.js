@@ -2,9 +2,10 @@
 'use strict';
 
 const Snd = {
-  ctx: null, muted: false, drunk: 0, step: 0, next: 0, musicOn: true,
-  init() {
-    if (this.ctx) { this.ctx.resume(); return; }
+  ctx: null, live: false, muted: false, drunk: 0, step: 0, next: 0,
+  // Создание AudioContext подвешивает страницу на 0,2 с и дольше, поэтому оно идёт при загрузке, а не по первому нажатию.
+  warm() {
+    if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const a = this.ctx = new AC();
     this.master = a.createGain(); this.master.gain.value = this.muted ? 0 : .8;
@@ -13,9 +14,13 @@ const Snd = {
     this.music = a.createGain(); this.music.gain.value = .2;
     this.lp = a.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 5200; this.music.connect(this.lp); this.lp.connect(this.master);
     // «пьяный» детюн музыки
-    this.lfo = a.createOscillator(); this.lfo.frequency.value = .45; this.lfoG = a.createGain(); this.lfoG.gain.value = 0; this.lfo.connect(this.lfoG); this.lfo.start();
+    this.lfo = a.createOscillator(); this.lfo.frequency.value = .45; this.lfoG = a.createGain(); this.lfoG.gain.value = 0; this.lfo.connect(this.lfoG);
     const n = a.sampleRate; this.nb = a.createBuffer(1, n, n); const d = this.nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    this.next = a.currentTime + .1;
+  },
+  init() {
+    this.warm(); if (!this.ctx) return;
+    this.ctx.resume(); if (this.live) return;
+    this.live = true; this.lfo.start(); this.next = this.ctx.currentTime + .1;
     setInterval(() => this.tick(), 40);
   },
   setMuted(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .02); },
@@ -35,7 +40,7 @@ const Snd = {
   },
   play(n) {
     if (this.events) this.events.push(n);
-    const a = this.ctx; if (!a || a.state !== 'running') return; const t = a.currentTime, r = .92 + Math.random() * .16;
+    const a = this.ctx; if (!this.live || a.state !== 'running') return; const t = a.currentTime, r = .92 + Math.random() * .16;
     switch (n) {
       case 'whoosh': this.noise(.16, 900 * r, 1.2, .28, 'bandpass', 2600); break;
       case 'bigwhoosh': this.noise(.3, 420 * r, 1, .5, 'bandpass', 1900); break;
@@ -69,7 +74,7 @@ const Snd = {
   },
   // Дворовый марш: «ум-па» в ля-миноре + пентатоника
   tick() {
-    const a = this.ctx; if (!a || !this.musicOn || a.state !== 'running') return;
+    const a = this.ctx; if (!a || a.state !== 'running') return;
     if (this.next < a.currentTime - .5) this.next = a.currentTime + .05;
     const d = clamp(this.drunk / 4, 0, 1);
     this.lfoG.gain.value = d * 85; this.lp.frequency.value = lerp(5200, 1500, d);
