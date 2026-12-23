@@ -2,8 +2,8 @@
 'use strict';
 {
   const $ = i => document.getElementById(i);
-  let mode = 'solo', picks = [], diff = store.get('diff', 1), last = null, helpFrom = 'menu', cur = 'menu';
-  const show = id => { cur = id; document.body.dataset.cur = id || 'fight'; $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const b = $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  let mode = 'solo', picks = [], diff = store.get('diff', 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
+  const show = id => { const from = cur; if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
@@ -166,6 +166,7 @@
       if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night'].includes(cur)) show('menu'); return; }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
+      if (dir && cur === 'help') { $('help').scrollTop += dir * 140; e.preventDefault(); return; }
       if (dir) {
         const b = [...$(cur).querySelectorAll('button')].filter(x => x.offsetParent && !x.disabled);
         const i = b.indexOf(document.activeElement);
@@ -191,7 +192,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
   // --- цикл ---
-  G.init($('out'), $('hud')); demo(); online.joinLink(); league.joinLink();
+  G.init($('out'), $('hud')); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
   let sample, rendered, packets, session;
