@@ -24,10 +24,11 @@
     c.fillStyle = 'rgba(29,17,24,.35)'; ell(c, 190, 256, 80, 9); c.fill(); c.save(); c.translate(182, 256); c.scale(.8, .8);
     p.hy += Math.sin(t * 2.4 + i) * 3; p.hFy += Math.sin(t * 2 + i) * 6; p.hBy += Math.cos(t * 2 + i) * 6; drawFighter(c, picks.length === 1 && picks[0] === i ? twin(CHARS[i]) : CHARS[i], p, { t: t + i, bac: hot ? 2 : .8, face: hot ? 'w' : 'n', openF: true, openB: true }); c.restore();
   });
-  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : 'Выбери бойца'; $('diff').style.display = m === 'duo' || m === 'online' ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); show('select'); };
+  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); show('select'); };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
     if (mode === 'online') { online.pick(i); return; }
     if (mode === 'cup') { newCup(i); return; }
+    if (mode === 'night') { night.start(i); return; }
     picks.push(i); const e = document.createElement('em'); e.textContent = picks.length === 1 ? (mode === 'duo' ? 'Игрок 1' : 'Ты') : (mode === 'duo' ? 'Игрок 2' : 'Соперник'); if (picks.length < 2) { $('c' + i).append(e); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
     begin({ mode, p1: picks[0], p2: picks[1], diff });
   });
@@ -102,7 +103,7 @@
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
   G.onEnd = w => { if (G.o.mode !== 'online') results(w); };
   const results = w => {
-    const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
+    const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
     $('sum').innerHTML = r('', f => f.ch.name + (G.o.mode === 'online' && f.side === G.local ? ' (ты)' : '')) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
@@ -150,6 +151,8 @@
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
   const league = leagueUI({ show, screen: () => cur, demo, begin, face });
+  const night = nightUI({ show, begin, demo, face, select: openSelect });
+  $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || $('lg-dialog').open) return;
@@ -160,7 +163,7 @@
     }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained'].includes(cur)) show('menu'); return; }
+      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night'].includes(cur)) show('menu'); return; }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir) {

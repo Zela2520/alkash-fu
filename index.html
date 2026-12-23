@@ -191,6 +191,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <link rel="stylesheet" href="js/room.css">
 <link rel="stylesheet" href="js/league.css">
 <link rel="stylesheet" href="js/training.css">
+<link rel="stylesheet" href="js/night.css">
 </head>
 <body data-cur="menu">
 <div id="stage"><canvas id="out"></canvas><canvas id="hud"></canvas></div>
@@ -205,6 +206,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
     <button id="b-league"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6v6H2zM2 15h6v6H2zM16 9h6v6h-6zM8 6h4v12H8m4-6h4"/></svg><span>Онлайн-турнир</span></button>
     <button id="b-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v6c0 3-3 5-3 7H8c0-3-5-5-5-8a2 2 0 0 1 2-3h6a2 2 0 0 1 0 4H8M9 7v3M13 7v4M17 8v3"/></svg><span>Против бота</span></button>
     <button id="b-cup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6m-5 1h10"/></svg><span>Турнир с ботами</span></button>
+    <button id="b-night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10zM17 3v4M15 5h4"/></svg><span>Ночь на районе</span></button>
     <button id="b-duo" class="desk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M9 9h.1M13 9h.1M17 9h1M5 12h.1M9 12h.1M13 12h.1M17 12h1M8 15h8"/></svg><span>За одной клавиатурой</span></button>
   </nav>
   <div class="tools">
@@ -315,6 +317,13 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <p>Восемь коротких уроков: удары, блок, уворот и бутылка. Проиграть нельзя.</p>
   <nav><button id="b-learn">Показывай</button><button id="b-skip">Сам разберусь</button></nav>
 </div></section>
+<section class="screen" id="night"><div class="ticket">
+  <div class="strap" id="night-strap"></div>
+  <h2 id="night-t"></h2>
+  <div class="who"><img id="night-me" alt=""><p id="night-p"></p><div id="night-hp"><i></i><span></span></div></div>
+  <div id="night-bag"></div>
+  <nav id="night-nav"></nav>
+</div></section>
 <section class="screen" id="trained"><div class="ticket">
   <div class="strap">Тренировка пройдена</div>
   <h2>Готов к двору!</h2>
@@ -338,6 +347,8 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/touch.js"></script>
 <script charset="utf-8" src="js/game.js"></script>
 <script charset="utf-8" src="js/training.js"></script>
+<script charset="utf-8" src="js/night.js"></script>
+<script charset="utf-8" src="js/night-ui.js"></script>
 <script src="js/vendor/peerjs.min.js"></script>
 <script src="js/vendor/qrcode.min.js"></script>
 <script src="js/quality.js"></script>
