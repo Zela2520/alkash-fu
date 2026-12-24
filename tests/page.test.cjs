@@ -115,3 +115,39 @@ test('Версия страницы для приглашений меняетс
   assert.notEqual(id, pageVersion(html.replace('js/league.js?', 'js/league.js?new=1&')));
   assert.notEqual(id, pageVersion(html.replace('<title>', '<title>Новая ')));
 });
+
+test('Диагностика отличает сон вкладки от настоящих 2 FPS и считает новые пакеты с момента возврата', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+  const panel = ui.slice(ui.indexOf('let sample,'), ui.indexOf('const loop = now'));
+  const elements = {}, events = {};
+  const $ = id => elements[id] ||= { dataset:{}, setAttribute() {} };
+  const G = { o:{}, local:1, netFrames:0 };
+  const document = { hidden:false, addEventListener(type, fn) { events[type] = fn; } };
+  const online = { connection: () => ({ quality:{ stats: () => ({grade:'good',rtt:35}) } }) };
+  const draw = vm.runInNewContext(panel + '\nshowRates', { G, $, document, online });
+  const summary = () => $('net-summary').textContent;
+  draw(100);
+  draw(600); draw(1100);
+  assert.match(summary(), /2 FPS/);
+  assert.match($('net-tip').textContent, /Низкий FPS/);
+  $('net-toggle').blur = () => {};
+  $('net-toggle').onclick();
+  G.netFrames += 30;
+  draw(61100);
+  assert.doesNotMatch(summary(), /FPS|\/с/);
+  assert.doesNotMatch($('net-tip').textContent, /Низкий FPS/);
+  assert.equal($('net-details').hidden, false, 'панель остаётся раскрыта');
+  document.hidden = true;
+  events.visibilitychange?.();
+  G.netFrames += 45;
+  draw(62600);
+  document.hidden = false;
+  events.visibilitychange?.();
+  draw(64100);
+  assert.doesNotMatch(summary(), /FPS|\/с/);
+  for (let i=1; i<=60; i++) {
+    if (i%2 === 0) G.netFrames++;
+    draw(64100 + i * 1000 / 60);
+  }
+  assert.match(summary(), /60 FPS · ↓30\/с/);
+});
