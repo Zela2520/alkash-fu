@@ -244,7 +244,13 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (cur && e.repeat && e.key === 'Enter') { e.preventDefault(); return; }
     if ($('lg-dialog').open || (e.code === 'Escape' && e.repeat)) return;
-    if (e.target === $('net-toggle') && (e.code === 'Space' || e.code === 'Enter')) return;
+    if (e.target === $('net-toggle')) {
+      if (['Space','Enter','NumpadEnter'].includes(e.code)) {
+        if (e.repeat) e.preventDefault();
+        return;
+      }
+      if (e.code !== 'Tab') e.target.blur();
+    }
     if (e.code === 'Escape' && !$('net-hud').hidden && !details.hidden) { expand(false); return; }
     if (e.code === 'Escape' && (league.active || cur === 'league-setup')) {
       e.preventDefault(); league.escape(); return;
@@ -319,7 +325,11 @@
     details.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
   }
-  toggle.onclick = () => { expand(details.hidden); toggle.blur(); };
+  toggle.onclick = e => {
+    expand(details.hidden);
+    // При открытии с клавиатуры оставляем кнопку доступной для второго нажатия.
+    if (details.hidden || e?.detail !== 0) toggle.blur();
+  };
   const ms = value => value == null ? '—' : value + ' мс';
   function showRates(now) {
     if (document.hidden) return;
@@ -341,11 +351,12 @@
     const stalled = incoming && !session.vsBot && !G.paused && q.rtt != null && rate === 0 && G.netFrames === packets;
     const status = stalled ? 'Нет кадров боя' : grade[q.grade];
     const transfer = session.vsBot ? 'Бот' : fresh ? '' : (incoming ? '↓' : '↑') + rate + '/с';
-    const summary = [session.stage, quality && (q.rtt == null ? grade[q.grade] : ms(q.rtt)),
-      fps != null && fps + ' FPS', transfer, q.mode && 'Авто'].filter(Boolean).join(' · ');
+    const metrics = [session.stage, quality && (q.rtt == null ? grade[q.grade] : ms(q.rtt)),
+      fps != null && fps + ' FPS', transfer, q.mode && 'Авто'].filter(Boolean);
     $('net-hud').dataset.grade = stalled ? 'bad' : q.grade;
-    $('net-summary').textContent = summary || 'Подключение';
-    toggle.setAttribute('aria-label', 'Диагностика соединения. ' + status + '. ' + summary);
+    $('net-summary').textContent = metrics.join(' · ') || 'Подключение';
+    const spoken = [status, ...metrics.filter(value => value !== status)].join(' · ');
+    toggle.setAttribute('aria-label', 'Диагностика соединения. ' + spoken);
     $('net-grade').textContent = status;
     $('net-route').textContent = label;
     $('net-rtt').textContent = ms(q.rtt);
