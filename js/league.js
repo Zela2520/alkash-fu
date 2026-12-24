@@ -170,6 +170,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
       for (const b of round) {
         const mine = me >= 0 && b.pair.includes(me);
         const box = el('div', 'lg-match' + (mine ? ' me' : ''));
+        box.id = 'lg-bout-' + b.id;
         b.pair.forEach((id,side) => {
           const p = tree.players[id], won = p && b.winner === id;
           const row = el('div','lg-player' + (p?.bot ? ' bot' : '') + (won ? ' won' : !p || b.winner !== null ? ' muted' : ''));
@@ -198,7 +199,8 @@ function leagueUI({ show, screen, demo, begin, face }) {
     root.scrollLeft = scroll[0]; root.scrollTop = scroll[1];
     if (focused) root.querySelector('[data-bout="' + focused + '"]')?.focus({ preventScroll:true });
   }
-  function board(previous, changed) {
+  let shownBout;
+  function board(changed) {
     const { tree, me, viewers } = state, started = tree.rounds.length > 0;
     const seats = tree.players.filter(Boolean).length, mine = myMatch(), champion = tree.rounds.at(-1)?.[0].winner;
     const entering = screen() !== 'league';
@@ -220,7 +222,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     bots.textContent = botCount ? 'Убрать ботов' : 'Заполнить ботами';
     bots.onclick = () => command('bots', null, !botCount);
     action.hidden = true; action.disabled = false;
-    let title, guide;
+    let title, guide, target;
     if (!started) {
       $('lg-list').replaceChildren(...tree.players.map((p,i) => {
         const seat = el('div', 'lg-seat' + (!p ? ' empty' : i === me ? ' me' : p.bot ? ' bot' : ''));
@@ -251,6 +253,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
       if (entering || changed) renderTree();
       guide = 'Выбери «Смотреть бой» под любой парой, которая уже дерётся.';
       if (champion !== null) {
+        target = tree.rounds.at(-1)[0];
         title = champion < 0 ? 'Турнир окончен' : 'Чемпион двора — ' + tree.players[champion].name;
         guide = champion === me && me >= 0 ? 'Двор твой! Все соперники повержены.' : 'Итоговая сетка турнира';
       } else if (mine && !mine.pair.includes(null)) {
@@ -262,20 +265,24 @@ function leagueUI({ show, screen, demo, begin, face }) {
         action.hidden = false; action.disabled = away(mine);
         action.textContent = ready ? 'Отменить готовность' : 'В бой';
         action.onclick = () => { Snd.init(); command('ready', mine.id, !ready); };
-        if (previous !== mine.id) $('lg-tree').querySelectorAll('.me').item(rIndex(mine))?.scrollIntoView({block:'nearest',inline:'nearest'});
+        target = mine;
       } else title = mine ? 'Ждём соперника' : me < 0 ? 'Ты на трибуне' : 'Ты выбыл из турнира';
     }
     $('lg-title').textContent = title;
     $('lg-guide').textContent = guide;
+    // У ожидающего финалиста номер пары не меняется, когда появляется соперник.
+    if (target && (entering || target.id !== shownBout)) {
+      $('lg-bout-' + target.id).scrollIntoView({block:'center', inline:'nearest'});
+    }
+    shownBout = target?.id;
     if (entering) {
-      const target = !action.hidden && !action.disabled ? action : started ? $('lg-watch-link') : $('lg-link');
-      target.focus({preventScroll:true});
+      const first = !action.hidden && !action.disabled ? action : started ? $('lg-watch-link') : $('lg-link');
+      first.focus({preventScroll:true});
     }
   }
   function rIndex(m) { return state.tree.rounds.findIndex(r => r.includes(m)); }
 
   function update(next) {
-    const previous = state && myMatch()?.id;
     // При подключении очередного зрителя сохраняем текущие кнопки и прокрутку.
     const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
     if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
@@ -294,7 +301,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
       }
       active = null; reset(); demo();
     }
-    if (!bout) return board(previous, changed);
+    if (!bout) return board(changed);
     const side = bout.pair.indexOf(state.me);
     const watching = side < 0;
     const fresh = !active;
