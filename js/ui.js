@@ -124,7 +124,7 @@
   };
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
-  G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
+  G.onEnd = w => { if (G.o.mode !== 'cup') honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
   const keyName = k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`, advice = f => Advice.text(f.took, keyName);
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
@@ -135,7 +135,7 @@
     onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
   };
   const results = w => {
-    const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
+    const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
     const solo = G.o.mode === 'solo', next = solo ? Rematch.after(Rematch.restore(store.get('streak', null)), G.o.diff, w === a) : null, level = next && Rematch.level(next);
     if (solo) store.set('streak', next);
@@ -152,10 +152,6 @@
   let cup = restoreCup(store.get('cup', null)), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
   const saveCup = () => store.set('cup', cup), mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
   const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [cupPairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
-  const rest = () => {
-    for (const m of cup.net[cup.stage]) if (m[2] + m[3] === 0) [m[2], m[3]] = Bracket.autoScore();
-  };
-  const advance = () => { rest(); const w = cup.net[cup.stage].map(cupWinner); if (w.length === 1) cup.champ = w[0]; else { cup.stage++; cup.net.push(cupPairs(w)); } };
   const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
   const openCup = () => {
     const over = cup.out || cup.champ !== null, m = over ? null : mine(), foe = m && (m[0] === cup.me ? m[1] : m[0]);
@@ -164,11 +160,12 @@
     $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && cupWinner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
     $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup');
   };
-  const cupEnd = (won, a, b) => {
-    const m = mine(), me = m[0] === cup.me ? 2 : 3; m[me] = a.wins; m[5 - me] = b.wins; for (const k of ['drunk', 'hits', 'broke']) cup.stats[k] += a.stats[k];
-    if (won) { advance(); if (cup.champ === cup.me) { store.set('titles', store.get('titles', 0) + 1); saveCup(); honor.fight(true, { champ: true }); demo(); openChamp(); return; } }
-    else { cup.out = true; cup.outAt = STAGE[cup.stage]; while (cup.champ === null) advance(); }
-    const tip = won ? '' : advice(a); saveCup(); demo(); openCup(); if (tip) $('cup-tip').textContent = tip;
+  const cupEnd = (won, a) => {
+    G.o.onDecided(won, a); // запасной путь для старого game.js из кеша
+    const tip = won ? '' : advice(a);
+    demo();
+    if (cup.champ === cup.me) return openChamp();
+    openCup(); if (tip) $('cup-tip').textContent = tip;
   };
   const openChamp = () => { const s = cup.stats, t = store.get('titles', 1); $('champ-p').textContent = `${who(cup.me).name}: 4 боя, 4 победы. Выпито бутылок: ${s.drunk}, попаданий: ${s.hits}, разбито посуды: ${s.broke}. Титулов всего: ${t}.`; show('champ'); Snd.play('cheer'); };
   const conf = Array.from({ length: 90 }, () => [Math.random(), Math.random(), .05 + Math.random() * .12, Math.random() * TAU, pick(['#f0b03c', '#c8323a', '#8fd3ee', '#fff3dc', '#5fb06a'])]);
@@ -183,7 +180,17 @@
     c.beginPath(); c.moveTo(-28, -62); c.lineTo(28, -62); c.lineTo(23, 0); c.lineTo(-23, 0); c.closePath(); ink(c, '#f0b03c', 4); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-18, -54, 6, 46); c.beginPath(); for (const q of [-22, -8, 8, 22]) c.arc(q, -64, 11, Math.PI, 0); c.lineTo(30, -58); c.lineTo(-30, -58); c.closePath(); ink(c, '#fff8e8', 3.4); c.restore(); c.restore();
     for (const q of conf) { const y = (q[1] + t * q[2]) % 1 * H, X = q[0] * W + Math.sin(t * 2 + q[3]) * 16; c.save(); c.translate(X, y); c.rotate(t * 2 + q[3]); c.fillStyle = q[4]; c.fillRect(-5, -3, 10, 6 * Math.cos(t * 5 + q[3])); c.restore(); }
   };
-  $('b-fight').onclick = go(() => { const m = mine(), foe = m[0] === cup.me ? m[1] : m[0]; begin({ mode: 'cup', p1: cup.me, p2: foe, diff: CUP_LEVELS[cup.diff][cup.stage], stage: STAGE[cup.stage], boost: BOOST[cup.stage], place: PLACES[cup.stage] }); });
+  $('b-fight').onclick = go(() => {
+    const m = mine(), foe = m[0] === cup.me ? m[1] : m[0], stage = STAGE[cup.stage];
+    const onDecided = (won, a) => {
+      if (!scoreCup(cup, m, stage, won, a, G.f[1])) return;
+      saveCup();
+      const champ = cup.champ === cup.me;
+      if (champ) store.set('titles', store.get('titles', 0) + 1);
+      honor.fight(won, { champ });
+    };
+    begin({ mode: 'cup', p1: cup.me, p2: foe, diff: CUP_LEVELS[cup.diff][cup.stage], stage, boost: BOOST[cup.stage], place: PLACES[cup.stage], onDecided });
+  });
   $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(() => openCup());
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
@@ -353,4 +360,21 @@ function restoreCup(cup) {
     stats[key] = Number.isSafeInteger(value) && value >= 0 ? value : 0;
   }
   return { ...cup, net, stats };
+}
+
+function scoreCup(cup, match, stage, won, a, b) {
+  // Одна и та же пара приходит при нокауте и после повтора.
+  if (match[2] || match[3]) return false;
+  const me = match[0] === cup.me ? 2 : 3;
+  match[me] = a.wins; match[5 - me] = b.wins;
+  for (const k of ['drunk', 'hits', 'broke']) cup.stats[k] += a.stats[k];
+  if (!won) { cup.out = true; cup.outAt = stage; }
+  do {
+    const round = cup.net[cup.stage];
+    for (const m of round) if (!m[2] && !m[3]) [m[2], m[3]] = Bracket.autoScore();
+    const winners = round.map(cupWinner);
+    if (winners.length === 1) cup.champ = winners[0];
+    else { cup.stage++; cup.net.push(cupPairs(winners)); }
+  } while (cup.out && cup.champ === null);
+  return true;
 }

@@ -51,3 +51,53 @@ test('Победитель из правого угла переходит в в
   const start = { ...quarter(), net:[pairs(8,1,false)], stage:0 };
   assert.deepEqual(restore(start), start);
 });
+
+function match(cup) {
+  const script = ['art','world','fighter','game','bracket'].map(file =>
+    fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
+  const G = new Function('matchMedia', 'Snd', script + '\nreturn G;')(() => ({}), { play() {} });
+  const result = new Function('Bracket', 'return scoreCup;\n' + source)({ autoScore: () => [2,0] });
+  const row = cup.net[cup.stage][0];
+  let saves = 0;
+  const onDecided = (won,a) => {
+    if (result(cup, row, '1/4 финала', won, a, G.f[1])) saves++;
+  };
+  G.start({ mode:'cup', p1:cup.me, p2:row[0] === cup.me ? row[1] : row[0], onDecided });
+  G.onEnd = w => onDecided(w === G.f[0], G.f[0]);
+  return { G, saves: () => saves, end(side) { G.phase = 'fight'; G.end(G.f[side]); } };
+}
+
+test('Сетка меняется только при решающей победе, до показа повтора и только один раз', () => {
+  const cup = quarter(), { G, saves, end } = match(cup);
+  G.f[0].stats.hits = 4;
+  end(0);
+  assert.equal(saves(), 0);
+  assert.equal(cup.stage, 1);
+  end(1); end(0);
+  assert.equal(G.phase, 'ko');
+  assert.equal(saves(), 1);
+  assert.deepEqual(cup.net[1][0], [0,2,2,1]);
+  assert.equal(restore(cup).stage, 2);
+  assert.equal(cup.stats.hits, 10);
+  G.finish();
+  assert.equal(saves(), 1);
+  assert.equal(cup.stats.hits, 10);
+});
+
+test('При поражении справа сохраняются счёт, этап вылета и чемпион без ожидания повтора', () => {
+  const cup = { ...quarter(), me:2 }, { end, saves } = match(cup);
+  end(1); end(1);
+  assert.deepEqual(cup.net[1][0], [0,2,2,0]);
+  assert.equal(cup.outAt, '1/4 финала');
+  assert.equal(restore(cup).champ, 0);
+  assert.equal(saves(), 1);
+});
+
+test('Один решающий удар в финале даёт один титул', () => {
+  const cup = { ...quarter(), me:0, stage:3, net:[pairs(8,1,true), pairs(4,2,true), pairs(2,4,true), pairs(1,8,false)] };
+  const { G, end, saves } = match(cup);
+  end(0); end(0);
+  assert.equal(restore(cup).champ, 0);
+  G.finish();
+  assert.equal(saves(), 1);
+});
