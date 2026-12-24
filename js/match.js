@@ -1,7 +1,18 @@
 // Экран комнаты и согласование состояний двух браузеров.
 'use strict';
+function confirmOnlineAction(question, label, action) {
+  const $ = id => document.getElementById(id);
+  const dialog = $('lg-dialog');
+  $('lg-question').textContent = question;
+  $('lg-cancel').onclick = () => dialog.close();
+  $('lg-confirm').textContent = label;
+  $('lg-confirm').onclick = () => { dialog.close(); action(); };
+  dialog.showModal();
+}
+
 function onlineMatch({ show, screen, demo, select, begin, results }) {
   const $ = id => document.getElementById(id);
+  const dialog = $('lg-dialog');
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
@@ -50,6 +61,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   }
   function setStage(next) {
     if (stage === next) return;
+    if (stage === 'fight' && dialog.open) dialog.close();
     stage = next;
     protectOnlineGame(stage === 'fight');
   }
@@ -103,7 +115,11 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       ? 'Это ссылка на турнир. Вставь её в разделе «Онлайн-турнир» → «Войти».'
       : 'Введи 10 символов кода или вставь ссылку на комнату.';
   };
-  $('leave').onclick = () => leave();
+  // При чужой паузе или обрыве стик и прыжок могут выбрать и нажать выход.
+  $('leave').onclick = () => {
+    if (stage !== 'fight') return leave();
+    confirmOnlineAction('Выйти из комнаты и завершить бой для обоих?', 'Выйти', () => leave());
+  };
 
   function open(code) {
     if (room) return;
@@ -165,6 +181,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   function syncPause() {
     resetInput();
     G.paused = holds.some(Boolean);
+    if (dialog.open && (!G.paused || holds[side])) dialog.close();
     if (!G.paused) show(null);
     else if (holds[side]) { if (screen() !== 'help') show('pause'); }
     else page('Перекур', 'Соперник поставил бой на паузу. Ждём возвращения.');

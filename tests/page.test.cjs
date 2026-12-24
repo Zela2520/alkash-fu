@@ -234,7 +234,7 @@ function pausedLeague() {
       open() {}
     }
   };
-  vm.runInNewContext(fs.readFileSync(path.join(root,'js/league.js'),'utf8'), app);
+  for (const file of ['match','league']) vm.runInNewContext(fs.readFileSync(path.join(root,'js',file+'.js'),'utf8'), app);
   app.leagueUI({ screen:()=>cur, begin:noop, show(id) {
     cur = id;
     if (cur === 'league-hold') get(get('lg-resume').hidden ? 'lg-stop' : 'lg-resume').focus();
