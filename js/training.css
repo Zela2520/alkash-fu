@@ -20,3 +20,16 @@
 .touch #coach small{display:none}
 }
 #first,#trained{background:#201024b8;padding:18px max(16px,var(--l,0px)) 18px max(16px,var(--r,0px))}
+
+/* Без сенсорных кнопок урок занимает свободное место над ареной. */
+body:not(.touch) #coach{width:max-content}
+@media(orientation:portrait){
+  body:not(.touch) #coach{top:12px}
+}
+@media(max-width:600px){
+  body:not(.touch) #coach{width:94vw;justify-content:space-between;gap:8px;padding:6px 8px 6px 12px}
+  body:not(.touch) #coach b{font-size:17px}
+  body:not(.touch) #coach span{font-size:14px}
+  body:not(.touch) #coach button{padding:6px 8px}
+  body:not(.touch) #coach u{display:none}
+}
