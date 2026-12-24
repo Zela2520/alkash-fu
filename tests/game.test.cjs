@@ -310,7 +310,7 @@ function waitingRoom() {
     removeEventListener(name, fn) { if (fn === onVisibility) onVisibility = null; }
   };
   const { PeerRoom } = game({Peer, document:doc, Date:{now:()=>now}, setInterval(){},clearInterval(){}});
-  const room = new PeerRoom('',{ invite:code=>codes.push(code), wait(){}, fail:msg=>failures.push(msg) });
+  const room = new PeerRoom('',{ invite:code=>codes.push(code), ready(){}, wait(){}, fail:msg=>failures.push(msg) });
   room.open();
   const peer = room.peer;
   peer.emit('open');
@@ -349,6 +349,26 @@ test('Скрытая вкладка не теряет приглашение, у
   assert.equal(room.peer.id,peer.id);
   room.peer.emit('open');
   assert.deepEqual(codes,[room.code,room.code]);
+});
+
+test('Гость вошёл в свёрнутую комнату — следующий сон не расходует пробу связи заранее', () => {
+  const {room, peer, visible, advance} = waitingRoom();
+  peer.disconnected = false;
+  peer.emit('open');
+  visible(false);
+  const channel = Object.assign(new EventEmitter(), {
+    open:true, serialization:'json', metadata:{ token:'A'.repeat(24) },
+    send() {}, close() { this.open = false; }
+  });
+  peer.emit('connection', channel);
+  channel.emit('open');
+  visible(true);
+  advance(500);
+  assert.equal(room.connected, true);
+  advance(60000); // ОС приостановила таймер до первого ответа
+  assert.equal(room.connected, true, 'нужно дождаться пакетов после пробуждения');
+  advance(7000);
+  assert.equal(room.connected, false, 'без ответа повторно ждать уже нельзя');
 });
 
 test('Обычный тайм-аут и срок восстановления начатого боя не продлеваются', () => {
