@@ -16,3 +16,7 @@
 @media(max-width:860px){#honor-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#honor-list{grid-template-columns:minmax(0,1fr)}}
 .tools button{text-shadow:0 1px 3px #190f18,0 0 8px #190f18}
+/* телефон: в углу и поменьше, чтобы не закрывать итог боя */
+.touch #medal{left:auto;right:calc(var(--r,0px) + 8px);translate:none;top:calc(env(safe-area-inset-top,0px) + 4px);gap:7px;padding:3px 10px 3px 5px;border-width:3px;font-size:14px;box-shadow:0 3px #170f18}
+.touch #medal small{font-size:10px}
+.touch #medal svg{width:28px;height:28px;border-width:2px}

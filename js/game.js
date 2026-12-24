@@ -443,7 +443,7 @@ const G = {
     const train = this.o.mode === 'train'; txt(train ? '∞' : Math.ceil(this.clock), vw / 2, 44, 50, this.clock < 11 ? '#ff6a4a' : '#fff3dc', 'center', 10); txt(this.o.tag || (this.o.stage ? this.o.stage + ' · ' : 'Раунд ') + this.round, vw / 2, 80, this.o.score ? 26 : 16, '#ffd98a', 'center'); // в «Сдаче тары» здесь счёт
     const big = (s, z, col, k) => { h.save(); h.translate(vw / 2, 300); const e = 1 + Math.max(0, .18 - k) * 7; h.scale(e, e); h.rotate(-.035); h.globalAlpha = clamp(k * 9, 0, 1); txt(s, 0, 0, z, col, 'center', z * .2); h.restore(); };
     if (this.phase === 'intro') { this.pt < 1.35 ? big(this.o.stage && this.round === 1 ? this.o.stage : 'Раунд ' + this.round, 92, '#fff3dc', this.pt) : big(this.o.event ? Night.EVENTS[this.o.event].name + '!' : 'Готовсь…', 92, '#ffcf4a', this.pt - 1.35); }
-    if (this.phase === 'fight' && this.pt < .8) big('Наливай!', 124, '#ff6a4a', this.pt);
+    if (this.phase === 'fight' && this.pt < .8 && !train) big('Наливай!', 124, '#ff6a4a', this.pt);
     if (this.phase === 'ko') { const w = this.winner, l = w && this.f.find(f => f !== w); this.pt < 1.25 ? big(!w ? 'Ничья!' : this.clock <= 0 ? 'Время!' : 'Готов!', 128, '#ff6a4a', this.pt) : w && big(l.ch.name + (l.ch.fem ? ' прилегла' : ' прилёг'), Math.min(68, vw / 16), '#fff3dc', this.pt - 1.25); }
     if (this.o.watching) return;
     // белочка
