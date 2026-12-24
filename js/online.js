@@ -239,7 +239,9 @@ class PeerRoom {
   ready() {
     this.deadline = 0;
     this.connected = this.ever = true;
-    this.last = Date.now();
+    // Гость мог войти, пока хозяин делился ссылкой в другой вкладке.
+    this.suspended = false;
+    this.lastCheck = this.last = Date.now();
     this.hooks.ready();
   }
   lost() {
