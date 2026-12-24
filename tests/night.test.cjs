@@ -135,3 +135,15 @@ test('Происшествия меняют бой, а обычный бой н�
   const bags = event => { const G = start(event); let n = 0, last = new Set(); for (let i = 0; i < 60 * 12; i++) { G.step(1 / 60); for (const it of G.items) if (it.y < -500 && !last.has(it)) { last.add(it); n++; } if (G.items.length > 7) G.items.length = 4; for (const f of G.f) f.hp = 100; } return n; };
   assert.ok(bags('rain') > bags(null) * 2, 'посылки чаще');
 });
+
+test('Повреждённая смена не подменяет дату, здоровье или названия закусок массивами', () => {
+  const { Night } = load();
+  const run = Night.daily('2024-02-29');
+  assert.equal(Night.restore(run), run);
+  for (const bad of [
+    { day: [run.day] }, { day: '2025-02-29' }, { day: '2024-13-01' },
+    { hp: [.5] }, { hp: '0.5' }, { hp: true }, { vodka: 'false' },
+    { snacks: [['meat']] }, { offer: [{ toString: null }] },
+    { foes: run.foes.map(() => run.foes[0]) }, { wins: 1e30 }
+  ]) assert.equal(Night.restore({ ...run, ...bad }), null, JSON.stringify(bad));
+});

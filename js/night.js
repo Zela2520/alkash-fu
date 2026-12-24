@@ -36,10 +36,21 @@ const Night = {
   daily(day) { const run = { seed: [...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) }, me = this.random(run) * CHARS.length | 0; return this.fresh(me, { day, seed: run.seed }); },
   // сохранение из браузера: чужое или испорченное не принимаем
   restore(run) {
-    const people = CHARS.length * 2, ids = a => Array.isArray(a) && a.every(id => Object.hasOwn(this.SNACKS, id));
-    const ok = run && Number.isInteger(run.me) && run.me >= 0 && run.me < CHARS.length && Number.isInteger(run.wins) && run.wins >= 0 && (run.day === undefined ? run.seed === undefined : /^\d{4}-\d\d-\d\d$/.test(run.day) && Number.isInteger(run.seed)) && run.hp > 0 && run.hp <= 1 && (run.sold === undefined || Number.isInteger(run.sold))
-      && ids(run.snacks) && (run.offer === null || ids(run.offer) && run.offer.length) && Array.isArray(run.foes) && run.foes.length === people - 1 && run.foes.every(i => Number.isInteger(i) && i >= 0 && i < people && i !== run.me);
-    return ok ? run : null;
+    if (!run || !Number.isInteger(run.me) || run.me < 0 || run.me >= CHARS.length) return null;
+    const { wins, hp, vodka, sold, day, seed, snacks, offer, foes } = run;
+    if (!Number.isSafeInteger(wins) || wins < 0 || !Number.isFinite(hp) || hp <= 0 || hp > 1) return null;
+    if (vodka !== undefined && typeof vodka !== 'boolean') return null;
+    if (sold !== undefined && !Number.isInteger(sold)) return null;
+    if (day !== undefined || seed !== undefined) {
+      if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isInteger(seed)) return null;
+      const date = new Date(day);
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return null;
+    }
+    const ids = a => Array.isArray(a) && a.every(id => typeof id === 'string' && Object.hasOwn(this.SNACKS, id));
+    if (!ids(snacks) || (offer !== null && (!ids(offer) || !offer.length))) return null;
+    const people = CHARS.length * 2;
+    if (!Array.isArray(foes) || foes.length !== people - 1 || new Set(foes).size !== foes.length) return null;
+    return foes.every(i => Number.isInteger(i) && i >= 0 && i < people && i !== run.me) ? run : null;
   },
   foe(run) { return this.boss(run) ? CHARS.length * 2 : run.foes[(run.wins - (run.wins / 5 | 0)) % run.foes.length]; },
   fighter(run) { const ch = { ...CHARS[run.me] }; for (const id of run.snacks) this.SNACKS[id].f?.(ch); return ch; },
