@@ -192,7 +192,9 @@ const G = {
   blots(x, y, n) { for (let i = 0; i < n; i++) this.part('drop', x, y, rnd(-190, 190), rnd(-260, -20), pick(['#c6e05a', '#a9c24a', '#f08a3a'])); },
   end(w) { if (this.phase !== 'fight') return;
     for (const f of this.f) if (['drink', 'pickup', 'attack'].includes(f.st)) f.set('idle');
-    this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong'); },
+    this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong');
+    this.onRound?.(w);
+  },
   dress(place) { Stage.build(Season.pick(store.get('season', 'auto'), new Date()), place); },
   granny(s) { Stage.granny.say = s; Stage.granny.t = 2.4; },
   shake(n) { this.shakeV = Math.max(this.shakeV, this.soft ? n * .3 : n); },

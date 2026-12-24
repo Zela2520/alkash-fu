@@ -25,6 +25,9 @@ function honorUI({ show }) {
     const had = book.by.length, now = Honor.earn(book, e); if (!now.length && had === book.by.length) return;
     store.set('honor', book); const idle = !queue.length; queue.push(...now); if (idle) next();
   };
+  G.onRound = winner => {
+    if (G.solo && winner === G.f[0]) note({ roundWon: true, clock: G.clock });
+  };
   // бой в одиночку закончился
   const fight = (won, extra) => {
     const { mode, no, boss, p1 } = G.o, f = G.f[0]; if (!G.solo) return;
