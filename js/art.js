@@ -27,7 +27,7 @@ const CHARS = [
     id: 'tolik', name: 'Дядя Толик', style: 'Стиль пузатого журавля',
     perk: 'Лёгкие удары не выбивают бутылку изо рта',
     way: { name: 'Прёт напролом', tip: 'Почти не закрывается: отступи и бей навстречу.', atk: 1.35, block: .3, dodge: .6, think: .82 },
-    hp: 110, spd: .93, dmg: .97, tol: 1, wpn: 1, thr: 1, armorDrink: true,
+    hp: 106, spd: .93, dmg: .97, tol: 1, wpn: 1, thr: 1, armorDrink: true,
     skin: '#e2a184', top: '#e9e2d0', legs: '#27365e', shoe: '#3b6ea8', hair: '#6d5a4c',
     w: 26, belly: 25, arm: 1.12, leg: 1, L: 80, torso: 'tank', shoes: 'slides',
     lines: ['Ты меня уважаешь?!', 'Ща как дам!', 'Подержи моё пиво!', 'За жену! За тёщу!']
@@ -81,7 +81,7 @@ const CHARS = [
     id: 'vovan', name: 'Вован Электрик', style: 'Двести двадцать',
     perk: 'Сильный удар без оружия бьёт током раз в 7 секунд',
     way: { name: 'Копит на сильный', tip: 'Сильный удар медленный: уворачивайся и отвечай.', heavy: 2.2 },
-    hp: 105, spd: 1.02, dmg: 1.05, tol: 1, wpn: 1, thr: 1, shock: true,
+    hp: 108, spd: 1.02, dmg: 1.05, tol: 1, wpn: 1, thr: 1, shock: true,
     skin: '#d99c7c', top: '#2f6a9a', legs: '#2f6a9a', shoe: '#3a2c2a', hair: '#33262a', hat: '#f08a24',
     w: 25, belly: 12, arm: 1.08, leg: 1, L: 81, torso: 'overall', shoes: 'boots',
     lines: ['Не влезай — убью!', 'Фаза, ноль и в глаз!', 'Ща заземлю!', 'Кто пробки выкрутил?!']
