@@ -326,13 +326,16 @@
     const rate = fresh ? null : Math.round((G.netFrames - packets) * 1000 / elapsed);
     const { label, quality } = session.league ? league.connection() : online.connection();
     const q = quality?.stats() || { grade:session.vsBot ? 'local' : 'wait' };
-    const transfer = session.vsBot ? 'Бот' : fresh ? '' : (session.watching || G.local ? '↓' : '↑') + rate + '/с';
+    const incoming = session.watching || G.local === 1;
+    const stalled = incoming && !session.vsBot && !G.paused && q.rtt != null && rate === 0 && G.netFrames === packets;
+    const status = stalled ? 'Нет кадров боя' : grade[q.grade];
+    const transfer = session.vsBot ? 'Бот' : fresh ? '' : (incoming ? '↓' : '↑') + rate + '/с';
     const summary = [session.stage, quality && (q.rtt == null ? grade[q.grade] : ms(q.rtt)),
       fps != null && fps + ' FPS', transfer, q.mode && 'Авто'].filter(Boolean).join(' · ');
-    $('net-hud').dataset.grade = q.grade;
+    $('net-hud').dataset.grade = stalled ? 'bad' : q.grade;
     $('net-summary').textContent = summary || 'Подключение';
-    toggle.setAttribute('aria-label', 'Диагностика соединения. ' + grade[q.grade] + '. ' + summary);
-    $('net-grade').textContent = grade[q.grade];
+    toggle.setAttribute('aria-label', 'Диагностика соединения. ' + status + '. ' + summary);
+    $('net-grade').textContent = status;
     $('net-route').textContent = label;
     $('net-rtt').textContent = ms(q.rtt);
     $('net-peak').textContent = ms(q.peak);
@@ -340,6 +343,7 @@
     $('net-loss').textContent = q.loss == null ? '—' : q.loss + '%';
     $('net-tip').textContent = q.grade === 'local' ? 'Бой с ботом идёт на этом устройстве.' :
       q.grade === 'down' ? 'Давно нет ответа. Проверь соединение.' :
+      stalled && fps >= 30 ? 'Пинг проходит, но бой не обновляется. Проверьте, открыта ли игра у обоих бойцов.' :
       q.busy ? 'Очередь заполнена. Пропускаем старые кадры.' :
       q.mode === 2 ? 'Отправляем меньше кадров. Управление без ограничений.' :
       q.mode === 1 ? 'Уменьшен объём эффектов в сетевых кадрах.' :
