@@ -317,7 +317,7 @@
   G.init($('out'), $('hud')); yard(); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink();
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
-  let sample, rendered, packets, session;
+  let sample, rendered, packets, session, wasPaused, slowSamples = 0;
   document.addEventListener('visibilitychange', () => { sample = 0; });
   const grade = { good:'Хорошая связь', fair:'Средняя связь', bad:'Плохая связь', wait:'Замеряем…', down:'Нет ответа', local:'Локальный бой' };
   const details = $('net-details'), toggle = $('net-toggle');
@@ -334,10 +334,10 @@
   function showRates(now) {
     if (document.hidden) return;
     // После сна ОС кадры могут возобновиться и без события visibilitychange.
-    const fresh = session !== G.o || !sample || now - sample > 5000;
+    const fresh = session !== G.o || wasPaused !== G.paused || !sample || now - sample > 5000;
     if (fresh) {
       if (session !== G.o) expand(false);
-      session = G.o;
+      session = G.o; wasPaused = G.paused;
       sample = now; rendered = 0; packets = G.netFrames;
     }
     const elapsed = now - sample;
@@ -348,12 +348,16 @@
     const { label, quality } = session.league ? league.connection() : online.connection();
     const q = quality?.stats() || { grade:session.vsBot ? 'local' : 'wait' };
     const incoming = session.watching || G.local === 1;
-    const stalled = incoming && !session.vsBot && !G.paused && q.rtt != null && rate === 0 && G.netFrames === packets;
-    const status = stalled ? 'Нет кадров боя' : grade[q.grade];
+    const receiving = incoming && !session.vsBot && !G.paused && q.rtt != null && !fresh;
+    const stalled = receiving && G.netFrames === packets;
+    // Даже при экономии трафика зритель обычно получает около 9 кадров/с.
+    slowSamples = receiving && fps >= 30 && rate < 6 ? slowSamples + 1 : 0;
+    const slow = slowSamples >= 2;
+    const status = stalled ? 'Нет кадров боя' : slow ? 'Мало кадров боя' : grade[q.grade];
     const transfer = session.vsBot ? 'Бот' : fresh ? '' : (incoming ? '↓' : '↑') + rate + '/с';
     const metrics = [session.stage, quality && (q.rtt == null ? grade[q.grade] : ms(q.rtt)),
       fps != null && fps + ' FPS', transfer, q.mode && 'Авто'].filter(Boolean);
-    $('net-hud').dataset.grade = stalled ? 'bad' : q.grade;
+    $('net-hud').dataset.grade = stalled || slow ? 'bad' : q.grade;
     $('net-summary').textContent = metrics.join(' · ') || 'Подключение';
     const spoken = [status, ...metrics.filter(value => value !== status)].join(' · ');
     toggle.setAttribute('aria-label', 'Диагностика соединения. ' + spoken);
@@ -366,6 +370,8 @@
     $('net-tip').textContent = q.grade === 'local' ? 'Бой с ботом идёт на этом устройстве.' :
       q.grade === 'down' ? 'Давно нет ответа. Проверь соединение.' :
       stalled && fps >= 30 ? 'Пинг проходит, но бой не обновляется. Проверьте, открыта ли игра у обоих бойцов.' :
+      slow && session.watching ? 'Трансляция обновляется редко. Проверь пинг и уточни FPS у бойца.' :
+      slow ? 'Сравни ↓ с ↑ у соперника. Если обе цифры низкие, проверьте его FPS.' :
       q.busy ? 'Очередь заполнена. Пропускаем старые кадры.' :
       q.fallback ? 'Кадры идут по надёжному каналу. Потери показаны для быстрого канала.' :
       q.mode === 2 ? 'Отправляем меньше кадров. Управление без ограничений.' :
