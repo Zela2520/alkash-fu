@@ -622,3 +622,51 @@ test('Повторная потеря PeerJS не обновляет срок в
   flush();
   assert.equal(player.errors.length, 1);
 });
+
+test('Потеря PeerJS организатора не уничтожает начатую сетку, места, паузу и выбор зрителя', () => {
+  const { host, clients, viewer, start, flush } = network(4);
+  const bout = host.tree.match(0), [a,b] = start(bout);
+  viewer.command({t:'watch', id:bout.id});
+  b.command({t:'pause', id:bout.id, value:true});
+  flush();
+  const old = host.peer, before = JSON.stringify(host.tree.rounds);
+  const seats = clients.map(p => p.state.me);
+  Object.assign(old, { destroyed:true, open:false });
+  old.emit('error', {type:'network'});
+  assert.deepEqual(host.errors, []);
+  host.tick();
+  assert.notEqual(host.peer, old);
+  assert.equal(host.peer.id, old.id);
+  assert.ok(host.tree.players.every(p => p.away));
+  flush();
+  for (const net of [...clients,viewer]) net.tick();
+  flush();
+  assert.equal(host.links.size, 6);
+  assert.deepEqual(clients.map(p => p.state.me), seats);
+  assert.ok(host.tree.players.every(p => !p.away));
+  assert.equal(viewer.state.watching, bout.id);
+  assert.equal(JSON.stringify(host.tree.rounds), before);
+  b.command({t:'pause', id:bout.id, value:false});
+  flush();
+  a.play({t:'frame',id:bout.id,seq:7}, true);
+  flush();
+  assert.equal(viewer.frames.at(-1).seq, 7);
+  assert.equal(b.frames.at(-1).seq, 7);
+});
+
+test('При потере регистрации организатора отсчёт для уже отключённого игрока не начинается заново', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [a,b] = start(bout);
+  a.control.close(); flush();
+  const member = host.links.get(a.profile.token);
+  const now = Date.now();
+  member.until = now + 2000;
+  Object.assign(host.peer, { destroyed:true, open:false });
+  host.tick(now);
+  assert.ok(host.deadline > now);
+  assert.equal(member.until, now + 2000);
+  flush();
+  b.tick(); flush();
+  host.tick(now + 2100);
+  assert.equal(bout.winner, b.state.me);
+});
