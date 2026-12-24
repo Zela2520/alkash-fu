@@ -93,6 +93,7 @@ class LeagueNet {
       if (m.t === 'full') this.fail('Состав уже собран. Можно войти зрителем.', true);
       if (m.t === 'state') {
         this.deadline = 0;
+        this.retriedAfterSleep = false;
         this.receiveState(m);
       }
       if (m.t === 'frame' || m.t === 'keys') this.receivePlay(m);
@@ -164,6 +165,11 @@ class LeagueNet {
       if (woke && c.open && (!c.wakeProbe || last >= c.wakeProbe)) c.wakeProbe = now;
       return now - Math.max(last, c.wakeProbe || 0) > 9500;
     };
+    // Только организатор решает, осталось ли место. Одна повторная попытка до получения сетки.
+    if (woke && !this.owner && this.state && this.deadline && !this.retriedAfterSleep && !this.peer.destroyed) {
+      this.retriedAfterSleep = true;
+      this.deadline = now + 30000;
+    }
     if (this.deadline && now > this.deadline) return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
     if (this.peer.disconnected && !this.peer.destroyed) {
       try { this.peer.reconnect(); } catch { /* следующий цикл */ }
