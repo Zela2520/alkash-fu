@@ -246,3 +246,41 @@ test('Отменённый из-за другой вкладки итог и н�
   G.nextRound(); G.phase = 'fight'; G.end(G.f[0]); ui.ended(true, G.f[0]);
   assert.deepEqual(results, []);
 });
+
+test('После полуночи показываем новую смену до замены сохранённого боя', () => {
+  const { load, store, Night, get, click, fights } = setup();
+  const saved = { ...Night.fresh(0), wins: 2 };
+  store.set('night', saved);
+  Night.today = () => '2026-03-10';
+  store.set('nightDay', { day: Night.today(), wins: 7 });
+  const ui = load();
+  ui.open(); click('Начать заново');
+  Night.today = () => '2026-03-11';
+  click('Смена дня');
+  assert.equal(fights.length, 0);
+  assert.match(get('night-p').textContent, /Смена обновилась/);
+  assert.doesNotMatch(get('night-nav').buttons[1].note, /7/);
+  assert.equal(get('night-me').src, Night.daily(Night.today()).me);
+  assert.equal(store.get('night').wins, 2);
+  click('Вернуться к бою 3');
+  click('Начать заново'); click('Смена дня');
+  assert.equal(fights.length, 1);
+  assert.equal(store.get('night').day, Night.today());
+  ui.ended(true, player);
+  assert.equal(store.get('nightDay').wins, 1);
+  assert.equal(store.get('nightDay').day, Night.today());
+});
+
+test('Ещё раз повторяет ту же смену сразу, после смены даты показывает нового бойца', () => {
+  const { load, Night, click, fights, get } = setup();
+  Night.today = () => '2026-03-10';
+  const ui = load();
+  ui.open(); click('Смена дня'); ui.ended(false, player);
+  click('Ещё раз'); ui.ended(false, player);
+  Night.today = () => '2026-03-11';
+  click('Ещё раз');
+  assert.equal(fights.length, 2);
+  assert.match(get('night-p').textContent, /Смена обновилась/);
+  click('Смена дня');
+  assert.equal(fights.length, 3);
+});

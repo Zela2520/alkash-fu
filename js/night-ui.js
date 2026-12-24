@@ -59,12 +59,17 @@ function nightUI({ advice, show, begin, demo, face, select, onResult }) {
     $('night-bag').textContent = Object.entries(eaten).map(([id, n]) => Night.SNACKS[id].name + (n > 1 ? ' ×' + n : '')).join(', ');
     $('night-nav').replaceChildren(...buttons); show('night');
   };
-  const hub = () => {
+  const startDaily = day => () => {
+    if (day === Night.today()) return enter(Night.daily(day));
+    if (sync()) return changed();
+    hub('Смена обновилась.\n');
+  };
+  const hub = (notice = '') => {
     const day = Night.today(), daily = Night.daily(day), best = dayBest(day), record = store.get('nightBest', 0);
     const info = run ? 'Новая попытка заменит текущую, когда начнётся первый бой.' : 'Бои подряд до первого поражения. После победы — закуска на выбор.';
-    paint('Кто выйдет в ночь?', info, [
+    paint('Кто выйдет в ночь?', notice + info, [
       button('Выбрать бойца', () => select('night'), record ? `Рекорд: ${record}` : 'Соперники случайные'),
-      button('Смена дня: ' + CHARS[daily.me].name, () => enter(daily), 'Сегодня у всех один боец и одни соперники' + (best === null ? '' : `. Твой лучший результат: ${best}`)),
+      button('Смена дня: ' + CHARS[daily.me].name, startDaily(day), 'Сегодня у всех один боец и одни соперники' + (best === null ? '' : `. Твой лучший результат: ${best}`)),
       run ? button('Вернуться к бою ' + (run.wins + 1), open) : menu()], true, { ...daily, day: null });
   };
   const copy = text => button('Скопировать результат', async () => {
@@ -94,7 +99,7 @@ function nightUI({ advice, show, begin, demo, face, select, onResult }) {
     if (won) { demo(); return open(); }
     const { finished, record } = outcome, { day, wins, me } = finished;
     const result = `${CHARS[me].name}: ${wins} ${plural(wins)} за ночь.`, tip = advice(a);
-    demo(); paint(record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result + (tip && '\n' + tip), [button('Ещё раз', day ? () => enter(Night.daily(Night.today())) : () => select('night')),
+    demo(); paint(record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result + (tip && '\n' + tip), [button('Ещё раз', day ? startDaily(day) : () => select('night')),
       ...(day ? [copy(`Алкаш-фу, смена дня ${date(day)}. ${result} ${location.origin + location.pathname}`)] : []), menu()], true, finished);
     if (record) Snd.play('cheer');
   };
