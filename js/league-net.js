@@ -32,9 +32,6 @@ class LeagueNet {
     this.timer = setInterval(() => this.tick(), 1000);
     this.register();
   }
-  get canReregister() {
-    return !!this.state && (!this.owner || (!this.tree.rounds.length && this.links.size === 1));
-  }
   register() {
     let peer;
     try {
@@ -55,7 +52,7 @@ class LeagueNet {
     peer.on('error', e => {
       if (!current()) return;
       if (e.type === 'peer-unavailable' && !this.state) this.fail('Турнир не найден. Проверь код и вкладку организатора.');
-      else if (e.type === 'unavailable-id' || (peer.destroyed && !this.canReregister)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
+      else if (e.type === 'unavailable-id' || (peer.destroyed && !this.state)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
     });
   }
   send(c, m) {
@@ -124,6 +121,7 @@ class LeagueNet {
     this.disconnect = lost;
   }
   accept(c) {
+    const peer = this.peer;
     const { token, name, fighter } = c.metadata;
     if (typeof token !== 'string' || token.length !== 24) return c.close();
     const lost = () => {
@@ -133,10 +131,10 @@ class LeagueNet {
       member.until = Date.now() + 30000;
       if (member.id >= 0) this.tree.players[member.id].away = true;
       c.close();
-      this.publish();
+      if (!this.deadline) this.publish();
     };
     c.on('open', () => {
-      if (this.closed) return c.close();
+      if (this.closed || peer !== this.peer || peer.destroyed) return c.close();
       let member = this.links.get(token);
       if (!member) {
         const id = fighter === null ? -1 : this.tree.add(name, fighter);
@@ -179,17 +177,18 @@ class LeagueNet {
     const woke = now - this.lastTick > 5000;
     this.lastTick = now;
     const silent = (c, last, limit = 9500) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > limit;
-    // После сна вкладка может остаться с прежней ссылкой, но без регистрации кода.
-    // Пока нет гостей, восстанавливаем только PeerJS, сохраняя состав и сетку.
-    if (this.owner && this.canReregister && this.peer.destroyed && !this.deadline) {
+    // После потери PeerJS восстанавливаем прежнюю регистрацию. Сетку не создаём заново.
+    if (this.owner && this.state && this.peer.destroyed && !this.deadline) {
       this.deadline = now + 20000;
+      // Не ждём запоздалых событий close и не продлеваем срок тем, кто уже был вне сети.
+      for (const p of this.links.values()) if (p.c) p.lost();
       this.hooks.wait('Восстанавливаем прежнюю ссылку на турнир…');
-    } else if (woke && this.deadline && !this.retriedAfterSleep && this.canReregister) {
+    } else if (woke && this.deadline && !this.retriedAfterSleep && this.state) {
       this.retriedAfterSleep = true;
       this.deadline = now + (this.owner ? 20000 : 30000);
     }
     if (this.deadline && now > this.deadline) return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
-    if (this.canReregister && this.peer.destroyed) {
+    if (this.state && this.peer.destroyed) {
       if (!this.owner) {
         // Закрытие старых каналов может запоздать. Сохраняем токен места и срок возврата.
         this.disconnect?.();
