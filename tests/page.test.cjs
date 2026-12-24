@@ -140,14 +140,14 @@ test('Версия страницы для приглашений меняетс
   assert.notEqual(id, pageVersion(html.replace('<title>', '<title>Новая ')));
 });
 
-function diagnostics() {
+function diagnostics(extra = {}) {
   const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
   const panel = ui.slice(ui.indexOf('let sample,'), ui.indexOf('const loop = now'));
   const elements = {}, events = {};
   const $ = id => elements[id] ||= { dataset:{}, setAttribute() {} };
   const G = { o:{}, local:1, netFrames:0 };
   const document = { hidden:false, addEventListener(type, fn) { events[type] = fn; } };
-  const online = { connection: () => ({ quality:{ stats: () => ({grade:'good',rtt:35}) } }) };
+  const online = { connection: () => ({ quality:{ stats: () => ({grade:'good',rtt:35,...extra}) } }) };
   const draw = vm.runInNewContext(panel + '\nshowRates', { G, $, document, online, league:online });
   const summary = () => $('net-summary').textContent;
   return { draw, summary, $, G, document, events };
@@ -204,4 +204,13 @@ test('Рабочий пинг без кадров боя не даёт зелё�
     second(3);
     assert.equal($('net-hud').dataset.grade, 'good', 'пауза не является обрывом');
   }
+});
+
+test('Диагностика поясняет, почему при потерях на быстром канале бой продолжает обновляться', () => {
+  const { draw, $, G } = diagnostics({ fallback:true, grade:'bad', mode:1, loss:100 });
+  draw(100);
+  G.netFrames += 29;
+  for (let i=1; i<=60; i++) draw(100 + i*1000/60);
+  assert.match($('net-tip').textContent, /надёжн/);
+  assert.equal($('net-loss').textContent, '100%');
 });
