@@ -93,7 +93,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
   function hold(title, text, canResume = false, canGiveUp = false) {
     const entering = screen() !== 'league-hold';
     const stop = canGiveUp ? 'Сдаться' : 'Выйти';
-    const changed = $('lg-resume').hidden === canResume || $('lg-stop').textContent !== stop;
+    const actionChanged = $('lg-stop').textContent !== stop;
+    const changed = $('lg-resume').hidden === canResume || actionChanged;
+    if (dialog.open && (entering || actionChanged)) dialog.close();
     $('lg-hold-title').textContent = title;
     $('lg-hold-text').textContent = text;
     $('lg-resume').hidden = !canResume;
@@ -217,7 +219,10 @@ function leagueUI({ show, screen, demo, begin, face }) {
     const { tree, me, viewers, lobbyViewers } = state, started = tree.rounds.length > 0;
     const seats = tree.players.filter(Boolean).length, mine = net.myMatch, champion = tree.rounds.at(-1)?.[0].winner;
     const entering = screen() !== 'league';
-    if (entering) show('league');
+    if (entering) {
+      if (dialog.open) dialog.close();
+      show('league');
+    }
     if (entering && net.owner && !started) invitation(false);
     const audience = started ? ' · Смотрят ' + viewers : lobbyViewers == null ? '' : ' · Зрителей ' + lobbyViewers;
     $('lg-status').textContent = (net.owner ? 'Организатор' : me < 0 ? 'Зритель' : tree.players[me].name) +
@@ -319,8 +324,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
     const side = bout.pair.indexOf(state.me);
     const watching = side < 0;
     const fresh = !active;
+    const stopped = away(bout) || bout.paused.some(Boolean);
+    if (dialog.open && (fresh || watching || !stopped)) dialog.close();
     if (fresh) {
-      if (dialog.open) dialog.close();
       const vsBot = !watching && !!state.tree.players[bout.pair[1-side]].bot;
       active = { id:bout.id, side, vsBot, simulate:side === Bracket.hostSide(state.tree.players, bout) };
       seq = ticks = 0; lastSeq = -1; sounds = []; feed = false;
@@ -328,7 +334,6 @@ function leagueUI({ show, screen, demo, begin, face }) {
       begin({ mode:'online', league:true, stage:Bracket.title(state.tree.rounds[rIndex(bout)].length), watching, vsBot, names:players.map(p => p.name),
         p1:players[0].fighter, p2:players[1].fighter, local:side === 1 ? 1 : 0, remote:remoteInput });
     }
-    const stopped = away(bout) || bout.paused.some(Boolean);
     if (fresh || paused !== stopped) reset();
     paused = G.paused = stopped;
     if (watching) {

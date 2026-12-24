@@ -215,7 +215,7 @@ test('Диагностика поясняет, почему при потеря�
   assert.equal($('net-loss').textContent, '100%');
 });
 
-test('Пауза соперника и обрыв в турнире не подставляют под пробел сдачу или выход', () => {
+function pausedLeague() {
   const elements = {};
   let cur, focused, hooks;
   const get = id => elements[id] ||= {
@@ -241,18 +241,26 @@ test('Пауза соперника и обрыв в турнире не под�
   }});
   get('lg-form').onsubmit({ preventDefault:noop });
   hooks.state(state);
+  const dialog = get('lg-dialog');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; };
+  return {get, hooks, state, bout, dialog, focus:()=>focused, screen:()=>cur};
+}
+
+test('Пауза соперника и обрыв в турнире не подставляют под пробел сдачу или выход', () => {
+  const {get, hooks, state, bout, focus} = pausedLeague();
   bout.paused[1] = true; hooks.state(state);
-  assert.equal(focused, 'lg-hold-title');
-  assert.equal(get(focused).tabIndex, -1);
+  assert.equal(focus(), 'lg-hold-title');
+  assert.equal(get(focus()).tabIndex, -1);
   get('lg-stop').focus();
   hooks.state(state);
-  assert.equal(focused, 'lg-stop', 'вход зрителя не мешает навигации по Tab');
+  assert.equal(focus(), 'lg-stop', 'вход зрителя не мешает навигации по Tab');
   hooks.wait('Связь потеряна');
-  assert.equal(focused, 'lg-hold-title');
+  assert.equal(focus(), 'lg-hold-title');
   bout.paused = [true,false]; hooks.state(state);
-  assert.equal(focused, 'lg-resume', 'свою паузу можно снять с клавиатуры');
+  assert.equal(focus(), 'lg-resume', 'свою паузу можно снять с клавиатуры');
   hooks.wait('Связь потеряна');
-  assert.equal(focused, 'lg-hold-title');
+  assert.equal(focus(), 'lg-hold-title');
 });
 
 test('При чужой паузе в турнире движение с клавиатуры не выбирает сдачу', () => {
@@ -324,4 +332,28 @@ test('В названии кнопки диагностики нет двойн�
     assert.match(text, /Финал/);
     assert.equal(summary(), 'Финал · ' + label);
   }
+});
+
+test('Снятие паузы соперником возвращает управление из окна сдачи в финал', () => {
+  const {get, hooks, state, bout, dialog, screen} = pausedLeague();
+  bout.paused[1] = true; hooks.state(state);
+  get('lg-stop').onclick();
+  assert.equal(dialog.open, true);
+  hooks.state(state);
+  assert.equal(dialog.open, true, 'обновление числа зрителей не отменяет выбор');
+  bout.paused[1] = false; hooks.state(state);
+  assert.equal(screen(), null);
+  assert.equal(dialog.open, false, 'бой уже идёт');
+});
+
+test('При обрыве и восстановлении связи в турнире не остаётся устаревшее подтверждение', () => {
+  const {get, hooks, state, bout, dialog} = pausedLeague();
+  bout.paused[1] = true; hooks.state(state);
+  get('lg-stop').onclick();
+  hooks.wait('Связь потеряна');
+  assert.equal(dialog.open, false, 'сдача во время обрыва недоступна');
+  get('lg-stop').onclick();
+  assert.equal(dialog.open, true);
+  hooks.state(state);
+  assert.equal(dialog.open, false, 'вернулась пауза, прежнее окно выхода больше не нужно');
 });
