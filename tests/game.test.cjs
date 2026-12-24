@@ -14,7 +14,7 @@ function game(extra = {}) {
   });
   return vm.runInContext(code + `
     Stage.granny = { say: '', t: 0 };
-    ({ G, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
+    ({ G, store, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
   `, context);
 }
 const DT = 1 / 60;
@@ -787,4 +787,44 @@ test('Гость передумал ещё до подтверждения пе�
   guest.match.back(); flush();
   assert.equal(host.match.fighting, true);
   assert.equal(host.G.o.p2, 1);
+});
+
+test('При запрете хранилища настройки и прогресс работают в этой вкладке до перезагрузки', () => {
+  const localStorage = {
+    getItem() { throw Error('Запрещено'); },
+    setItem() { throw Error('Запрещено'); }
+  };
+  const { store } = game({ localStorage });
+  store.set('season', 'winter');
+  store.set('trained', true);
+  const wins = [1,3];
+  store.set('beaten', wins);
+  wins.push(4);
+  store.get('beaten', []).push(5);
+  assert.equal(store.get('season', 'auto'), 'winter');
+  assert.equal(store.get('trained', false), true);
+  assert.deepEqual([...store.get('beaten', [])], [1,3]);
+  assert.equal(game({ localStorage }).store.get('trained', false), false);
+});
+
+test('Если закончилось место, свежая запись соседней вкладки важнее временной копии', () => {
+  const data = new Map([['alkashfu.titles','2']]);
+  let full = true;
+  const { store } = game({ localStorage:{
+    getItem:key => data.get(key) ?? null,
+    setItem(key, value) { if (full) throw Error('Нет места'); data.set(key, value); }
+  } });
+  store.set('titles', 3);
+  assert.equal(store.get('titles'), 3);
+  assert.equal(data.get('alkashfu.titles'), '2');
+  data.set('alkashfu.titles', '4');
+  assert.equal(store.get('titles'), 4);
+  store.set('diff', 0);
+  assert.equal(store.get('diff', 1), 0);
+  full = false;
+  store.set('diff', 2);
+  assert.equal(data.get('alkashfu.diff'), '2');
+  assert.equal(store.get('diff'), 2);
+  data.set('alkashfu.diff','{');
+  assert.equal(store.get('diff', 1), 1);
 });

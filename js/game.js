@@ -5,7 +5,40 @@ const SPAWN = ['beer', 'beer', 'beer', 'wine', 'wine', 'vodka', 'vodka', 'samogo
 const LOOT = { market: 'fish', station: 'umbrella' }; // у каждого места свой предмет вместо ветки
 const QUALITY = [720, 600, 480]; // высота кадра на телефоне
 const BODY = 122; // ближе бойцы не сходятся
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('alkashfu.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('alkashfu.' + k, JSON.stringify(v)); } catch { } } };
+const store = {
+  temporary: new Map(),
+  read(k) {
+    try { return localStorage.getItem('alkashfu.' + k); }
+    catch { return undefined; }
+  },
+  forget(k) {
+    if (this.temporary.delete(k) && !this.temporary.size) this.onTemporary?.(false);
+  },
+  get(k, fallback) {
+    let raw = this.read(k);
+    const copy = this.temporary.get(k);
+    // При переполнении старое значение всё ещё читается. Новую запись
+    // из соседней вкладки временной копией не перекрываем.
+    if (copy) {
+      if (raw === undefined || raw === copy.previous) raw = copy.value;
+      else this.forget(k);
+    }
+    try { return raw == null ? fallback : JSON.parse(raw) ?? fallback; }
+    catch { return fallback; }
+  },
+  set(k, value) {
+    let raw;
+    try { raw = JSON.stringify(value); } catch { return; }
+    try { localStorage.setItem('alkashfu.' + k, raw); }
+    catch {
+      const first = !this.temporary.size;
+      this.temporary.set(k, { value:raw, previous:this.read(k) });
+      if (first) this.onTemporary?.(true);
+      return;
+    }
+    this.forget(k);
+  }
+};
 
 const G = {
   phase: 'off', time: 0, items: [], parts: [], pops: [], clouds: [], puke: [], stop: 0, slow: 0, shakeV: 0, hitFx: 0, cam: { x: 0, z: 1 }, vis: 0, paused: false, soft: false, low: 0, inL: 0, inR: 0, fs: 1,
