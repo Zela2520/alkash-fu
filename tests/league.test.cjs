@@ -559,3 +559,66 @@ test('Сон даёт время вернуть регистрацию пуст�
   flush();
   assert.equal(host.errors.length, 1);
 });
+
+test('Игрок после уничтожения PeerJS подключается под своим токеном и продолжает тот же бой', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [player, other] = start(bout);
+  const seat = player.state.me, token = player.profile.token, old = player.peer;
+  player.control.close();
+  player.direct?.close();
+  flush();
+  assert.ok(host.tree.players[seat].away);
+  const deadline = player.deadline;
+  Object.assign(old, { destroyed:true, open:false });
+  player.tick();
+  assert.notEqual(player.peer, old);
+  assert.equal(player.deadline, deadline);
+  old.emit('error', {type:'network'});
+  flush();
+  assert.equal(player.deadline, 0);
+  assert.equal(player.state.me, seat);
+  assert.equal(host.links.get(token).id, seat);
+  assert.equal(host.links.size, 6);
+  assert.equal(other.state.tree.players[seat].away, false);
+  assert.equal(bout.live, true);
+  assert.equal(player.myMatch.id, bout.id);
+  assert.deepEqual(player.errors, []);
+  player.play({t:'frame',id:bout.id,seq:7});
+  flush();
+  assert.equal(other.frames.at(-1).seq, 7);
+});
+
+test('Если закрытие канала запоздало, уничтоженный PeerJS не удерживает гостя до технического поражения', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [,guest] = start(bout);
+  const old = guest.peer, prior = guest.control;
+  Object.assign(old, { destroyed:true, open:false });
+  old.emit('error', {type:'network'});
+  guest.tick();
+  assert.deepEqual(guest.errors, []);
+  assert.notEqual(guest.control, prior);
+  flush();
+  assert.equal(guest.deadline, 0);
+  assert.equal(guest.state.me, bout.pair[1]);
+  assert.ok(guest.control.open);
+  assert.ok(guest.direct?.open, 'прямое соединение пары открывается заново');
+  prior.emit('close');
+  assert.equal(guest.deadline, 0);
+});
+
+test('Повторная потеря PeerJS не обновляет срок возвращения бойца', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [player] = start(bout);
+  player.control.close(); flush();
+  const until = player.deadline;
+  for (let t = until-2500; t < until; t+=1000) {
+    player.lastTick = t-1000;
+    Object.assign(player.peer, { destroyed:true, open:false });
+    player.tick(t);
+    assert.equal(player.deadline, until);
+  }
+  player.tick(until+100);
+  assert.equal(player.closed, true);
+  flush();
+  assert.equal(player.errors.length, 1);
+});
