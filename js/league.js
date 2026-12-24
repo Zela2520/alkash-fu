@@ -34,7 +34,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
     $('lg-size').hidden = join;
     code.hidden = !join;
     $('lg-profile').hidden = observe.checked;
-    $('lg-note').textContent = reason || (join ? 'Введи код или вставь ссылку. Боец остаётся с тобой до конца турнира.' :
+    const tip = observe.checked ? 'Зритель может смотреть любой бой и не занимает место в сетке.' :
+      'Введи код или вставь ссылку. Боец остаётся с тобой до конца турнира.';
+    $('lg-note').textContent = reason || (join ? tip :
       'Веди сетку в этой вкладке до финала. Закроешь её — турнир завершится для всех.');
     $('lg-submit').textContent = !join ? 'Создать турнир' : observe.checked ? 'Смотреть' : 'Войти в турнир';
     sizeButtons.forEach(b => b.setAttribute('aria-pressed', Number(b.textContent) === size));
@@ -119,12 +121,22 @@ function leagueUI({ show, screen, demo, begin, face }) {
     net.open();
   }
   $('lg-form').onsubmit = e => { e.preventDefault(); connect(); };
-  function joinLink() {
-    const m = location.hash.match(/^#(cup|watch)=/);
-    if (!m || net || !(['menu','league-setup'].includes(screen()) || (screen() === 'room' && !$('room-start').hidden))) return;
-    code.value = PeerRoom.code(location.hash, 'cup') || location.hash; name.value = store.get('nickname','');
-    observe.checked = m[1] === 'watch';
+  function showInvite(raw, id) {
+    code.value = id;
+    observe.checked = raw.includes('#watch=');
     setup(true);
+  }
+  code.oninput = () => {
+    const raw = code.value;
+    if (!raw.includes('#')) return;
+    const id = PeerRoom.code(raw, 'cup');
+    if (id) showInvite(raw, id);
+  };
+  function joinLink() {
+    const raw = location.hash;
+    if (!/^#(cup|watch)=/.test(raw) || net || !(['menu','league-setup'].includes(screen()) || (screen() === 'room' && !$('room-start').hidden))) return;
+    name.value = store.get('nickname','');
+    showInvite(raw, PeerRoom.code(raw, 'cup') || raw);
     if (observe.checked) connect();
   }
   addEventListener('hashchange', joinLink);
