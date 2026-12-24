@@ -1057,3 +1057,26 @@ test('Несмертельный урон через блок и от разби
     assert.equal(a.hp, hp <= 1 ? hp : Math.max(1,hp - 2));
   }
 });
+
+for (const rate of [15,9]) {
+  test(`Трансляция при ${rate} снимках в секунду не замирает между пакетами на экране 120 Гц`, () => {
+    const { G, NetView } = game();
+    G.start({mode:'online', p1:0, p2:1, watching:true});
+    G.phase = 'fight';
+    const view = new NetView();
+    let next = 0, prev, holds = 0;
+    for (let i=0; i<600; i++) {
+      const now = i * 1000/120;
+      while (next * 1000/rate <= now) {
+        G.f[0].x = -600 + next * 100/rate;
+        view.receive(G, 0, next * 1000/rate);
+        next++;
+      }
+      const x = view.fighters(G, 1/120, now)[0].x;
+      assert.ok(x <= G.f[0].x, 'зритель не опережает реальные координаты');
+      if (i >= 360 && x <= prev + .01) holds++;
+      prev = x;
+    }
+    assert.equal(holds, 0, 'остановки при ' + rate + ' снимках/с');
+  });
+}
