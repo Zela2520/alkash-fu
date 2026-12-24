@@ -80,13 +80,14 @@
   $('b-online').onclick = go(() => online.home());
   $('b-settings').onclick = go(() => { shiver(); show('settings'); });
   $('settings-back').onclick = go(() => show('menu'));
-  $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => { if (cup) openCup(); else openSelect('cup'); }); $('b-duo').onclick = go(() => openSelect('duo'));
+  $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => cupGo()); $('b-duo').onclick = go(() => openSelect('duo'));
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
   $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.lobby() : show('menu');
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
-  $('b-again').onclick = go(() => online.active ? online.again() : begin(last)); $('b-pick').onclick = go(() => { if (online.active) return online.repick(); demo(); openSelect(mode); });
+  const cupGo = () => { if (cup) openCup(); else openSelect('cup'); };
+  $('b-again').onclick = go(() => online.active ? online.again() : onward ? onward() : begin(last)); $('b-pick').onclick = go(() => { if (online.active) return online.repick(); demo(); openSelect(mode); });
   // «?» — та же справка: из меню или прямо из боя, тогда бой ждёт
   const closeHelp = () => helpFrom ? show(helpFrom) : resume();
   $('b-info').onclick = go(() => { if (league.active) return league.pause(); if (cur) helpFrom = cur; else { helpFrom = null; if (online.active) online.pause(true); else G.paused = true; } show('help'); $('help').scrollTop = 0; });
@@ -122,11 +123,21 @@
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
   G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
   const advice = f => Advice.text(f.took, k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`);
+  // победил бота: главная кнопка ведёт к следующему сопернику
+  let onward = null;
+  const walkOn = (me, foe) => {
+    const ids = CHARS.map(c => c.id), step = Walk.win(store.get('beaten', null), me, foe, ids), i = ids.indexOf(step.next); store.set('beaten', step.beaten);
+    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
+    $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
+    onward = step.next ? () => begin({ ...last, p2: i, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
+  };
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
     const solo = G.o.mode === 'solo', next = solo ? Rematch.after(Rematch.restore(store.get('streak', null)), G.o.diff, w === a) : null, level = next && Rematch.level(next);
     if (solo) store.set('streak', next);
+    onward = null; if (G.o.mode !== 'online') $('b-again').textContent = 'Реванш';
+    if (solo && w === a) walkOn(a.ch.id, b.ch.id);
     $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff }); }); }
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
