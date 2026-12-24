@@ -139,7 +139,7 @@ test('Версия страницы для приглашений меняетс
   assert.notEqual(id, pageVersion(html.replace('<title>', '<title>Новая ')));
 });
 
-test('Диагностика отличает сон вкладки от настоящих 2 FPS и считает новые пакеты с момента возврата', () => {
+function diagnostics() {
   const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
   const panel = ui.slice(ui.indexOf('let sample,'), ui.indexOf('const loop = now'));
   const elements = {}, events = {};
@@ -147,8 +147,13 @@ test('Диагностика отличает сон вкладки от нас�
   const G = { o:{}, local:1, netFrames:0 };
   const document = { hidden:false, addEventListener(type, fn) { events[type] = fn; } };
   const online = { connection: () => ({ quality:{ stats: () => ({grade:'good',rtt:35}) } }) };
-  const draw = vm.runInNewContext(panel + '\nshowRates', { G, $, document, online });
+  const draw = vm.runInNewContext(panel + '\nshowRates', { G, $, document, online, league:online });
   const summary = () => $('net-summary').textContent;
+  return { draw, summary, $, G, document, events };
+}
+
+test('Диагностика отличает сон вкладки от настоящих 2 FPS и считает новые пакеты с момента возврата', () => {
+  const { draw, summary, $, G, document, events } = diagnostics();
   draw(100);
   draw(600); draw(1100);
   assert.match(summary(), /2 FPS/);
@@ -173,4 +178,29 @@ test('Диагностика отличает сон вкладки от нас�
     draw(64100 + i * 1000 / 60);
   }
   assert.match(summary(), /60 FPS · ↓30\/с/);
+});
+
+test('Рабочий пинг без кадров боя не даёт зелёную оценку гостю и зрителю', () => {
+  for (const watching of [false,true]) {
+    const { $, G, draw, summary } = diagnostics();
+    G.local = watching ? 0 : 1;
+    G.o = { watching, league:watching };
+    draw(100);
+    const second = n => {
+      for (let i=1; i<=60; i++) draw(100 + n*1000 + i*1000/60);
+    };
+    G.netFrames += 30;
+    second(0);
+    assert.equal($('net-hud').dataset.grade, 'good');
+    second(1);
+    assert.match(summary(), /35 мс · 60 FPS · ↓0\/с/);
+    assert.equal($('net-hud').dataset.grade, 'bad');
+    assert.equal($('net-grade').textContent, 'Нет кадров боя');
+    G.netFrames += 15;
+    second(2);
+    assert.equal($('net-hud').dataset.grade, 'good');
+    G.paused = true;
+    second(3);
+    assert.equal($('net-hud').dataset.grade, 'good', 'пауза не является обрывом');
+  }
 });
