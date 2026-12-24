@@ -52,11 +52,11 @@ test('У каждой награды есть имя, условие и знач
   for (const x of all) assert.ok(x.name && x.text && x.icon && typeof x.ok === 'function');
 });
 
-function tab(storage) {
+function tab(storage, G = {}) {
   const elements = { honor: { classList: { contains: () => true } } }, events = {};
   const ui = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/honor-ui.js'), 'utf8') +
     '\nhonorUI({show() {}})', {
-      Honor, Snd: { play() {} }, setTimeout() {},
+      G, Honor, Snd: { play() {} }, setTimeout() {},
       document: { getElementById: id => elements[id] ||= {} },
       addEventListener(type, cb) { events[type] = cb; },
       store: { get: k => plain(storage?.[k] ?? null), set(k,v) { if (storage) storage[k] = plain(v); } }
@@ -105,4 +105,30 @@ test('Последние победы разными бойцами в двух 
   const saved = data.honor;
   a.notify();
   assert.equal(data.honor, saved, 'не перезаписываем одинаковый набор');
+});
+
+function round(mode, ticks, winner = 0) {
+  const data = {};
+  const G = vm.runInNewContext(code + fs.readFileSync(path.join(__dirname, '../js/game.js'), 'utf8') + '\nG',
+    { matchMedia: () => ({}), Snd: { play() {} } });
+  tab(data, G);
+  G.start({ mode, p1: 0, p2: 1 });
+  G.phase = 'fight';
+  for (let i=0; i<ticks; i++) G.clock -= 1/60;
+  G.end(G.f[winner] ?? null);
+  return data;
+}
+
+test('Быстрый первый раунд даёт только награду за скорость, победа в матче ещё не засчитана', () => {
+  for (const mode of ['solo','cup','night']) {
+    assert.deepEqual(round(mode,1199).honor, { got:['swift'], by:[] }, mode);
+  }
+});
+
+test('Ровно 20 секунд, ничья, победа бота и несоревновательные режимы не дают награду', () => {
+  assert.deepEqual(round('solo',1200), {});
+  assert.deepEqual(got(win({clock:70.00000000000114})), ['first']);
+  assert.deepEqual(round('solo',900,1), {});
+  assert.deepEqual(round('solo',900,null), {});
+  for (const mode of ['demo','duo','online','train','tare']) assert.deepEqual(round(mode,900), {}, mode);
 });
