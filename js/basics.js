@@ -11,6 +11,9 @@ const Basics = {
     drunk: ['Захмелел: бьёшь больнее, но руки запаздывают', f => f.bac >= 1],
     master: ['Пьяный мастер: иногда уворачиваешься сам', f => f.bac >= 1.6]
   },
+  // кого взять первым и с кем драться: живучий и тот, кто сам лезет редко
+  FIRST: ['tolik', 'zahar'],
+  advise(ids, picks) { return ids.indexOf(this.FIRST.slice(picks.length).concat(this.FIRST).find(id => !picks.includes(ids.indexOf(id)))); },
   SHOW: 4.5, done: [], told: [], note: '', timer: 0,
   // true — рассказали новое, пора сохранить
   explain(f, dt) {

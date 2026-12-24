@@ -34,12 +34,14 @@
     c.fillStyle = 'rgba(29,17,24,.35)'; ell(c, 190, 256, 80, 9); c.fill(); c.save(); c.translate(182, 256); c.scale(.8, .8);
     p.hy += Math.sin(t * 2.4 + i) * 3; p.hFy += Math.sin(t * 2 + i) * 6; p.hBy += Math.cos(t * 2 + i) * 6; drawFighter(c, picks.length === 1 && picks[0] === i ? twin(CHARS[i]) : CHARS[i], p, { t: t + i, bac: hot ? 2 : .8, face: hot ? 'w' : 'n', openF: true, openB: true }); c.restore();
   });
-  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); show('select'); };
+  const tag = (i, text, cls = '') => { const e = document.createElement('em'); e.textContent = text; e.className = cls; $('c' + i).append(e); };
+  const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (mode === 'solo' && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
+  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
     if (mode === 'online') { online.pick(i); return; }
     if (mode === 'cup') { newCup(i); return; }
     if (mode === 'night') { night.start(i); return; }
-    picks.push(i); const e = document.createElement('em'); e.textContent = picks.length === 1 ? (mode === 'duo' ? 'Игрок 1' : 'Ты') : (mode === 'duo' ? 'Игрок 2' : 'Соперник'); if (picks.length < 2) { $('c' + i).append(e); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
+    picks.push(i); if (picks.length < 2) { tag(i, mode === 'duo' ? 'Игрок 1' : 'Ты'); hintPick(); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
     begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(Stage.PLACES) });
   });
   const begin = o => { mode = o.mode; last = o; Keys.clear(); Snd.init(); show(null); G.start(o); };

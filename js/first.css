@@ -15,3 +15,5 @@ body:not(.fresh) .novice{display:none}
  .fresh #menu #b-online{font-size:15px;grid-column:auto}
  .fresh #menu #b-online small{display:none}
 }
+#cards .tip{background:var(--gold);color:var(--ink)}
+.touch #cards em{top:4px;left:4px;font-size:11px;padding:2px 6px}

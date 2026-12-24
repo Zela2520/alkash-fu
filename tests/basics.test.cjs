@@ -44,3 +44,12 @@ test('События показываются по очереди, расска�
   const C = load(); C.restore(null, false, JSON.parse(JSON.stringify(B.told))); assert.equal(C.explain(body({ bac: 2 }), .1), false); assert.equal(C.note, '');
   C.restore(null, true, null); assert.equal(C.explain(body({ stam: 0 }), .1), false);
 });
+
+test('Совет новичку: простой боец, потом спокойный соперник, и никогда не он сам', () => {
+  const B = load(), art = fs.readFileSync(path.join(__dirname, '../js/art.js'), 'utf8');
+  for (const id of B.FIRST) assert.ok(art.includes(`id: '${id}'`), id);
+  const ids = ['kuzmich', ...B.FIRST].reverse(), name = i => ids[i];
+  assert.equal(name(B.advise(ids, [])), B.FIRST[0]);
+  assert.equal(name(B.advise(ids, [ids.indexOf('kuzmich')])), B.FIRST[1]);
+  assert.equal(name(B.advise(ids, [ids.indexOf(B.FIRST[1])])), B.FIRST[0], 'взял спокойного — в соперники другой');
+});
