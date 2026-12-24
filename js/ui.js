@@ -300,6 +300,7 @@
   document.fonts && Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
   let sample, rendered, packets, session;
+  document.addEventListener('visibilitychange', () => { sample = 0; });
   const grade = { good:'Хорошая связь', fair:'Средняя связь', bad:'Плохая связь', wait:'Замеряем…', down:'Нет ответа', local:'Локальный бой' };
   const details = $('net-details'), toggle = $('net-toggle');
   function expand(open) {
@@ -309,7 +310,9 @@
   toggle.onclick = () => { expand(details.hidden); toggle.blur(); };
   const ms = value => value == null ? '—' : value + ' мс';
   function showRates(now) {
-    const fresh = session !== G.o || !sample;
+    if (document.hidden) return;
+    // После сна ОС кадры могут возобновиться и без события visibilitychange.
+    const fresh = session !== G.o || !sample || now - sample > 5000;
     if (fresh) {
       if (session !== G.o) expand(false);
       session = G.o;
