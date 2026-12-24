@@ -34,3 +34,10 @@ test('Без хранилища нет бесконечной перезагру
   assert.deepEqual(visit({}, 'SCRIPT', false), { reloads: 0, shown: true });
   assert.deepEqual(visit({}, 'IMG'), { reloads: 0, shown: false });
 });
+
+test('Справка: главное раскрыто, остальное свёрнуто под заголовками', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+  const T = vm.runInNewContext(`(${ui.match(/const T = (\(h, rows, open\) => `.*?`), k = /)[1]})`);
+  assert.match(T('Геймпад', [['a', 'b']]), /^<details><summary>.*Геймпад.*<\/summary><p>/); assert.match(T('Главное', [['a', 'b']], true), /^<details open>/);
+  for (const name of ['deskKeys', 'padKeys']) { const body = ui.slice(ui.indexOf(`const ${name} =`), ui.indexOf('helpRest()', ui.indexOf(`const ${name} =`))); assert.equal(body.match(/\]\], true\)/g).length, 2, name); }
+});
