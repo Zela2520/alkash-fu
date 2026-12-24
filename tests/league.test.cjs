@@ -77,7 +77,7 @@ test('Выход до старта освобождает место, после
 });
 
 // PeerJS с очередью сообщений и отдельной JSON-копией данных у каждого адресата.
-function network(size, humans = size) {
+function network(size, humans = size, autoStart = true) {
   const queue = [], peers = new Map();
   let next = 0, largest = 0;
   const flush = () => { while (queue.length) queue.shift()(); };
@@ -134,7 +134,7 @@ function network(size, humans = size) {
     host.command({t:'bots',value:true}); flush();
     for (const net of [...clients,viewer]) assert.equal(net.state.tree.players.filter(p=>p.bot).length,size-humans);
   }
-  host.command({t:'start'}); flush();
+  if (autoStart) { host.command({t:'start'}); flush(); }
   function start(m) {
     for (const i of m.pair) clients[i].command({t:'ready', id:m.id,value:true});
     flush();
@@ -430,4 +430,35 @@ test('Вставленная ссылка показывает роль до в�
   paste('ABCDE23456');
   paste('#cup=123');
   assert.equal(observe.checked, true);
+});
+
+test('От случайной перезагрузки защищены организатор и участники, пока им есть что потерять', () => {
+  const { host, clients, viewer, start, flush } = network(4);
+  const [first, second] = host.tree.rounds[0];
+  const [a, b] = start(first);
+  assert.equal(host.exitRisk, true, 'организатор даже без места в сетке');
+  assert.equal(viewer.exitRisk, false);
+  assert.ok(clients.every(c => c.exitRisk));
+  a.command({t:'giveup', id:first.id}); flush();
+  assert.equal(a.exitRisk, false);
+  assert.equal(b.exitRisk, true, 'ожидание второго финалиста');
+  const [c] = start(second);
+  c.command({t:'giveup', id:second.id}); flush();
+  const final = host.tree.rounds[1][0];
+  start(final);
+  assert.equal(b.exitRisk, true);
+  b.command({t:'giveup', id:final.id}); flush();
+  for (const net of [host, viewer, ...clients]) assert.equal(net.exitRisk, false);
+});
+
+test('До старта предупреждение нужно только организатору с подключившимися гостями', () => {
+  const { host, clients, viewer, flush } = network(4, 4, false);
+  assert.equal(host.exitRisk, true);
+  assert.equal(clients[0].exitRisk, false);
+  assert.equal(viewer.exitRisk, false);
+  for (const client of clients) client.close();
+  flush();
+  assert.equal(host.exitRisk, true, 'остался зритель');
+  viewer.close(); flush();
+  assert.equal(host.exitRisk, false);
 });

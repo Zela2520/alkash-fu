@@ -22,7 +22,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   const inputs = [], local = human(SOLO);
   const reset = () => { G.netView?.reset(); Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
   const matches = () => state.tree.rounds.flat();
-  const myMatch = () => state.me < 0 ? null : matches().find(b => b.winner === null && b.pair.includes(state.me));
+  const warnExit = e => { e.preventDefault(); e.returnValue = true; };
   const away = b => b.pair.some(i => state.tree.players[i]?.away);
   const gameName = b => b.pair.map(i => state.tree.players[i].name).join(' — ');
   const command = (t,id,value) => net?.command({ t,id,value });
@@ -65,6 +65,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (/^#(cup|watch)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   };
   function leave(reason) {
+    removeEventListener('beforeunload', warnExit);
     if (dialog.open) dialog.close();
     net?.close(); net = state = active = null; document.body.classList.remove('in-league');
     reset(); cleanHash();
@@ -83,7 +84,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   function exit() {
     if (!net || !state) return leave();
     if (net.owner) confirmAction('Закрыть турнир для всех участников?', 'Закрыть турнир', () => leave());
-    else if (myMatch()) confirmAction('Выйти из турнира и уступить место сопернику?', 'Выйти', () => leave());
+    else if (net.myMatch) confirmAction('Выйти из турнира и уступить место сопернику?', 'Выйти', () => leave());
     else leave();
   }
   $('lg-cancel').onclick = () => dialog.close();
@@ -202,7 +203,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   let shownBout;
   function board(changed) {
     const { tree, me, viewers } = state, started = tree.rounds.length > 0;
-    const seats = tree.players.filter(Boolean).length, mine = myMatch(), champion = tree.rounds.at(-1)?.[0].winner;
+    const seats = tree.players.filter(Boolean).length, mine = net.myMatch, champion = tree.rounds.at(-1)?.[0].winner;
     const entering = screen() !== 'league';
     if (entering) show('league');
     if (entering && net.owner && !started) invitation(false);
@@ -287,7 +288,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
     const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
     if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
     state = next;
-    const mine = myMatch();
+    if (net.exitRisk) addEventListener('beforeunload', warnExit);
+    else removeEventListener('beforeunload', warnExit);
+    const mine = net.myMatch;
     const bout = mine?.live ? mine : matches().find(m => m.id === state.watching && m.live);
     if (active && active.id !== bout?.id) {
       if (dialog.open) dialog.close();

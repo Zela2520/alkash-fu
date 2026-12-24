@@ -15,6 +15,17 @@ class LeagueNet {
       this.links.set('self', this.self);
     }
   }
+  get myMatch() {
+    const s = this.state;
+    if (!s || s.me < 0) return null;
+    return s.tree.rounds.flat().find(b => b.winner === null && b.pair.includes(s.me));
+  }
+  get exitRisk() {
+    if (this.closed || !this.state) return false;
+    if (!this.owner) return !!this.myMatch;
+    const final = this.state.tree.rounds.at(-1)?.[0];
+    return final ? final.winner === null : this.links.size > 1;
+  }
   open() {
     this.lastTick = Date.now();
     this.deadline = this.lastTick + 20000;
