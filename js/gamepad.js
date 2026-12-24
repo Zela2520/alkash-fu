@@ -17,14 +17,19 @@ const Pads = {
     const pads = this.list(), want = new Set(), now = new Map(); this.count = pads.length; let used = false;
     pads.forEach((p, i) => {
       const [x, y] = p.axes, down = b => b.some(n => p.buttons[n]?.pressed), stick = { l: x < -.45, r: x > .45, d: y > .6 }, menu = { left: x < -.6, right: x > .6, up: y < -.6, down: y > .6 };
-      const slot = pads.length === 1 ? 'S' : 'AB'[i], before = this.seen.get(p.index) || {}, held = {};
+      const slot = pads.length === 1 ? 'S' : 'AB'[i], before = this.seen.get(p.index)?.held || {}, held = {};
       for (const k of KEYS) if (stick[k] || down(this.BUTTONS[k])) { want.add('P' + slot + k); used = true; }
       for (const k in this.MENU) held[k] = !!menu[k] || down(this.MENU[k]);
-      now.set(p.index, held); for (const k in held) if (held[k] && !before[k]) { used = true; this.fresh = this.fresh || []; this.fresh.push(k); }
+      now.set(p.index, {slot, held}); for (const k in held) if (held[k] && !before[k]) { used = true; this.fresh = this.fresh || []; this.fresh.push(k); }
     });
-    for (const c of [...Keys]) if (/^P[SAB].$/.test(c) && !want.has(c)) Keys.delete(c);
-    for (const c of want) Keys.add(c);
-    this.seen = now; if (used) this.set(true);
+    // При смене геймпадов не передаём короткое нажатие следующему игроку.
+    for (const [index, {slot}] of this.seen) {
+      if (now.get(index)?.slot !== slot) for (const k of KEYS) Keys.pending.delete('P' + slot + k);
+    }
+    for (const c of Keys) if (/^P[SAB].$/.test(c) && !want.has(c)) Keys.delete(c);
+    for (const c of want) Keys.press(c);
+    this.seen = now;
+    if (used || !pads.length) this.set(used);
     const fresh = this.fresh; this.fresh = null; fresh?.forEach(k => this.onPress(k));
   },
   set(v) { if (v !== this.on) { this.on = v; this.onMode(); } }

@@ -52,3 +52,36 @@ test('В меню нажатие срабатывает один раз, пау�
   pads[0] = pad(0, [1]); Pads.poll(); pads[0] = pad(0, [9]); Pads.poll();
   assert.deepEqual(seen, ['ok', 'down', 'back', 'pause']);
 });
+
+test('Короткий удар между шагами боя доходит до своего игрока ровно один раз', () => {
+  const { Pads, SOLO, DUO1, DUO2, human, pads, pad } = load();
+  const me = human(SOLO), first = human(DUO1), second = human(DUO2);
+  pads[0] = pad(0, [2]); Pads.poll();
+  pads[0] = pad(0); Pads.poll(); Pads.poll();
+  assert.equal(held(me()), 'L');
+  assert.equal(held(me()), '');
+  pads[0] = pad(0, [3]); pads[1] = pad(1, [1]); Pads.poll();
+  pads[0] = pad(0); pads[1] = pad(1); Pads.poll();
+  assert.equal(held(second()), 'D');
+  assert.equal(held(first()), 'H');
+  assert.equal(held(first()) + held(second()), '');
+});
+
+test('После отключения нет чужих отложенных нажатий и подсказок пропавшего геймпада', () => {
+  const { Pads, Keys, SOLO, human, pads, pad } = load();
+  const me = human(SOLO);
+  pads[0] = pad(0, [3]); Pads.poll();
+  assert.equal(Pads.on, true);
+  pads[0] = pad(0); Pads.poll();
+  Keys.press('KeyD'); Keys.delete('KeyD');
+  pads[0] = null; Pads.poll();
+  assert.equal(held(me()), 'r', 'клавиатура не теряет свой короткий шаг');
+  assert.equal(Pads.on, false);
+  pads[0] = pad(0, [2]); Pads.poll();
+  pads[0] = null; pads[1] = pad(1, [3]); Pads.poll();
+  assert.equal(held(me()), 'H', 'при замене геймпада старый удар не переносится');
+  pads[1] = pad(1, [1]); Pads.poll();
+  pads[1] = pad(1); Pads.poll();
+  Keys.clear();
+  assert.equal(held(me()), '', 'сброс при паузе очищает и отложенные нажатия');
+});
