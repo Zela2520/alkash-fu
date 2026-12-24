@@ -18,7 +18,9 @@ class NetView {
     // нарисованный кадр может отставать на целый такт экрана.
     if (this.target) {
       this.from = this.target.map((v,i) => this.interpolate(v,this.from?.[i],now));
-      this.interval = clamp(.8 * this.interval + .2 * gap, 16, 55);
+      // Зрителям приходит 15 снимков/с, при экономии около 9. У игроков
+      // ограничиваем сглаживание сильнее, чтобы не задерживать реакцию.
+      this.interval = clamp(.8 * this.interval + .2 * gap, 16, g.o.watching ? 112 : 55);
     }
     this.target = g.f.map(({x,y,dir,pose}) => ({x,y,dir,pose}));
     this.at = now;
