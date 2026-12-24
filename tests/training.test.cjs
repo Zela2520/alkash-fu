@@ -101,3 +101,13 @@ for (const side of [1, -1]) test(`Дед не загораживает буты�
     if (Math.abs(dx) > 40) run(.05, dx > 0 ? 'KeyD' : 'KeyA'); else { run(.05, 'KeyI'); run(.5); }
   });
 });
+
+test('Итог честный: что пропущено, то названо, и повторить можно только это', () => {
+  const { Training } = school(), total = Training.LESSONS.length;
+  for (let i = 0; i < total; i++) Training.skip();
+  assert.equal(Training.skipped, total); assert.doesNotMatch(Training.summary().strap, /пройден/i);
+  Training.start(0); Training.next(); Training.skip(); while (Training.active) Training.next();
+  const s = Training.summary(); assert.equal(s.strap, `Пройдено ${total - 1} из ${total}`); assert.match(s.text, /серия из трёх/); assert.match(s.again, /пропущенное/);
+  Training.start(0, Training.missed); assert.equal(Training.lesson.id, 'combo'); assert.equal(Training.list.length, 1);
+  Training.next(); assert.equal(Training.active, false); assert.match(Training.summary().strap, /пройдена/);
+});

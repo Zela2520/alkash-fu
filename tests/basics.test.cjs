@@ -27,7 +27,7 @@ test('Освоенное сохраняется, бывалому подсказ
   for (const bad of [5, 'x', {}, ['?']]) { C.restore(bad, false); assert.ok(C.hint(NAMES).includes('бить')); }
 });
 
-const body = o => ({ stam: 100, bac: 0, risk: 0, sick: 0, ...o });
+const body = o => ({ stam: 100, bac: 0, risk: 0, sick: 0, st: 'idle', mv: null, t: 0, did: false, hurtT: 0, x: 0, ...o });
 test('Пояснение появляется в момент события, держится несколько секунд и больше не повторяется', () => {
   const B = load(); B.restore(null, false, null);
   assert.equal(B.explain(body(), .1), false); assert.equal(B.note, '');
@@ -40,7 +40,7 @@ test('Пояснение появляется в момент события, д
 test('События показываются по очереди, рассказанное сохраняется, бывалому молчим', () => {
   const B = load(); B.restore(null, false, null); const said = new Set();
   for (let t = 0; t < 40; t += .1) { B.explain(body({ stam: 5, bac: 2, risk: .3, sick: 3 }), .1); if (B.note) said.add(B.note); }
-  assert.equal(said.size, Object.keys(B.NOTES).length);
+  assert.equal(said.size, Object.keys(B.NOTES).filter(k => k !== 'far' && k !== 'beaten').length);
   const C = load(); C.restore(null, false, JSON.parse(JSON.stringify(B.told))); assert.equal(C.explain(body({ bac: 2 }), .1), false); assert.equal(C.note, '');
   C.restore(null, true, null); assert.equal(C.explain(body({ stam: 0 }), .1), false);
 });
@@ -53,4 +53,21 @@ test('Совет новичку: простой боец, потом споко�
   assert.equal(name(B.advise(ids, [])), B.FIRST[0]);
   assert.equal(name(B.advise(ids, [ids.indexOf('kuzmich')])), B.FIRST[1]);
   assert.equal(name(B.advise(ids, [ids.indexOf(B.FIRST[1])])), B.FIRST[0], 'взял спокойного — в соперники другой');
+});
+
+const JAB = { hit: [.07, .14] }, key = k => `«${k}»`;
+const swing = (B, x, did) => { B.explain(body({ st: 'atk', mv: JAB, t: .05 }), .1, { x }, key); B.explain(body({ st: 'atk', mv: JAB, t: .15, did }), .1, { x }, key); return B.explain(body(), .1, { x }, key); };
+test('Бьёт издалека в воздух — подсказка подойти, попал или стоял рядом — молчим', () => {
+  const B = load(); B.restore(null, false, null);
+  swing(B, 400, false); swing(B, 400, false); swing(B, 60, true); swing(B, 400, false); swing(B, 400, false); assert.equal(B.note, '', 'попадание сбивает счёт');
+  for (let i = 0; i < 5; i++) swing(B, 60, false); assert.equal(B.note, '', 'рядом — это уклонение, а не дальность');
+  B.fresh(); for (let i = 0; i < 3; i++) swing(B, 400, false); assert.match(B.note, /ближе/);
+  const C = load(); C.restore(null, false, null); for (let i = 0; i < 5; i++) { C.explain(body({ mv: { hit: [9, 9] } }), .1, { x: 400 }, key); C.explain(body(), .1, { x: 400 }, key); } assert.equal(C.note, '', 'бросок и перегар бьют издалека');
+});
+
+test('Пропускает удар за ударом — подсказка про блок с его клавишей; свой удар или блок сбивают счёт', () => {
+  const hurt = B => { B.explain(body({ hurtT: .4 }), .1, { x: 60 }, key); B.explain(body({ hurtT: .1 }), .1, { x: 60 }, key); };
+  const B = load(); B.restore(null, false, null);
+  for (let i = 0; i < 3; i++) hurt(B); swing(B, 60, true); for (let i = 0; i < 3; i++) hurt(B); B.explain(body({ st: 'block' }), .1, { x: 60 }, key); for (let i = 0; i < 3; i++) hurt(B);
+  assert.equal(B.note, ''); hurt(B); assert.match(B.note, /«B»/);
 });

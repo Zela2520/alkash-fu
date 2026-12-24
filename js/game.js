@@ -46,7 +46,7 @@ const G = {
 
   start(o) {
     this.netFrames = 0; this.netView = null; this.inputAck = 0; this.o = o; this.local = o.local || 0; this.winner = null;
-    const lv = o.diff ?? 1; this.solo = ['solo', 'cup', 'night'].includes(o.mode);
+    const lv = o.level ?? o.diff ?? 1; this.solo = ['solo', 'cup', 'night'].includes(o.mode);
     const r1 = o.mode === 'demo' ? bot(1) : human(o.mode === 'duo' ? DUO1 : SOLO), r2 = o.mode === 'online' ? o.remote : o.mode === 'duo' ? human(DUO2) : bot(o.mode === 'demo' ? 1 : lv);
     this.f = [new Fighter(who(o.p1), 0, r1), new Fighter(Object.assign({}, who(o.p1 === o.p2 ? o.p2 + CHARS.length : o.p2)), 1, r2)];
     if (o.vsBot) {

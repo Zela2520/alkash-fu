@@ -100,14 +100,14 @@
   function paintCoach() {
     const l = Training.lesson; $('coach').hidden = !l || !Training.ready || !!cur; if (!l) return;
     const ok = Training.wait > 0; $('coach').classList.toggle('ok', ok);
-    $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.LESSONS.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
+    $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.list.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
     $('coach-t').textContent = ok ? 'Засчитано!' : l.name;
     const pad = { A: 'l', D: 'r', S: 'd', J: 'L', K: 'H', L: 'D', Shift: 'B', I: 'E', U: 'Q' };
     $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || Binds.names(x)}</kbd>`);
   }
-  const train = () => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0); };
-  Training.onStep = paintCoach; Training.onDone = () => { if (!Training.skipped) { const told = Basics.told; Basics.restore(Object.keys(Basics.STEPS), false, told); store.set('basics', Basics.done); store.set('told', told); } honor.note({ mode: 'train', skipped: Training.skipped }); demo(); show('trained'); };
-  $('b-train').onclick = $('b-learn').onclick = $('b-tagain').onclick = go(train);
+  const train = list => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0, list); };
+  Training.onStep = paintCoach; Training.onDone = () => { if (!Training.skipped) { const told = Basics.told; Basics.restore(Object.keys(Basics.STEPS), false, told); store.set('basics', Basics.done); store.set('told', told); } honor.note({ mode: 'train', skipped: Training.skipped }); const s = Training.summary(); $('tr-s').textContent = s.strap; $('tr-t').textContent = s.title; $('tr-p').textContent = s.text; $('b-tagain').textContent = s.again; demo(); show('trained'); };
+  $('b-train').onclick = $('b-learn').onclick = go(() => train()); $('b-tagain').onclick = go(() => train(Training.skipped ? Training.missed : undefined));
   $('b-skip').onclick = $('b-tfight').onclick = go(() => { store.set('trained', true); openSelect('solo'); });
   $('b-tmenu').onclick = go(() => show('menu'));
   $('coach-skip').onclick = () => { $('coach-skip').blur(); Training.skip(); };
@@ -124,14 +124,14 @@
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
   G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
-  const advice = f => Advice.text(f.took, k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`);
+  const keyName = k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`, advice = f => Advice.text(f.took, keyName);
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
   const walkOn = (me, foe) => {
-    const ids = CHARS.map(c => c.id), step = Walk.win(store.get('beaten', null), me, foe, ids), i = ids.indexOf(step.next); store.set('beaten', step.beaten);
-    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
+    const ids = CHARS.map(c => c.id), step = Walk.win(store.get('beaten', null), me, foe, ids), i = ids.indexOf(step.next), level = Walk.climb(last.diff, step.done, step.of); store.set('beaten', step.beaten); last.level ??= last.diff;
+    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше${level > last.level ? ' крепче' : ''} — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
     $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
-    onward = step.next ? () => begin({ ...last, p2: i, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
+    onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
   };
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
@@ -139,8 +139,8 @@
     const solo = G.o.mode === 'solo', next = solo ? Rematch.after(Rematch.restore(store.get('streak', null)), G.o.diff, w === a) : null, level = next && Rematch.level(next);
     if (solo) store.set('streak', next);
     onward = null; if (G.o.mode !== 'online') $('b-again').textContent = 'Реванш';
-    if (solo && w === a) walkOn(a.ch.id, b.ch.id);
-    $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff }); }); }
+    if (solo && w === a) walkOn(a.ch.id, b.ch.id); else if (solo && last.level) last = { ...last, level: Walk.ease(last.level, last.diff) };
+    $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff, level: diff }); }); }
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
     $('sum').innerHTML = r('', f => f.ch.name + (G.o.mode === 'online' && f.side === G.local ? ' (ты)' : '')) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
@@ -298,7 +298,7 @@
   }
   const loop = now => {
     requestAnimationFrame(loop); Pads.poll(); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); if (G.solo && G.phase === 'fight') { if (Basics.see(G.f[0].cur)) store.set('basics', Basics.done); if (Basics.explain(G.f[0], DT)) store.set('told', Basics.told); } } acc -= DT; } }
+    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); if (G.solo && G.phase === 'fight') { if (Basics.see(G.f[0].cur)) store.set('basics', Basics.done); if (Basics.explain(G.f[0], DT, G.f[1], keyName)) store.set('told', Basics.told); } } acc -= DT; } }
     Rumble.step(G);
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;
