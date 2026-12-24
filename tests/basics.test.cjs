@@ -48,6 +48,7 @@ test('События показываются по очереди, расска�
 test('Совет новичку: простой боец, потом спокойный соперник, и никогда не он сам', () => {
   const B = load(), art = fs.readFileSync(path.join(__dirname, '../js/art.js'), 'utf8');
   for (const id of B.FIRST) assert.ok(art.includes(`id: '${id}'`), id);
+  assert.doesNotMatch(art.match(new RegExp(`id: '${B.FIRST[1]}'[\\s\\S]*?way: \\{([^}]*)\\}`))[1], /counter/, 'кто отвечает на напор, новичку не лёгкий соперник');
   const ids = ['kuzmich', ...B.FIRST].reverse(), name = i => ids[i];
   assert.equal(name(B.advise(ids, [])), B.FIRST[0]);
   assert.equal(name(B.advise(ids, [ids.indexOf('kuzmich')])), B.FIRST[1]);
