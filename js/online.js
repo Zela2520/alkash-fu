@@ -263,7 +263,8 @@ class PeerRoom {
     if (this.deadline && now > this.deadline)
       return this.fail('Соединение не установлено. Попробуйте другую сеть или отключите VPN.');
     if (this.connected) {
-      if (now - this.last > 6500) this.lost();
+      const idle = LinkQuality.idleMs?.(this.channel, this.last, now, slept) ?? now - this.last;
+      if (idle > 6500) this.lost();
       else this.send(this.channel.quality.ping());
     } else if (this.channel && now - this.attempt > 8500) this.lost();
     else if (!this.host && !this.channel) this.connect();

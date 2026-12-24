@@ -159,12 +159,7 @@ class LeagueNet {
     if (this.closed) return;
     const woke = now - this.lastTick > 5000;
     this.lastTick = now;
-    // После сна таймер может опередить очередь входящих пакетов.
-    // Открытому каналу даём одну проверку до следующего ответа.
-    const silent = (c, last) => {
-      if (woke && c.open && (!c.wakeProbe || last >= c.wakeProbe)) c.wakeProbe = now;
-      return now - Math.max(last, c.wakeProbe || 0) > 9500;
-    };
+    const silent = (c, last) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > 9500;
     // Только организатор решает, осталось ли место. Одна повторная попытка до получения сетки.
     if (woke && !this.owner && this.state && this.deadline && !this.retriedAfterSleep && !this.peer.destroyed) {
       this.retriedAfterSleep = true;

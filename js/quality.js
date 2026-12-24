@@ -1,6 +1,13 @@
 // Метрики одного соединения PeerJS. Не смешиваем каналы противника и зрителей.
 'use strict';
 class LinkQuality {
+  // При пробуждении таймер может опередить очередь пакетов. Открытому каналу
+  // даём один интервал на ответ, повторный сон без ответа его не продлевает.
+  static idleMs(channel, last, now, woke) {
+    if (!channel?.open) return now - last;
+    if (woke && (channel.wakeProbe === undefined || last >= channel.wakeProbe)) channel.wakeProbe = now;
+    return now - Math.max(last, channel.wakeProbe ?? last);
+  }
   // Доля потерянных кадров в процентах, джиттер и пинг в мс.
   static severity(loss, jitter) {
     if (loss >= 8 || jitter >= 55) return 2;

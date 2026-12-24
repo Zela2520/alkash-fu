@@ -608,3 +608,45 @@ test('При 30 снимках в секунду и экране 60 Гц соп�
     prev=x;
   }
 });
+
+function sleepingDuel(host) {
+  let now = 0;
+  const { PeerRoom } = game({ Date:{ now: () => now }, performance:{ now: () => now }, setInterval(){}, clearInterval(){} });
+  const messages = [], waits = [];
+  const room = new PeerRoom(host ? '' : 'ABCDEFGHIJ', {
+    ready() {}, wait: m => waits.push(m), ping() {}, message() {}, fail: assert.fail
+  });
+  const channel = Object.assign(new EventEmitter(), {
+    open:true, metadata:{ token:'A'.repeat(24) },
+    send: m => messages.push(m), close() { this.open = false; }
+  });
+  room.bind(channel); channel.emit('open');
+  if (!host) channel.emit('data',{t:'hello'});
+  return { room, channel, messages, waits, tick(ms) { now += ms; room.check(); } };
+}
+
+test('Хозяин и гость после сна проверяют живой канал дуэли без переподключения', () => {
+  for (const host of [true,false]) {
+    const { room, channel, messages, waits, tick } = sleepingDuel(host);
+    for (let n=0; n<2; n++) {
+      tick(60000);
+      assert.equal(room.connected, true);
+      assert.equal(messages.at(-1).t, 'ping');
+      channel.emit('data', { t:'pong', at:messages.at(-1).at });
+      tick(500);
+      assert.equal(room.channel, channel);
+      assert.deepEqual(waits, []);
+    }
+  }
+});
+
+test('Молчание после одной пробы и обычная потеря связи переводят дуэль на восстановление', () => {
+  for (const slept of [true,false]) {
+    const { room, waits, tick } = sleepingDuel(true);
+    if (slept) { tick(60000); assert.equal(room.connected, true); tick(7000); }
+    else for (let i=0; i<14; i++) tick(500);
+    assert.equal(room.connected, false);
+    assert.equal(waits.length, 1);
+    assert.equal(room.deadline, (slept ? 67000 : 7000) + 30000);
+  }
+});
