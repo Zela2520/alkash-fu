@@ -145,3 +145,13 @@ test('При ничьей ночь продолжается, после пора
   assert.match(get('night-p').textContent, /2 победы/);
   assert.equal(store.get('nightBest'), 2);
 });
+
+test('Повреждённая дата не блокирует вход в меню ночи и не стирает рекорд', () => {
+  const { load, store, Night, get } = setup();
+  store.set('nightBest', 7);
+  store.set('night', { ...Night.daily('2025-01-02'), day: ['2025-01-02'] });
+  load().open();
+  assert.equal(get('night-t').textContent, 'Кто выйдет в ночь?');
+  assert.match(get('night-strap').textContent, /Рекорд: 7/);
+  assert.equal(store.get('nightBest'), 7);
+});
