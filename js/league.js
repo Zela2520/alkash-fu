@@ -208,6 +208,11 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (focused) root.querySelector('[data-bout="' + focused + '"]')?.focus({ preventScroll:true });
   }
   let shownBout;
+  function revealBout() {
+    if (screen() !== 'league' || shownBout == null) return;
+    $('lg-bout-' + shownBout).scrollIntoView({ block:'center', inline:'nearest' });
+  }
+  addEventListener('resize', revealBout);
   function board(changed) {
     const { tree, me, viewers, lobbyViewers } = state, started = tree.rounds.length > 0;
     const seats = tree.players.filter(Boolean).length, mine = net.myMatch, champion = tree.rounds.at(-1)?.[0].winner;
@@ -280,10 +285,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
     $('lg-title').textContent = title;
     $('lg-guide').textContent = guide;
     // У ожидающего финалиста номер пары не меняется, когда появляется соперник.
-    if (target && (entering || target.id !== shownBout)) {
-      $('lg-bout-' + target.id).scrollIntoView({block:'center', inline:'nearest'});
-    }
+    const moved = shownBout !== target?.id;
     shownBout = target?.id;
+    if (entering || moved) revealBout();
     if (entering) {
       const first = !action.hidden && !action.disabled ? action : started ? $('lg-watch-link') : $('lg-link');
       first.focus({preventScroll:true});
