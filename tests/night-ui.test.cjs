@@ -11,7 +11,7 @@ function setup() {
   const node = () => ({ firstChild: { style: {} }, lastChild: {}, append(child) { this.note = child.textContent; },
     replaceChildren(...buttons) { this.buttons = buttons; } });
   const get = id => elements[id] ??= node();
-  const ctx = vm.createContext({ matchMedia: () => ({}), Snd: { init() {}, play() {} }, Tare: {},
+  const ctx = vm.createContext({ location: { origin: 'https://example.org', pathname: '/' }, matchMedia: () => ({}), Snd: { init() {}, play() {} }, Tare: {},
     document: { createElement: node, getElementById: get },
     localStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) } });
   const { nightUI, Night, store } = vm.runInContext(code + ';({ nightUI, Night, store })', ctx);
@@ -51,4 +51,59 @@ test('С экрана перезапуска можно вернуться к с
   assert.equal(store.get('night').wins, 0);
   load().open();
   assert.equal(get('night-t').textContent, 'Бой 1');
+});
+
+const player = { hp: 50, ch: { hp: 100 } };
+test('Рекорд ночи сохраняется сразу после победы, переживает перезагрузку и отмечается на финише', () => {
+  const { load, store, get } = setup();
+  const ui = load();
+  ui.start(1); ui.ended(true, player);
+  assert.equal(store.get('nightBest'), 1);
+  const resumed = load();
+  resumed.open();
+  assert.match(get('night-strap').textContent, /Рекорд: 1/);
+  get('night-nav').buttons[0].onclick();
+  resumed.ended(false, player);
+  assert.equal(get('night-t').textContent, 'Новый рекорд!');
+  resumed.start(1); resumed.ended(true, player);
+  get('night-nav').buttons[0].onclick(); resumed.ended(false, player);
+  assert.equal(get('night-t').textContent, 'Рассвело');
+  assert.equal(store.get('nightBest'), 1);
+});
+
+test('Смена дня хранит результат до поражения, отдельно от обычной ночи', () => {
+  const { load, store, Night, get, click } = setup();
+  const ui = load();
+  ui.open(); click('Смена дня'); ui.ended(true, player);
+  assert.equal(store.get('nightDay').day, Night.today());
+  assert.equal(store.get('nightDay').wins, 1);
+  assert.equal(store.get('nightBest', 0), 0);
+  get('night-nav').buttons[0].onclick();
+  store.set('nightDay', { day: Night.today(), wins: 3 });
+  ui.ended(false, player);
+  assert.equal(get('night-t').textContent, 'Рассвело');
+  assert.equal(store.get('nightDay').wins, 3);
+});
+
+test('Завершение прошлой смены не заменяет сегодняшний рекорд и не объявляет новый', () => {
+  const { load, Night, store, get } = setup();
+  const day = Night.today();
+  store.set('nightDay', { day, wins: 2 });
+  store.set('night', { ...Night.daily('2020-03-10'), wins: 4 });
+  const ui = load();
+  ui.open(); ui.ended(false, player);
+  assert.equal(store.get('nightDay').day, day);
+  assert.equal(store.get('nightDay').wins, 2);
+  assert.equal(get('night-t').textContent, 'Рассвело');
+  assert.match(get('night-p').textContent, /4 победы/);
+});
+
+test('При смене бойца сохраняется результат из старого формата, ноль побед не считается рекордом', () => {
+  const { load, store, Night, get } = setup();
+  store.set('night', { ...Night.fresh(0), wins: 5 });
+  const ui = load();
+  ui.start(1);
+  assert.equal(store.get('nightBest'), 5);
+  ui.ended(false, player);
+  assert.equal(get('night-t').textContent, 'Рассвело');
 });
