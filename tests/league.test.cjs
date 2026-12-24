@@ -308,3 +308,47 @@ test('Пинг пары, зрителя и резервного маршрута
   a.play({t:'frame',id:m.id,seq:31,still:true},true); flush();
   assert.equal(viewer.frames.at(-1).seq,31);
 });
+
+test('После сна организатор проверяет открытые каналы игроков и зрителя без разрыва', () => {
+  const { host, clients, viewer, flush, start } = network(4);
+  const bout = host.tree.match(0);
+  start(bout); viewer.command({ t:'watch', id:bout.id }); flush();
+  const members = [...clients, viewer].map(n => host.links.get(n.profile.token));
+  const links = members.map(p => p.c);
+  const idle = Date.now() - 65000;
+  host.lastTick = idle;
+  for (const p of members) p.last = idle;
+  host.tick(); flush();
+  for (const [i,p] of members.entries()) {
+    assert.equal(p.c === links[i], true);
+    assert.ok(p.last > idle);
+    assert.equal(p.until, 0);
+  }
+  assert.equal(viewer.state.watching, bout.id);
+  assert.ok(bout.live);
+});
+
+test('После сна игрок сохраняет открытый канал, а без ответа повторная пауза не продлевает ожидание', () => {
+  const { clients:[a], flush } = network(4);
+  const channel = a.control;
+  a.last = a.lastTick = Date.now() - 65000;
+  a.tick();
+  assert.equal(a.control === channel, true);
+  assert.equal(a.deadline, 0);
+  a.tick();
+  assert.equal(a.control === channel, true);
+  a.tick(Date.now() + 12000); flush();
+  assert.equal(a.control, null);
+  assert.ok(a.deadline > Date.now());
+});
+
+test('Обычное молчание канала при работающей вкладке не получает отсрочку', () => {
+  const { host, clients:[a,b] } = network(4);
+  a.last = Date.now() - 11000;
+  a.tick();
+  assert.equal(a.control, null);
+  const member = host.links.get(b.profile.token);
+  member.last = Date.now() - 11000;
+  host.tick();
+  assert.equal(member.c, null);
+});
