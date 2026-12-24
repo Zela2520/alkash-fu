@@ -710,3 +710,32 @@ test('При возврате в турнир быстро повторяем т
     assert.equal(guest.deadline, until);
   }
 });
+
+test('Поздний возврат до пробуждения таймера организатора не отменяет техническое поражение', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [a,b] = start(bout);
+  const seat = a.state.me;
+  a.control.close(); flush();
+  host.links.get(a.profile.token).until = Date.now() - 1;
+  // Событие открытия канала попало в очередь раньше первой проверки таймера.
+  a.tick(); flush();
+  assert.equal(bout.winner, b.state.me);
+  assert.equal(b.state.tree.rounds[0][0].winner, b.state.me);
+  assert.equal(host.tree.players[seat].out, true);
+  assert.ok(!host.links.has(a.profile.token));
+  assert.match(a.errors[0], /зрителем/);
+  host.tick(); flush();
+  assert.equal(bout.winner, b.state.me);
+});
+
+test('До жеребьёвки участник с просроченным местом может заново занять свободное', () => {
+  const { host, clients:[guest], flush } = network(4,2,false);
+  guest.control.close(); flush();
+  host.links.get(guest.profile.token).until = Date.now() - 1;
+  guest.profile.name = 'Вернулся';
+  guest.tick(); flush();
+  assert.equal(host.tree.players[guest.state.me].name, 'Вернулся');
+  assert.equal(host.tree.players.filter(p => p.bot).length, 2);
+  assert.equal(host.tree.players.some(p => p.away), false);
+  assert.deepEqual(guest.errors, []);
+});

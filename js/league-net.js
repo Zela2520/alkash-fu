@@ -139,6 +139,11 @@ class LeagueNet {
     c.on('open', () => {
       if (this.closed || peer !== this.peer || peer.destroyed) return c.close();
       let member = this.links.get(token);
+      // После сна событие open может опередить таймер, который освобождает место.
+      if (member?.until && member.until <= Date.now()) {
+        this.remove(token, member);
+        member = null;
+      }
       if (!member) {
         const id = fighter === null ? -1 : this.tree.add(name, fighter);
         if (id < 0 && fighter !== null) {
