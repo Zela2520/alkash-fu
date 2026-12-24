@@ -99,6 +99,7 @@ function duelNetwork() {
       super(); this.open = true; peers.set(id, this);
       pending.push(() => this.emit('open'));
     }
+    destroy() { this.open = false; this.destroyed = true; }
     connect(id, {metadata}) {
       const a = new EventEmitter(), b = new EventEmitter();
       channel = a;
@@ -121,11 +122,19 @@ function duelNetwork() {
     }
   }
   function browser(hash) {
-    const elements = {};
+    const elements = {}, warnings = new Set();
+    function guarded() {
+      const e = { defaultPrevented:false, preventDefault() { this.defaultPrevented = true; } };
+      for (const fn of warnings) fn(e);
+      return e.defaultPrevented;
+    }
     let focus;
     const getElementById = id => elements[id] ||= { focus() { focus = id; }, getContext: () => ({ fillRect() {} }) };
     const { G, Keys, onlineMatch } = game({
-      document: { getElementById, documentElement:{ dataset:{ build:'1a2b3c4d5e6f' } }, addEventListener() {} }, addEventListener() {}, Touch:{ reset() {} },
+      document: { getElementById, documentElement:{ dataset:{ build:'1a2b3c4d5e6f' } }, addEventListener() {} }, Touch:{ reset() {} },
+      addEventListener(type, fn) { if (type === 'beforeunload') warnings.add(fn); },
+      removeEventListener(type, fn) { if (type === 'beforeunload') warnings.delete(fn); },
+      history:{ replaceState() {} }, setTimeout(fn) { pending.push(fn); },
       location: { protocol:'https:', href:'https://example.org/game/?build=old&ref=ad', hash }, Peer, URL, performance: clock, Date: clock,
       setInterval(fn) { timers.push(fn); }, clearInterval() {},
       qrcode: () => ({ addData() {}, make() {}, getModuleCount: () => 0 })
@@ -139,7 +148,7 @@ function duelNetwork() {
     });
     if (hash) match.joinLink(); else elements.create.onclick();
     flush();
-    return { G, Keys, match, elements, screen: () => screen, focus: () => focus };
+    return { G, Keys, match, elements, guarded, screen: () => screen, focus: () => focus };
   }
   return { browser, flush, timers, advance(ms) { now += ms; }, get channel() { return channel; }, get frame() { return previousFrame; } };
 }
@@ -177,6 +186,34 @@ test('Хозяин меняет бойца до подключения гост�
   host.match.back(); flush();
   assert.equal(guest.G.o.p1, 0);
   assert.equal(guest.match.fighting, true);
+});
+
+test('Перезагрузка дуэли требует подтверждения у обоих только во время боя', () => {
+  const net = duelNetwork(), { browser, flush } = net;
+  const host = browser('');
+  assert.equal(host.guarded(), false);
+  const guest = browser(new URL(host.elements['room-url'].value).hash);
+  const check = expected => {
+    assert.equal(host.guarded(), expected, 'хозяин');
+    assert.equal(guest.guarded(), expected, 'гость');
+  };
+  check(false);
+  host.match.pick(0); guest.match.pick(1); flush();
+  check(true);
+  guest.match.pause(true); flush();
+  check(true);
+  net.channel.close();
+  check(true);
+  net.timers.forEach(fn => fn()); flush();
+  guest.match.pause(false); flush();
+  check(true);
+  host.G.phase = 'over'; host.G.winner = host.G.f[0];
+  host.match.step(DT); flush();
+  check(false);
+  host.match.again(); guest.match.again(); flush();
+  check(true);
+  guest.match.leave(); flush();
+  check(false);
 });
 
 test('Вход по приглашению, ввод гостя, пауза, разрыв, восстановление, реванш и смена бойцов', () => {

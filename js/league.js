@@ -22,7 +22,6 @@ function leagueUI({ show, screen, demo, begin, face }) {
   const inputs = [], local = human(SOLO);
   const reset = () => { G.netView?.reset(); Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
   const matches = () => state.tree.rounds.flat();
-  const warnExit = e => { e.preventDefault(); e.returnValue = true; };
   const away = b => b.pair.some(i => state.tree.players[i]?.away);
   const gameName = b => b.pair.map(i => state.tree.players[i].name).join(' — ');
   const command = (t,id,value) => net?.command({ t,id,value });
@@ -65,7 +64,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (/^#(cup|watch)=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   };
   function leave(reason) {
-    removeEventListener('beforeunload', warnExit);
+    protectOnlineGame(false);
     if (dialog.open) dialog.close();
     net?.close(); net = state = active = null; document.body.classList.remove('in-league');
     reset(); cleanHash();
@@ -288,8 +287,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
     if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
     state = next;
-    if (net.exitRisk) addEventListener('beforeunload', warnExit);
-    else removeEventListener('beforeunload', warnExit);
+    protectOnlineGame(net.exitRisk);
     const mine = net.myMatch;
     const bout = mine?.live ? mine : matches().find(m => m.id === state.watching && m.live);
     if (active && active.id !== bout?.id) {
