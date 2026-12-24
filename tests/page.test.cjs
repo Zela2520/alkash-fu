@@ -269,3 +269,59 @@ test('При чужой паузе в турнире движение с кла�
   selected = hidden = app.Pads.on = false;
   key(); assert.equal(selected, true, 'на своей паузе навигация доступна');
 });
+
+test('Диагностика открывается и закрывается с клавиатуры, но не перехватывает прыжок после клика', () => {
+  const {draw,$} = diagnostics();
+  draw(100);
+  const toggle = $('net-toggle'), details = $('net-details');
+  let focused = true;
+  toggle.blur = () => { focused = false; };
+  toggle.onclick({detail:0});
+  assert.equal(details.hidden, false);
+  assert.equal(focused, true, 'повторный Enter должен дойти до кнопки');
+  toggle.onclick({detail:0});
+  assert.equal(details.hidden, true);
+  assert.equal(focused, false, 'после закрытия управление возвращается в бой');
+  focused = true;
+  toggle.onclick({detail:1});
+  assert.equal(details.hidden, false);
+  assert.equal(focused, false);
+});
+
+test('Удержание Enter на диагностике не сворачивает её, движение возвращает ввод в бой', () => {
+  const app = keyboard();
+  let focused = true;
+  const toggle = { blur() { focused = false; } };
+  app.$ = id => id === 'net-toggle' ? toggle : {hidden:true};
+  app.cur = null;
+  app.Training = {active:false};
+  const inputs = [];
+  app.Keys = {press:k=>inputs.push(k)};
+  app.Binds = {to:k=>k};
+  const press = (code, repeat) => {
+    let blocked = false;
+    app.keydown({ target:toggle, code, repeat, preventDefault() { blocked = true; } });
+    return blocked;
+  };
+  for (const code of ['Enter','NumpadEnter','Space']) {
+    assert.equal(press(code, false), false);
+    assert.equal(press(code, true), true);
+  }
+  assert.equal(focused, true);
+  press('KeyD', false);
+  assert.equal(focused, false);
+  assert.deepEqual(inputs, ['KeyD']);
+});
+
+test('В названии кнопки диагностики нет двойного объявления ожидания или обрыва', () => {
+  for (const [grade, label] of [['wait','Замеряем…'],['down','Нет ответа']]) {
+    const {draw,$,G,summary} = diagnostics({grade, rtt:null});
+    let text;
+    $('net-toggle').setAttribute = (name, value) => { if (name === 'aria-label') text = value; };
+    G.o.stage = 'Финал';
+    draw(100);
+    assert.equal(text.split(label).length, 2);
+    assert.match(text, /Финал/);
+    assert.equal(summary(), 'Финал · ' + label);
+  }
+});
