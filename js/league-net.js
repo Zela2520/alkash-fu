@@ -16,7 +16,8 @@ class LeagueNet {
     }
   }
   open() {
-    this.deadline = Date.now() + 20000;
+    this.lastTick = Date.now();
+    this.deadline = this.lastTick + 20000;
     this.timer = setInterval(() => this.tick(), 1000);
     try {
       this.peer = this.owner ? new Peer(this.address, peerOptions()) : new Peer(peerOptions());
@@ -153,8 +154,16 @@ class LeagueNet {
     member.c?.close();
     this.publish();
   }
-  tick() {
-    const now = Date.now();
+  tick(now = Date.now()) {
+    if (this.closed) return;
+    const woke = now - this.lastTick > 5000;
+    this.lastTick = now;
+    // После сна таймер может опередить очередь входящих пакетов.
+    // Открытому каналу даём одну проверку до следующего ответа.
+    const silent = (c, last) => {
+      if (woke && c.open && (!c.wakeProbe || last >= c.wakeProbe)) c.wakeProbe = now;
+      return now - Math.max(last, c.wakeProbe || 0) > 9500;
+    };
     if (this.deadline && now > this.deadline) return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
     if (this.peer.disconnected && !this.peer.destroyed) {
       try { this.peer.reconnect(); } catch { /* следующий цикл */ }
@@ -163,11 +172,11 @@ class LeagueNet {
     if (this.owner) {
       for (const [k,p] of this.links) {
         if (p.until && p.until <= now) this.remove(k,p);
-        else if (p.c && now - p.last > 9500) p.lost();
+        else if (p.c && silent(p.c, p.last)) p.lost();
         else this.probe(p.c);
       }
     } else if (!this.control) this.dial();
-    else if (now - this.last > 9500) this.disconnect();
+    else if (silent(this.control, this.last)) this.disconnect();
     else {
       this.probe(this.control);
       // Старый организатор знает только heartbeat.
