@@ -92,6 +92,29 @@ test('Удержание Escape не закрывает комнату посл�
   assert.equal(app.cur, null);
 });
 
+test('Удержание Enter не подтверждает второй выбор, отдельные нажатия и управление работают', () => {
+  const app = keyboard();
+  function enter(code, repeat, tagName = 'BUTTON') {
+    let blocked = false;
+    app.keydown({ code, key:'Enter', repeat, target:{ tagName }, preventDefault() { blocked = true; } });
+    return blocked;
+  }
+  for (const code of ['Enter','NumpadEnter']) {
+    assert.equal(enter(code, false), false);
+    assert.equal(enter(code, true), true, 'не выбираем бойца за второго игрока');
+    assert.equal(enter(code, false), false, 'можно выбрать того же бойца отдельно');
+    app.cur = 'room';
+    assert.equal(enter(code, true, 'INPUT'), true, 'не отправляем форму повторно');
+    app.cur = 'select';
+  }
+  app.cur = null;
+  app.Training = { active:false };
+  app.Keys = new Set();
+  app.Binds = { to:code => code };
+  enter('Enter', true, 'BODY');
+  assert.ok(app.Keys.has('Enter'), 'в бою Enter остаётся действием второго игрока');
+});
+
 test('Движение с клавиатуры не выбирает выход при паузе соперника, навигация геймпадом остаётся', () => {
   const app = keyboard();
   let selected = false;
