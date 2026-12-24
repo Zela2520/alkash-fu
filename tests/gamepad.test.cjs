@@ -6,9 +6,9 @@ const path = require('node:path');
 
 const code = ['art','world','fighter','gamepad'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
-function load() {
+function load(getGamepads) {
   const pads = [null, null, null, null];
-  const game = vm.runInContext(code + ';({ Keys, SOLO, DUO1, DUO2, Pads, human })', vm.createContext({ matchMedia: () => ({}), navigator: { getGamepads: () => pads } }));
+  const game = vm.runInContext(code + ';({ Keys, SOLO, DUO1, DUO2, Pads, human })', vm.createContext({ matchMedia: () => ({}), navigator: { getGamepads: getGamepads || (() => pads) } }));
   const pad = (index, pressed = [], axes = [0, 0]) => ({ index, connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: +pressed.includes(i) })) });
   return { ...game, pads, pad };
 }
@@ -84,4 +84,31 @@ test('После отключения нет чужих отложенных н�
   pads[1] = pad(1); Pads.poll();
   Keys.clear();
   assert.equal(held(me()), '', 'сброс при паузе очищает и отложенные нажатия');
+});
+
+test('Запрет геймпадов не останавливает бой и не даёт ошибок на каждом кадре', () => {
+  let calls = 0;
+  const { Pads, Keys, SOLO, human, pad } = load(() => {
+    if (++calls === 1) return [pad(0, [2])];
+    throw Object.assign(new Error('gamepad disabled'), {name:'SecurityError'});
+  });
+  const me = human(SOLO);
+  Pads.poll();
+  assert.equal(Pads.on, true);
+  Keys.press('KeyD');
+  for (let frame = 0; frame < 60; frame++) Pads.poll();
+  assert.equal(Pads.on, false);
+  assert.equal(held(me()), 'r');
+  assert.equal(Pads.list().length, 0, 'настройки вибрации тоже проверяют список');
+  assert.equal(calls, 2);
+});
+
+test('Временная ошибка чтения геймпада не отключает его навсегда', () => {
+  let failed = false;
+  const { Pads, SOLO, human, pad } = load(() => {
+    if (!failed) { failed = true; throw Error('unavailable'); }
+    return [pad(0, [2])];
+  });
+  Pads.poll(); Pads.poll();
+  assert.equal(held(human(SOLO)()), 'L');
 });

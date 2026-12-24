@@ -10,7 +10,16 @@ const Pads = {
   init() {
     for (const k of KEYS) { SOLO[k].push('PS' + k, 'PA' + k, 'PB' + k); DUO1[k].push('PA' + k); DUO2[k].push('PS' + k, 'PB' + k); }
   },
-  list() { return typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter(p => p && p.connected && p.mapping === 'standard').slice(0, 2) : []; },
+  list() {
+    if (this.blocked || typeof navigator === 'undefined') return [];
+    try {
+      return [...(navigator.getGamepads?.() || [])].filter(p => p?.connected && p.mapping === 'standard').slice(0, 2);
+    } catch (error) {
+      // Запрет Gamepad API действует для всей страницы. Не повторяем запрос каждый кадр.
+      if (error?.name === 'SecurityError') this.blocked = true;
+      return [];
+    }
+  },
   // чей это бой: показываем кнопки геймпада тому, кто на нём играет
   owns(side, duo) { return this.on && (!duo || side === 1 || this.count === 2); },
   poll() {
