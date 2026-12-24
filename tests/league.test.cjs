@@ -462,3 +462,47 @@ test('До старта предупреждение нужно только о�
   viewer.close(); flush();
   assert.equal(host.exitRisk, false);
 });
+
+test('Открытая, но замолчавшая пара переходит на передачу через организатора без паузы и потери зрителя', () => {
+  const { host, viewer, flush, start } = network(4);
+  const bout = host.tree.match(0), id = bout.id;
+  const [a, b] = start(bout);
+  viewer.command({ t:'watch', id }); flush();
+  const link = a.direct;
+  assert.ok(link.open);
+  link.send = () => {}; // В одном направлении пропали пакеты, событие close не пришло.
+  const now = Date.now();
+  for (let i=1; i<=4; i++) {
+    a.tick(now + i*1000); b.tick(now + i*1000);
+    flush();
+    if (i < 3) assert.ok(link.open, 'короткий провал не меняет маршрут');
+  }
+  for (const net of [a,b]) {
+    assert.equal(net.connection(bout,false).label, 'До организатора');
+    assert.equal(net.deadline, 0);
+    assert.deepEqual(net.errors, []);
+  }
+  a.play({ t:'frame', id, seq:12 }, true);
+  b.play({ t:'keys', id, mask:8 });
+  flush();
+  assert.equal(b.frames.at(-1).seq, 12);
+  assert.equal(viewer.frames.at(-1).seq, 12);
+  assert.equal(a.keys.at(-1).mask, 8);
+  assert.ok(bout.live && !bout.paused.some(Boolean));
+});
+
+test('После сна прямая пара успевает ответить без переключения маршрута', () => {
+  const { host, flush, start } = network(4);
+  const [a,b] = start(host.tree.match(0));
+  const links = [a.direct,b.direct];
+  for (const p of [a,b]) {
+    p.lastTick = p.lastDirect = Date.now() - 60000;
+    p.tick();
+  }
+  flush();
+  for (const [i,p] of [a,b].entries()) {
+    assert.equal(p.direct === links[i], true);
+    assert.ok(p.direct.quality.rtt >= 0);
+    assert.ok(p.lastDirect >= p.lastTick);
+  }
+});
