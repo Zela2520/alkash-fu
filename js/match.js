@@ -91,9 +91,11 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   $('create').onclick = () => open('');
   $('join').onsubmit = e => {
     e.preventDefault();
-    const code = PeerRoom.code($('code').value);
+    const raw = $('code').value, code = PeerRoom.code(raw);
     if (code) open(code);
-    else $('room-msg').textContent = 'Введи 10 символов кода или вставь ссылку на комнату.';
+    else $('room-msg').textContent = PeerRoom.code(raw, 'cup')
+      ? 'Это ссылка на турнир. Вставь её в разделе «Онлайн-турнир» → «Войти».'
+      : 'Введи 10 символов кода или вставь ссылку на комнату.';
   };
   $('leave').onclick = () => leave();
 

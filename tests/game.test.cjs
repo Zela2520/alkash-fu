@@ -650,3 +650,19 @@ test('Молчание после одной пробы и обычная пот
     assert.equal(room.deadline, (slept ? 67000 : 7000) + 30000);
   }
 });
+
+test('Дуэль и турнир принимают только свои ссылки и общий формат короткого кода', () => {
+  const { PeerRoom } = game();
+  const base = 'https://example.org/alkash-fu/?v=2.1#';
+  const code = 'ABCDE23456';
+  assert.equal(PeerRoom.code(base + 'room=' + code, 'cup'), '');
+  for (const kind of ['cup', 'watch']) {
+    assert.equal(PeerRoom.code(base + kind + '=abcde-23456', 'cup'), code);
+    assert.equal(PeerRoom.code(base + kind + '=' + code), '');
+  }
+  for (const mode of ['room', 'cup']) {
+    assert.equal(PeerRoom.code(' abcde 23456 ', mode), code);
+    assert.equal(PeerRoom.code(base + 'cup=#room=' + code, mode), '');
+    assert.equal(PeerRoom.code(base + 'watch=1', mode), '');
+  }
+});
