@@ -41,3 +41,10 @@ test('Справка: главное раскрыто, остальное свё
   assert.match(T('Геймпад', [['a', 'b']]), /^<details><summary>.*Геймпад.*<\/summary><p>/); assert.match(T('Главное', [['a', 'b']], true), /^<details open>/);
   for (const name of ['deskKeys', 'padKeys']) { const body = ui.slice(ui.indexOf(`const ${name} =`), ui.indexOf('helpRest()', ui.indexOf(`const ${name} =`))); assert.equal(body.match(/\]\], true\)/g).length, 2, name); }
 });
+
+test('У каждого экрана есть имя для программ чтения: заголовок или подпись', () => {
+  const screens = [...html.matchAll(/<section class="screen[^"]*" id="([\w-]+)"([^>]*>[\s\S]*?)<\/section>/g)];
+  assert.ok(screens.length > 8);
+  for (const [, id, body] of screens) assert.match(body, /<h[12][\s>]|^ aria-label="[^"]+"/, id);
+  assert.match(html, /<h2 id="sel-t" aria-live="polite">/);
+});
