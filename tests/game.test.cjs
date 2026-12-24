@@ -921,3 +921,55 @@ test('В дуэли после отказа PeerJS гость повторяет
   assert.ok(unknown.closed);
   assert.match(errors[0], /не найден/);
 });
+
+test('Подсказки о пробуждении и перегаре показывают действующие кнопки местного игрока', () => {
+  const Touch = { on:false, NAMES:{L:'Удар', H:'Сильный', E:'Предмет', Q:'Выпить'} };
+  const Pads = { on:false, owns:()=>Pads.on, NAMES:{L:'X', H:'Y', d:'↓', E:'LB', Q:'RB'} };
+  const {G} = game({ Touch, Pads });
+  const lines = [];
+  G.h = new Proxy({ fillText:s=>lines.push(String(s)), measureText:()=>({width:70}) },
+    {get:(obj,key)=>obj[key] ?? (()=>{})});
+  G.hud = {}; G.vw = 1280; G.hs = 1;
+  G.keys = {L:'F', H:'G', d:'V', E:'I', Q:'U'};
+  const paint = () => { lines.length = 0; G.paintHud(DT); return lines.join(' '); };
+  for (const [mode, local] of [['solo',0],['online',1]]) {
+    G.start({mode,local,p1:0,p2:1});
+    G.phase = 'fight'; G.pt = 3;
+    const f = G.f[local];
+    f.item = {type:'beer'};
+    for (const [device, light, heavy, down] of [
+      ['keyboard','F','G','V'], ['pad','X','Y','↓'], ['touch','Удар','Сильный','Стик вниз']
+    ]) {
+      Touch.on = device === 'touch'; Pads.on = device === 'pad';
+      f.set('pass'); f.bac = 5;
+      const asleep = paint();
+      assert.ok(asleep.includes(light + ' и ' + heavy), asleep);
+      assert.doesNotMatch(asleep, /любые клавиши|бросить|выпить|перегар/i);
+      f.set('idle'); f.bac = 4.5;
+      assert.ok(paint().includes(down + ' + ' + heavy));
+    }
+    G.o.watching = true; f.set('pass');
+    assert.doesNotMatch(paint(), /проснись|чередуй/i);
+  }
+});
+
+test('Чередование лёгкого и сильного ударов будит быстрее, чем удержание или посторонние клавиши', () => {
+  const wake = input => {
+    const {G,Keys} = game();
+    G.start({mode:'solo',p1:0,p2:1});
+    G.phase = 'fight';
+    const f = G.f[0];
+    f.bac = 5; f.set('pass'); f.snore = .7;
+    let frames = 0;
+    while (f.st === 'pass' && frames < 200) {
+      Keys.clear(); Keys.add(input(frames));
+      f.update(DT,G.f[1],G);
+      frames++;
+    }
+    assert.equal(f.st, 'getup');
+    return frames;
+  };
+  const spam = wake(i=>i%2 ? 'KeyJ' : 'KeyK');
+  assert.ok(spam < wake(()=> 'KeyJ'));
+  assert.ok(spam < wake(i=>i%2 ? 'KeyZ' : 'KeyX'));
+});
