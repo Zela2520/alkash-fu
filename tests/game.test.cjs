@@ -88,7 +88,7 @@ test('Сетевой кадр не содержит циклических сс�
 });
 
 // Два изолированных экземпляра игры и канал с сериализацией, без публичного сервиса.
-test('Вход по приглашению, ввод гостя, пауза, разрыв, восстановление, реванш и смена бойцов', () => {
+function duelNetwork() {
   const pending = [], peers = new Map(), timers = [];
   // Обе вкладки живут по игровым часам, независимо от нагрузки на процесс тестов.
   let channel, previousFrame, now = 0;
@@ -134,13 +134,53 @@ test('Вход по приглашению, ввод гостя, пауза, р�
     G.start({mode:'demo',p1:0,p2:1});
     const show = id => { screen = id; };
     const match = onlineMatch({
-      show, screen: () => screen, demo: () => G.start({mode:'demo',p1:0,p2:1}),
+      show, screen: () => screen, select: () => show('select'), demo: () => G.start({mode:'demo',p1:0,p2:1}),
       begin(o) { show(null); G.start(o); }, results: () => show('over')
     });
     if (hash) match.joinLink(); else elements.create.onclick();
     flush();
     return { G, Keys, match, elements, screen: () => screen, focus: () => focus };
   }
+  return { browser, flush, timers, advance(ms) { now += ms; }, get channel() { return channel; }, get frame() { return previousFrame; } };
+}
+
+for (const side of [0, 1]) test('Смена бойца удерживает старт до выбора или отмены, сторона ' + side, () => {
+  for (const cancel of [false, true]) {
+    const { browser, flush } = duelNetwork();
+    const host = browser('');
+    const guest = browser(new URL(host.elements['room-url'].value).hash);
+    const editor = side ? guest : host, other = side ? host : guest;
+    editor.match.pick(0); flush();
+    editor.elements['room-action'].onclick(); flush();
+    other.match.pick(2); flush();
+    assert.equal(editor.screen(), 'select');
+    assert.equal(other.screen(), 'room');
+    assert.equal(other.elements['choice' + side].textContent, 'Выбирает бойца…');
+    if (cancel) editor.match.back();
+    else editor.match.pick(1);
+    flush();
+    for (const client of [host, guest]) {
+      assert.equal(client.match.fighting, true);
+      assert.equal(client.G.o[side ? 'p2' : 'p1'], cancel ? 0 : 1);
+    }
+  }
+});
+
+test('Хозяин меняет бойца до подключения гостя и не теряет приглашение', () => {
+  const { browser, flush } = duelNetwork();
+  const host = browser('');
+  const link = host.elements['room-url'].value;
+  host.match.pick(0); host.elements['room-action'].onclick();
+  const guest = browser(new URL(link).hash);
+  guest.match.pick(1); flush();
+  assert.equal(host.screen(), 'select');
+  host.match.back(); flush();
+  assert.equal(guest.G.o.p1, 0);
+  assert.equal(guest.match.fighting, true);
+});
+
+test('Вход по приглашению, ввод гостя, пауза, разрыв, восстановление, реванш и смена бойцов', () => {
+  const net = duelNetwork(), { browser, flush, timers } = net;
   const host = browser('');
   assert.equal(host.screen(), 'room');
   assert.equal(host.elements.lobby.hidden, false);
@@ -156,22 +196,22 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   guest.match.pick(6); flush();
   const tick = n => {
     while (n--) {
-      now += DT * 1000;
+      net.advance(DT * 1000);
       guest.match.step(DT); flush(); host.match.step(DT); flush();
     }
   };
   assert.equal(guest.G.local, 1);
   tick(130);
-  const stale = JSON.parse(previousFrame);
+  const stale = JSON.parse(net.frame);
   tick(4);
   const before = guest.G.time;
-  channel.emit('data', stale);
+  net.channel.emit('data', stale);
   assert.equal(guest.G.time, before);
   guest.Keys.add('KeyA'); tick(70);
   assert.ok(host.G.inputAck > 0);
   assert.equal(guest.G.netView.input.seq,host.G.inputAck);
   assert.equal(guest.G.netView.input.confirmed,true);
-  now += 350; tick(2);
+  net.advance(350); tick(2);
   assert.equal(guest.G.netView.input, null, 'долгий перерыв между снимками сбрасывает прогноз');
   guest.Keys.clear(); guest.Keys.add('KeyK'); tick(35);
   assert.equal(guest.G.netView.input.confirmed, true, 'после перерыва ввод снова подтверждается');
@@ -186,7 +226,7 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   assert.equal(guest.G.netView.input,null);
   guest.match.pause(false); flush(); tick(10);
   const hp = host.G.f[0].hp;
-  channel.close();
+  net.channel.close();
   assert.equal(guest.match.fighting, true);
   assert.equal(guest.focus(), 'room-title', 'при переподключении тоже нельзя фокусировать выход');
   assert.ok(host.G.paused);
@@ -675,4 +715,19 @@ test('Дуэль и турнир принимают только свои ссы
     assert.equal(PeerRoom.code(base + 'cup=#room=' + code, mode), '');
     assert.equal(PeerRoom.code(base + 'watch=1', mode), '');
   }
+});
+
+test('Гость передумал ещё до подтверждения первого выбора хозяином', () => {
+  const { browser, flush } = duelNetwork();
+  const host = browser('');
+  const guest = browser(new URL(host.elements['room-url'].value).hash);
+  guest.match.pick(1);
+  guest.elements['room-action'].onclick();
+  flush();
+  host.match.pick(0); flush();
+  assert.equal(guest.screen(), 'select');
+  assert.equal(host.match.fighting, false);
+  guest.match.back(); flush();
+  assert.equal(host.match.fighting, true);
+  assert.equal(host.G.o.p2, 1);
 });

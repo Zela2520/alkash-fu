@@ -121,6 +121,21 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     page(code ? 'Ищем двор…' : 'Создаём комнату…', code ? 'Подключение через PeerJS' : 'Готовим ссылку для друга.');
     room.open();
   }
+  let previousPick;
+  function pick(id) {
+    if (!room || stage !== 'lobby' || (id !== null && !valid(id))) return;
+    if (side || !room.connected) {
+      choices[side] = id;
+      if (id !== null) lobby();
+    }
+    command({ t:'pick', id });
+  }
+  function choose() {
+    // Пока меняем бойца, старый выбор не должен запускать бой.
+    previousPick = choices[side];
+    if (valid(previousPick)) pick(null);
+    select('online');
+  }
   function lobby() {
     for (const i of [0,1]) {
       $('p' + i).textContent = (side === i ? 'Ты' : 'Соперник') + (i ? ' · справа' : ' · слева');
@@ -130,11 +145,11 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (room.host && !room.connected) {
       $('choice1').textContent = 'Ждём друга…';
       page('Ты в комнате · 1/2', 'Отправь другу ссылку или покажи QR-код. Оставь вкладку открытой.',
-        'invite', picked ? 'Сменить бойца' : 'Выбрать бойца', () => select('online'));
+        'invite', picked ? 'Сменить бойца' : 'Выбрать бойца', choose);
       return;
     }
     page('Оба на месте', picked ? 'Ждём выбора соперника. Бой начнётся автоматически.' : 'Выберите бойцов. На каждом устройстве своё управление.',
-      'lobby', picked ? 'Сменить бойца' : 'Выбрать бойца', () => select('online'));
+      'lobby', picked ? 'Сменить бойца' : 'Выбрать бойца', choose);
   }
   function start() {
     resetInput(); frames = 0; sounds = [];
@@ -174,10 +189,10 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   function command(m, from = side) {
     if (!room?.connected) return;
     if (!room.host) { room.send(m); return; }
-    if (m.t === 'pick' && stage === 'lobby' && valid(m.id)) {
+    if (m.t === 'pick' && stage === 'lobby' && (m.id === null || valid(m.id))) {
       choices[from] = m.id;
       if (choices.every(valid)) { stage = 'fight'; start(); }
-      publish(from !== side);
+      publish(from !== side || m.id === null);
     } else if (m.t === 'pause' && stage === 'fight') {
       holds[from] = !!m.value;
       snapshot();
@@ -246,18 +261,11 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   addEventListener('hashchange', joinLink);
   addEventListener('pagehide', e => { if (!e.persisted) room?.close(); });
   return {
-    home, leave, joinLink, lobby,
+    home, leave, joinLink, pick,
+    back() { if (valid(previousPick)) pick(previousPick); else lobby(); },
     get active() { return !!room; },
     get fighting() { return stage === 'fight'; },
     connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
-    pick(id) {
-      if (room?.host && !room.connected && stage === 'lobby' && valid(id)) {
-        choices[0] = id;
-        return lobby();
-      }
-      if (side) lobby();
-      command({ t:'pick', id });
-    },
     again() { command({ t:'again' }); },
     repick() { command({ t:'repick' }); },
     pause(value) { command({ t:'pause', value }); },
