@@ -124,7 +124,7 @@
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
   G.onEnd = w => { honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
-  const advice = f => Advice.text(f.took, k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`);
+  const keyName = k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`, advice = f => Advice.text(f.took, keyName);
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
   const walkOn = (me, foe) => {
@@ -298,7 +298,7 @@
   }
   const loop = now => {
     requestAnimationFrame(loop); Pads.poll(); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); if (G.solo && G.phase === 'fight') { if (Basics.see(G.f[0].cur)) store.set('basics', Basics.done); if (Basics.explain(G.f[0], DT)) store.set('told', Basics.told); } } acc -= DT; } }
+    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); if (G.solo && G.phase === 'fight') { if (Basics.see(G.f[0].cur)) store.set('basics', Basics.done); if (Basics.explain(G.f[0], DT, G.f[1], keyName)) store.set('told', Basics.told); } } acc -= DT; } }
     Rumble.step(G);
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;
