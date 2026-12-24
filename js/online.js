@@ -102,8 +102,11 @@ function frameChannel(c, receive) {
     if (dc.readyState !== 'open') return false;
     const now = performance.now();
     try {
-      if (now - probe >= 1000) { dc.send('?'); probe = now; }
-      if (now - ack > 3000) return false;
+      const test = now - probe >= 1000;
+      if (test) { dc.send('?'); probe = now; }
+      // Короткое подтверждение ещё не значит, что проходит целый кадр.
+      // Пока остальные кадры идут через PeerJS, пробуем один в секунду.
+      if (now - ack > 3000 || (c.quality?.fallback && !test)) return false;
       if (dc.bufferedAmount >= 4096) return null;
       const wire = c.quality && c.quality.sent + 1;
       const packet = { ...frame, wire };

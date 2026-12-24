@@ -18,7 +18,7 @@ class LinkQuality {
     this.pending = new Set();
     this.samples = [];
     this.received = new Set();
-    this.sent = this.high = this.base = 0;
+    this.sent = this.high = this.base = this.delivered = 0;
     this.rtt = this.jitter = this.remoteLoss = null;
     this.lastReply = this.lastFrame = this.lastDrop = this.lastSend = -Infinity;
     this.mode = this.remoteMode = this.good = this.drops = this.phase = 0;
@@ -37,7 +37,10 @@ class LinkQuality {
       this.base = Math.max(this.base, n - 96);
       for (const i of this.received) if (i <= this.base) this.received.delete(i);
     }
-    if (frame && n > this.base) this.received.add(n);
+    if (frame && n > this.base) {
+      this.received.add(n);
+      this.delivered = Math.max(this.delivered, n);
+    }
   }
   loss(now) {
     // Оставляем время на доставку вне очереди. Нумерацию последнего
@@ -51,12 +54,17 @@ class LinkQuality {
   ping(now = performance.now()) {
     if (this.pending.size >= 8) this.pending.delete(this.pending.values().next().value);
     this.pending.add(now);
-    return { t:'ping', at:now, sent:this.sent, mode:now - this.lastSend < 2000 ? this.mode : 0 };
+    const active = now - this.lastSend < 2000;
+    return { t:'ping', at:now, sent:this.sent, mode:active ? this.mode : 0, fallback:active && this.fallback };
   }
   pong(m, now = performance.now()) {
     this.observe(m.sent, now, false);
+    this.remoteFallback = m.fallback === true;
     this.remoteMode = [1,2].includes(m.mode) ? m.mode : 0;
-    return { t:'pong', at:m.at, loss:this.loss(now) };
+    // Номер из ping попадает в high, даже если реальные кадры не доходят.
+    const stalled = this.high - this.delivered >= 12 && this.delivered === this.checked;
+    this.checked = this.delivered;
+    return { t:'pong', at:m.at, loss:this.loss(now), stalled };
   }
   sample(m, now = performance.now()) {
     if (!this.pending.delete(m.at) || now < m.at || now - m.at > 5000) return false;
@@ -69,6 +77,7 @@ class LinkQuality {
     this.jitter = fresh ? null : .75 * (this.jitter ?? 0) + .25 * delta;
     this.rtt = rtt;
     this.lastReply = now;
+    this.fallback = m.stalled === true;
     this.remoteLoss = Number.isInteger(m.loss) && m.loss >= 0 && m.loss <= 100 ? m.loss : null;
     // Длинный, но стабильный маршрут сам по себе не повод урезать частоту.
     // Потери без роста очереди часто не зависят от частоты отправки.
@@ -125,7 +134,8 @@ class LinkQuality {
     const grade = stale ? (this.rtt == null ? 'wait' : 'down') :
       busy || severity === 2 || rtt >= 180 ? 'bad' :
       severity || rtt >= 90 ? 'fair' : 'good';
-    return { grade, rtt, peak, jitter, loss, mode, busy };
+    const fallback = !stale && !!(this.remoteFallback || (this.fallback && now - this.lastSend < 2000));
+    return { grade, rtt, peak, jitter, loss, mode, busy, fallback };
   }
 }
 

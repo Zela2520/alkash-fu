@@ -828,3 +828,55 @@ test('Если закончилось место, свежая запись со
   data.set('alkashfu.diff','{');
   assert.equal(store.get('diff', 1), 1);
 });
+
+test('Пинг и короткие пробы проходят, но кадры пропали — переключаемся на PeerJS и возвращаемся после доставки', () => {
+  let now = 0, drop = false, lost = 0;
+  const { openLink, sendSnapshot } = game({ performance:{ now:() => now } });
+  const slow = [], fast = [];
+  function channel() {
+    const dc = { readyState:'open', bufferedAmount:0 };
+    return { dc, peerConnection:{ createDataChannel:() => dc }, send:frame => slow.push(frame.seq) };
+  }
+  const a = channel(), b = channel();
+  a.dc.send = str => {
+    if (drop && str !== '?') { lost++; return; }
+    b.dc.onmessage({ data:str });
+  };
+  b.dc.send = str => { if (str === '!') a.dc.onmessage({ data:str }); };
+  openLink(a, () => {});
+  openLink(b, m => fast.push(m.seq));
+  let seq = 0;
+  function burst(n) {
+    for (let i=0; i<n; i++) {
+      now += 34;
+      sendSnapshot(a, { t:'frame', seq:++seq });
+    }
+    const ping = a.quality.ping();
+    a.quality.sample(b.quality.pong(ping), now + 2);
+  }
+  burst(30);
+  assert.equal(fast.length, 30);
+  drop = true;
+  burst(30); burst(30);
+  slow.length = 0; lost = 0;
+  burst(60);
+  assert.ok(slow.length >= 58, 'бой продолжает обновляться через надёжный канал');
+  assert.equal(lost, 2, 'одна проба в секунду');
+  assert.equal(new Set(slow).size, slow.length);
+  assert.equal(a.quality.stats(now).fallback, true);
+  b.quality.sample(a.quality.pong(b.quality.ping(now)), now + 2);
+  assert.equal(b.quality.stats(now + 2).fallback, true, 'гость видит переход на запасной канал');
+  const queued = slow.length;
+  a.dataChannel = { bufferedAmount:5000 };
+  burst(5);
+  assert.equal(slow.length, queued, 'запасной путь также ограничивает очередь');
+  a.dataChannel.bufferedAmount = 0;
+  drop = false;
+  burst(30);
+  assert.equal(a.quality.fallback, false, 'первый дошедший кадр возвращает быстрый канал');
+  for (let i=0; i<5; i++) burst(30); // вышли из экономии после переполнения
+  const before = fast.length;
+  burst(30);
+  assert.equal(fast.length - before, 30, 'после восстановления снова используем быстрый канал');
+  assert.equal(fast.at(-1), seq);
+});
