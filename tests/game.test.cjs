@@ -1022,3 +1022,38 @@ test('Выход при переподключении не прерывает �
   guest.elements.leave.onclick();
   assert.equal(guest.screen(), 'menu', 'вне боя выход остаётся в один клик');
 });
+
+test('Отравление и кровотечение не меняют поражение по таймеру на ничью за счёт лечения', () => {
+  for (const effect of ['sick', 'bleed']) for (const side of [0,1]) {
+    const {G} = game();
+    G.start({mode:'duo',p1:0,p2:0});
+    G.phase = 'fight'; G.clock = DT / 2;
+    const hurt = G.f[side], other = G.f[1-side];
+    hurt.hp = .25; other.hp = .9;
+    hurt[effect] = 2;
+    G.step(DT);
+    assert.equal(hurt.hp, .25, effect);
+    assert.equal(G.phase, 'ko');
+    assert.equal(G.winner, other);
+    assert.equal(other.wins, 1);
+  }
+});
+
+test('Несмертельный урон через блок и от разбитой бутылки не добавляет HP', () => {
+  for (const hp of [.3, 1, 1.1, 8]) {
+    const {G} = game();
+    G.start({mode:'duo',p1:0,p2:0});
+    G.phase = 'fight';
+    const [a,b] = G.f;
+    b.hp = hp; b.set('block', .6);
+    G.strike(a,b,{dmg:10,y:-120});
+    assert.equal(b.hp, hp <= 1 ? hp : Math.max(1,hp - 10*a.power()*.56*.22));
+    a.hp = hp;
+    a.item = {type:'beer',empty:true};
+    a.attack('bonk');
+    a.t = .23;
+    a.update(DT,b,G);
+    assert.equal(a.item.type, 'rose');
+    assert.equal(a.hp, hp <= 1 ? hp : Math.max(1,hp - 2));
+  }
+});

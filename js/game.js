@@ -142,7 +142,7 @@ const G = {
       if (perfect) {
         this.stop = .07; Snd.play('parry'); a.vx -= a.dir * 90; this.pop(hx, hy - 60, 'Идеальный блок!', '#8fe0f2', 32); this.part('ring', hx, hy, 0, 0, '#bff2ff'); this.sparks(hx, hy, 12, '#dffaff'); this.wear(a, it, hx, hy); return true;
       }
-      d.useStam(dmg * (m.heavy ? 2.4 : 1.7) * (good ? .6 : 1)); d.vx = a.dir * (m.heavy ? 330 : 170); a.vx -= a.dir * 90; Snd.play(T?.snd === 'clang' ? 'clang' : 'block'); this.sparks(hx, hy, good ? 8 : 5, '#ffe9b0'); this.stop = .035; d.hp = Math.max(1, d.hp - dmg * .56 * (good ? .08 : .22));
+      d.useStam(dmg * (m.heavy ? 2.4 : 1.7) * (good ? .6 : 1)); d.vx = a.dir * (m.heavy ? 330 : 170); a.vx -= a.dir * 90; Snd.play(T?.snd === 'clang' ? 'clang' : 'block'); this.sparks(hx, hy, good ? 8 : 5, '#ffe9b0'); this.stop = .035; d.nonlethalDamage(dmg * .56 * (good ? .08 : .22));
       if (good) this.pop(hx, hy - 50, 'Хороший блок', '#ffe9b0', 20);
       if (d.stam <= 0) { d.set('stun'); d.stun = 1.05; this.pop(d.x, d.y - 270, 'Блок пробит!', '#ea5a3c', 34); Snd.play('heavy'); }
       this.wear(a, it, hx, hy); return true;
@@ -237,7 +237,7 @@ const G = {
   crash(f, from) {
     if (f.st !== 'air') { f.crashed = false; return; }
     const side = Math.sign(f.vx), at = 345; if (f.crashed || f.y < -170 || from * side >= at || f.x * side < at) return;
-    f.crashed = true; f.hp = Math.min(f.hp, Math.max(1, f.hp - 5)); f.hurtT = .4; f.flash = .1; f.vx *= .25; this.shake(8); this.stop = .07;
+    f.crashed = true; f.nonlethalDamage(5); f.hurtT = .4; f.flash = .1; f.vx *= .25; this.shake(8); this.stop = .07;
     this.pop(f.x, f.y - 190, side > 0 ? 'В бак!' : 'Сумкой!', '#ffcf4a', 38); this.part('burst', f.x, f.y - 90, 0, 0, '#ffcf4a');
     if (side < 0) { Snd.play('wood'); this.granny(pick(BAG)); return; }
     Snd.play('clang'); this.sparks(f.x, f.y - 90, 8, '#c9d2d9');

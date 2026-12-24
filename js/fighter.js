@@ -67,6 +67,8 @@ class Fighter {
     this.flags = {};
     return true;
   }
+  // После обычного удара может остаться меньше единицы здоровья.
+  nonlethalDamage(n) { if (this.hp > 1) this.hp = Math.max(1, this.hp - n); }
   useStam(n) { if (this.st === 'block' && this.item && ITEMS[this.item.type].shield) n *= .5; this.stam = Math.max(0, this.stam - n); this.stamT = .55; }
 
   update(dt, foe, G) {
@@ -94,7 +96,7 @@ class Fighter {
       if (Math.random() < dt * 9) G.part('husk', this.x + this.dir * 30, this.y - 150, this.dir * rnd(30, 150), rnd(-190, -60), '#2a2024');
       if ((this.seedT = (this.seedT || 0) - dt) <= 0) { this.seedT = 1.5; G.pop(this.x, this.y - 215, pick(['Щёлк!', 'Тьфу!', 'Семки — сила!']), '#b9e08a', 22); Snd.play('wood'); }
     }
-    if (this.bleed > 0 && G.phase === 'fight') { this.bleed -= dt; this.hp = Math.max(1, this.hp - 1.8 * dt); if (Math.random() < dt * 9) G.part('drop', this.x + rnd(-14, 14), this.y - rnd(90, 160), rnd(-60, 60), rnd(-60, 20), '#b3202e'); }
+    if (this.bleed > 0 && G.phase === 'fight') { this.bleed -= dt; this.nonlethalDamage(1.8 * dt); if (Math.random() < dt * 9) G.part('drop', this.x + rnd(-14, 14), this.y - rnd(90, 160), rnd(-60, 60), rnd(-60, 20), '#b3202e'); }
 
     const c = this.cur, on = this.grounded, sp = 285 * this.ch.spd * (this.buffed('fast') ? 1.25 : 1) * (this.sick > 0 ? .78 : 1);
     let target = null, rate = 17, face = 'n', drag = 11;
@@ -263,7 +265,7 @@ class Fighter {
     if (m.breath && !F.br && t > m.breath) { F.br = true; Snd.play('burp'); G.gas(this); this.bac = Math.max(0, this.bac - .55); }
     if (m.toss && !F.ts && t > m.toss) { F.ts = true; G.toss(this); }
     if (m.hook && !F.hk && t > m.hook) { F.hk = true; G.attacks.push({ a: this, d: foe, m }); }
-    if (m.bonk && !F.bk && t > m.bonk) { F.bk = true; G.shards(this.x + this.dir * 14, this.y - 235, ITEMS[this.item.type].glass, 14); Snd.play('glass'); this.item = { type: 'rose', dur: ITEMS.rose.dur, glass: ITEMS[this.item.type].glass }; this.hp = Math.max(1, this.hp - 2); this.stats.broke++; G.pop(this.x, this.y - 290, 'Розочка!', '#8fe0b0', 28); }
+    if (m.bonk && !F.bk && t > m.bonk) { F.bk = true; G.shards(this.x + this.dir * 14, this.y - 235, ITEMS[this.item.type].glass, 14); Snd.play('glass'); this.item = { type: 'rose', dur: ITEMS.rose.dur, glass: ITEMS[this.item.type].glass }; this.nonlethalDamage(2); this.stats.broke++; G.pop(this.x, this.y - 290, 'Розочка!', '#8fe0b0', 28); }
     if (!this.did && t >= m.hit[0] && t <= m.hit[1] && foe) G.attacks.push({ a: this, d: foe, m });
     // серия лёгких
     if (m.next && this.buf.L > 0 && t > m.hit[1] + .03 && !this.item && !this.cur.d) { this.buf.L = 0; if (Math.abs(foe.x - this.x) > 8) this.dir = foe.x > this.x ? 1 : -1; return this.attack(m.next), this.pose; }
@@ -296,7 +298,7 @@ class Fighter {
   // отравление мочой: позеленел, медленнее ходит, понемногу теряет здоровье, но управление не отбирает
   ail(dt, G) {
     this.greed = Math.max(0, this.greed - dt / GREED_T); if (this.sick <= 0) return;
-    this.sick = Math.max(0, this.sick - dt); this.hp = Math.max(1, this.hp - 1.7 * dt);
+    this.sick = Math.max(0, this.sick - dt); this.nonlethalDamage(1.7 * dt);
     if (Math.random() < dt * 7) G.part('stink', this.x + rnd(-34, 34), this.y - rnd(150, 235), rnd(-14, 14), rnd(-70, -35), '#b7d94a');
     if ((this.sickT -= dt) <= 0) { this.sickT = 1.5; Snd.play('gulp'); this.pose.hy += 9; this.pose.hd += .3; G.pop(this.x + this.dir * 34, this.y - 250, pick(['буль…', 'бурр…', 'мутит…']), '#c6e05a', 20); }
   }
