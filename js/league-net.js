@@ -170,7 +170,7 @@ class LeagueNet {
     if (this.closed) return;
     const woke = now - this.lastTick > 5000;
     this.lastTick = now;
-    const silent = (c, last) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > 9500;
+    const silent = (c, last, limit = 9500) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > limit;
     // Только организатор решает, осталось ли место. Одна повторная попытка до получения сетки.
     if (woke && !this.owner && this.state && this.deadline && !this.retriedAfterSleep && !this.peer.destroyed) {
       this.retriedAfterSleep = true;
@@ -180,7 +180,12 @@ class LeagueNet {
     if (this.peer.disconnected && !this.peer.destroyed) {
       try { this.peer.reconnect(); } catch { /* следующий цикл */ }
     }
-    this.probe(this.direct);
+    // WebRTC может долго считать канал открытым, хотя пакеты уже не приходят.
+    if (this.direct && !this.deadline && this.control?.open && silent(this.direct, this.lastDirect, 3500)) {
+      const stalled = this.direct;
+      this.direct = null;
+      stalled.close();
+    } else this.probe(this.direct);
     if (this.owner) {
       for (const [k,p] of this.links) {
         if (p.until && p.until <= now) this.remove(k,p);
@@ -236,11 +241,14 @@ class LeagueNet {
     const authorize = () => {
       if (this.closed || !this.pairKey || this.pairKey !== c.metadata.id + '/' + c.peer) return c.close();
       this.direct = c;
+      this.lastDirect = Date.now();
       openLink(c, receive);
     };
     c.on('open', authorize);
     const receive = m => {
-      if (this.direct === c && m && !this.telemetry(c, m) && m.id === c.metadata.id) this.receivePlay(m);
+      if (this.direct !== c || !m) return;
+      this.lastDirect = Date.now();
+      if (!this.telemetry(c, m) && m.id === c.metadata.id) this.receivePlay(m);
     };
     c.on('data', receive);
     const lost = () => { if (this.direct === c) this.direct = null; };
