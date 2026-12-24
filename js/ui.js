@@ -47,7 +47,10 @@
     picks.push(i); if (picks.length < 2) { tag(i, mode === 'duo' ? 'Игрок 1' : 'Ты'); hintPick(); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
     begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(Stage.PLACES) });
   });
-  const begin = o => { mode = o.mode; last = o; Keys.clear(); Snd.init(); show(null); G.start(o); };
+  const begin = o => {
+    mode = o.mode; last = o; Keys.clear(); Snd.init(); show(null);
+    G.start(mode === 'solo' ? { ...o, onDecided: soloScore(G, honor) } : o);
+  };
   const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { setDiff(i); $('d' + i).focus(); }); };
   const setDiff = i => { diff = i; store.set('diff', i); drawDiff(); };
   drawDiff();
@@ -131,12 +134,13 @@
   };
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
-  G.onEnd = w => { if (G.o.mode !== 'cup') honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
+  G.onEnd = w => { if (G.o.mode === 'night') honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
   const keyName = k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`, advice = f => Advice.text(f.took, keyName);
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
-  const walkOn = (me, foe) => {
-    const ids = CHARS.map(c => c.id), step = Walk.win(store.get('beaten', null), me, foe, ids), i = ids.indexOf(step.next), level = Walk.climb(last.diff, step.done, step.of); store.set('beaten', step.beaten); last.level ??= last.diff;
+  const walkOn = step => {
+    const i = CHARS.findIndex(c => c.id === step.next), level = Walk.climb(last.diff, step.done, step.of);
+    last.level ??= last.diff;
     $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше${level > last.level ? ' крепче' : ''} — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
     $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
     onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
@@ -144,10 +148,9 @@
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
-    const solo = G.o.mode === 'solo', next = solo ? Rematch.after(Rematch.restore(store.get('streak', null)), G.o.diff, w === a) : null, level = next && Rematch.level(next);
-    if (solo) store.set('streak', next);
+    const solo = G.o.mode === 'solo', { step, level } = solo ? G.o.onDecided(w === a) : { level: null };
     onward = null; if (G.o.mode !== 'online') $('b-again').textContent = 'Реванш';
-    if (solo && w === a) walkOn(a.ch.id, b.ch.id); else if (solo && last.level) last = { ...last, level: Walk.ease(last.level, last.diff) };
+    if (step) walkOn(step); else if (solo && last.level) last = { ...last, level: Walk.ease(last.level, last.diff) };
     $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff, level: diff }); }); }
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
@@ -424,4 +427,22 @@ function cupStorage(store) {
     return true;
   };
   return { load, changed, save };
+}
+
+// У каждого матча свой итог. После повтора экран использует его без повторной записи.
+function soloScore(game, honor) {
+  let result;
+  return won => {
+    if (result) return result;
+    const streak = Rematch.after(Rematch.restore(store.get('streak', null)), game.o.diff, won);
+    store.set('streak', streak);
+    result = { level: Rematch.level(streak) };
+    if (won) {
+      const [a, b] = game.f;
+      result.step = Walk.win(store.get('beaten', null), a.ch.id, b.ch.id, CHARS.map(c => c.id));
+      store.set('beaten', result.step.beaten);
+    }
+    honor.fight(won);
+    return result;
+  };
 }

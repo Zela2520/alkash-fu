@@ -33,3 +33,46 @@ test('Лестница: соперники крепчают понемногу, 
   assert.ok(W.TOP < 1); assert.equal(W.climb(2, 6, 7), 2, 'выше «Чемпиона» некуда'); assert.equal(W.climb(1, 6, 7), 1 + W.TOP);
   assert.ok(W.ease(.5, 0) < .5, 'проиграл — реванш чуть легче'); assert.equal(W.ease(.1, 0), 0); assert.equal(W.ease(1.1, 1), 1, 'но не ниже выбранной сложности');
 });
+
+function solo() {
+  const values = {}, awards = [];
+  const read = name => fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8');
+  const code = ['art','world','fighter','game','walk','rematch'].map(read).join('\n');
+  const { G, CHARS, soloScore } = new Function('matchMedia', 'Snd', 'localStorage',
+    code + '\nreturn { G, CHARS, soloScore };\n' + read('ui'))(() => ({}), { play() {} }, {
+    getItem: key => values[key], setItem: (key,v) => { values[key] = v; }
+  });
+  const start = () => {
+    const onDecided = soloScore(G, { fight: won => awards.push(won) });
+    G.start({ mode:'solo', p1:0, p2:1, diff:1, onDecided });
+    G.onEnd = w => onDecided(w === G.f[0]);
+  };
+  return { G, CHARS, awards, start, read: key => JSON.parse(values['alkashfu.' + key] ?? 'null'),
+    end(side) { G.phase = 'fight'; G.end(G.f[side]); } };
+}
+
+test('Прогресс против бота записан до повтора, следующая победа в новом матче тоже учитывается', () => {
+  const { start, end, read, awards, G, CHARS } = solo();
+  start(); end(0);
+  assert.equal(read('streak'), null);
+  assert.equal(read('beaten'), null);
+  end(0);
+  assert.equal(G.phase, 'ko');
+  assert.deepEqual(read('streak'), { level:1, run:1 });
+  assert.deepEqual(read('beaten'), [CHARS[1].id]);
+  G.finish();
+  assert.equal(G.o.onDecided(true).step.next, CHARS[2].id);
+  assert.deepEqual(awards, [true]);
+  start(); end(0); end(0); G.finish();
+  assert.equal(read('streak').run, 2);
+  assert.deepEqual(awards, [true,true]);
+});
+
+test('При поражении не теряется серия и не добавляется пройденный соперник', () => {
+  const { start, end, read, awards, G } = solo();
+  for (let i=0; i<2; i++) { start(); end(1); end(1); G.finish(); }
+  assert.equal(read('streak').run, -2);
+  assert.equal(read('beaten'), null);
+  assert.equal(G.o.onDecided(false).level, 0);
+  assert.deepEqual(awards, [false,false]);
+});
