@@ -9,6 +9,8 @@
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
+  // экран называется своим заголовком: программы чтения объявляют его при переходе
+  for (const s of document.querySelectorAll('.screen')) { const h = s.querySelector('h1,h2'); if (h) { h.id ||= s.id + '-h'; s.setAttribute('aria-labelledby', h.id); } }
   Basics.restore(store.get('basics', null), !fresh() && !store.get('basics', null), store.get('told', null)); G.basics = Basics;
   function greet() { const f = fresh(), first = f ? $('b-solo') : $('b-online'), nav = first.parentNode; document.body.classList.toggle('fresh', f); if (nav.firstElementChild !== first) { nav.prepend(first); if (!f) $('b-league').after($('b-solo')); } }
   greet();
