@@ -89,16 +89,24 @@ function leagueUI({ show, screen, demo, begin, face }) {
   $('lg-cancel').onclick = () => dialog.close();
   $('lg-leave').onclick = $('lg-back').onclick = exit;
 
+  $('lg-hold-title').tabIndex = -1;
   function hold(title, text, canResume = false, canGiveUp = false) {
+    const entering = screen() !== 'league-hold';
+    const stop = canGiveUp ? 'Сдаться' : 'Выйти';
+    const changed = $('lg-resume').hidden === canResume || $('lg-stop').textContent !== stop;
     $('lg-hold-title').textContent = title;
     $('lg-hold-text').textContent = text;
     $('lg-resume').hidden = !canResume;
-    $('lg-stop').textContent = canGiveUp ? 'Сдаться' : 'Выйти';
+    $('lg-stop').textContent = stop;
     $('lg-stop').onclick = canGiveUp ? () => {
       const id = active.id;
       confirmAction('Уступить этот бой и перейти к просмотру?', 'Сдаться', () => command('giveup', id));
     } : exit;
-    if (screen() !== 'league-hold') show('league-hold');
+    if (entering) show('league-hold');
+    // Прыжок при чужой паузе не должен нажимать сдачу. При обновлении сетки сохраняем выбор по Tab.
+    if ((entering || changed) && !dialog.open) {
+      $(canResume ? 'lg-resume' : 'lg-hold-title').focus({ preventScroll:true });
+    }
   }
   function connect() {
     if (net) return;
