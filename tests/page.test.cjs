@@ -49,7 +49,7 @@ test('У каждого экрана есть имя для программ ч�
   assert.match(html, /<h2 id="sel-t" aria-live="polite">/);
 });
 
-test('Удержание Escape не закрывает комнату после выбора и не снимает паузу', () => {
+function keyboard() {
   const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
   const handlers = ui.slice(ui.indexOf("addEventListener('keydown'"), ui.indexOf("addEventListener('keyup'"));
   const app = {
@@ -59,6 +59,11 @@ test('Удержание Escape не закрывает комнату посл�
     pause() { app.cur = 'pause'; }, resume() { app.cur = null; }
   };
   vm.runInNewContext(handlers, app);
+  return app;
+}
+
+test('Удержание Escape не закрывает комнату после выбора и не снимает паузу', () => {
+  const app = keyboard();
   const esc = repeat => app.keydown({ code:'Escape', repeat, target:{}, preventDefault() {} });
   esc(false); esc(true);
   assert.equal(app.cur, 'room');
@@ -72,4 +77,19 @@ test('Удержание Escape не закрывает комнату посл�
   assert.equal(app.cur, 'pause');
   esc(false);
   assert.equal(app.cur, null);
+});
+
+test('Движение с клавиатуры не выбирает выход при паузе соперника, навигация геймпадом остаётся', () => {
+  const app = keyboard();
+  let selected = false;
+  const exit = { offsetParent:true, focus() { selected = true; } };
+  app.cur = 'room'; app.online.fighting = true;
+  app.$ = () => ({ hidden:true, querySelectorAll: () => [exit] });
+  app.Pads = { on:false }; app.Snd = { play() {} };
+  const key = code => app.keydown({ code, target:{}, preventDefault() {} });
+  key('KeyD'); key('ArrowRight');
+  assert.equal(selected, false);
+  app.Pads.on = true;
+  key('ArrowRight');
+  assert.equal(selected, true);
 });
