@@ -122,7 +122,8 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   }
   function browser(hash) {
     const elements = {};
-    const getElementById = id => elements[id] ||= { focus() {}, getContext: () => ({ fillRect() {} }) };
+    let focus;
+    const getElementById = id => elements[id] ||= { focus() { focus = id; }, getContext: () => ({ fillRect() {} }) };
     const { G, Keys, onlineMatch } = game({
       document: { getElementById, addEventListener() {} }, addEventListener() {}, Touch:{ reset() {} },
       location: { protocol:'https:', href:'https://example.org/', hash }, Peer, URL, performance: clock, Date: clock,
@@ -138,7 +139,7 @@ test('Вход по приглашению, ввод гостя, пауза, р�
     });
     if (hash) match.joinLink(); else elements.create.onclick();
     flush();
-    return { G, Keys, match, elements, screen: () => screen };
+    return { G, Keys, match, elements, screen: () => screen, focus: () => focus };
   }
   const host = browser('');
   assert.equal(host.screen(), 'room');
@@ -179,11 +180,13 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   assert.equal(guest.screen(), 'pause');
   assert.equal(host.screen(), 'room');
   assert.equal(host.match.fighting, true);
+  assert.equal(host.focus(), 'room-title', 'прыжок во время чужой паузы не должен нажать выход');
   assert.equal(guest.G.netView.input,null);
   guest.match.pause(false); flush(); tick(10);
   const hp = host.G.f[0].hp;
   channel.close();
   assert.equal(guest.match.fighting, true);
+  assert.equal(guest.focus(), 'room-title', 'при переподключении тоже нельзя фокусировать выход');
   assert.ok(host.G.paused);
   timers.forEach(fn => fn()); flush();
   assert.equal(guest.G.phase, 'fight');
@@ -201,6 +204,7 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   host.G.f[1].wins = 1; tick(130); host.G.end(host.G.f[1]); tick(420);
   guest.match.repick(); flush();
   assert.equal(guest.match.fighting, false);
+  assert.equal(guest.focus(), 'room-action');
   assert.equal(host.screen(), 'room');
   assert.equal(guest.screen(), 'room');
 });

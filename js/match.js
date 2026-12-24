@@ -29,6 +29,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     }
     lastMask = mask;
   };
+  // При внезапной паузе пробел для прыжка не должен нажать «Выйти».
+  $('room-title').tabIndex = -1;
   function page(title, msg, section, label, action) {
     $('room-title').textContent = title;
     $('room-msg').textContent = msg;
@@ -40,7 +42,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     $('room-action').textContent = label || '';
     $('room-action').onclick = action || null;
     show('room');
-    const first = action ? 'room-action' : section === 'invite' ? 'copy' : section === 'room-start' ? 'create' : 'leave';
+    const first = action ? 'room-action' : section === 'invite' ? 'copy' : section === 'room-start' ? 'create' : 'room-title';
     $(first).focus({ preventScroll: true });
   }
   function home(reason) {
