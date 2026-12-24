@@ -89,7 +89,14 @@
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
-  const cupGo = () => { if (cup) openCup(); else openSelect('cup'); };
+  const cupGo = () => {
+    if (savedCup.changed()) cup = savedCup.load();
+    if (cup) openCup(); else openSelect('cup');
+  };
+  const newerCup = () => {
+    cupGo();
+    if (cup) $('cup-tip').textContent = 'Турнир изменился в другой вкладке. ' + $('cup-tip').textContent;
+  };
   $('b-again').onclick = go(() => online.active ? online.again() : onward ? onward() : begin(last)); $('b-pick').onclick = go(() => { if (online.active) return online.repick(); demo(); openSelect(mode); });
   // «?» — та же справка: из меню или прямо из боя, тогда бой ждёт
   const closeHelp = () => helpFrom ? show(helpFrom) : resume();
@@ -149,9 +156,19 @@
 
   // --- турнир: 16 бойцов (восемь и их двойники), 1/8 → 1/4 → полуфинал → финал ---
   const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], BOOST = [1, 1, 1.05, 1.15], PLACES = ['yard', 'market', 'station', 'yard'];
-  let cup = restoreCup(store.get('cup', null)), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
-  const saveCup = () => store.set('cup', cup), mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
-  const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [cupPairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
+  const savedCup = cupStorage(store);
+  let cup = savedCup.load(), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
+  const mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
+  const newCup = me => {
+    const n = [...Array(CHARS.length * 2).keys()];
+    for (let i = n.length - 1; i > 0; i--) {
+      const j = Math.random() * (i + 1) | 0;
+      [n[i], n[j]] = [n[j], n[i]];
+    }
+    const next = { me, diff, stage: 0, net: [cupPairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } };
+    if (!savedCup.save(next)) return newerCup();
+    cup = next; openCup();
+  };
   const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
   const focusStage = () => {
     if (cur !== 'cup') return;
@@ -169,7 +186,8 @@
     $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup'); focusStage();
   };
   const cupEnd = (won, a) => {
-    G.o.onDecided(won, a); // запасной путь для старого game.js из кеша
+    // В старом game.js результат впервые фиксируется здесь, в новом — при нокауте.
+    if (!G.o.onDecided(won, a)) { demo(); return newerCup(); }
     const tip = won ? '' : advice(a);
     demo();
     if (cup.champ === cup.me) return openChamp();
@@ -189,17 +207,18 @@
     for (const q of conf) { const y = (q[1] + t * q[2]) % 1 * H, X = q[0] * W + Math.sin(t * 2 + q[3]) * 16; c.save(); c.translate(X, y); c.rotate(t * 2 + q[3]); c.fillStyle = q[4]; c.fillRect(-5, -3, 10, 6 * Math.cos(t * 5 + q[3])); c.restore(); }
   };
   $('b-fight').onclick = go(() => {
+    if (savedCup.changed()) return newerCup();
     const m = mine(), foe = m[0] === cup.me ? m[1] : m[0], stage = STAGE[cup.stage];
     const onDecided = (won, a) => {
-      if (!scoreCup(cup, m, stage, won, a, G.f[1])) return;
-      saveCup();
-      const champ = cup.champ === cup.me;
-      if (champ) store.set('titles', store.get('titles', 0) + 1);
-      honor.fight(won, { champ });
+      if (savedCup.changed()) return false;
+      if (!scoreCup(cup, m, stage, won, a, G.f[1])) return true;
+      if (!savedCup.save(cup)) return false;
+      honor.fight(won, { champ: cup.champ === cup.me });
+      return true;
     };
     begin({ mode: 'cup', p1: cup.me, p2: foe, diff: CUP_LEVELS[cup.diff][cup.stage], stage, boost: BOOST[cup.stage], place: PLACES[cup.stage], onDecided });
   });
-  $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(() => openCup());
+  $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(cupGo);
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
   const league = leagueUI({ show, screen: () => cur, demo, begin, face });
@@ -385,4 +404,24 @@ function scoreCup(cup, match, stage, won, a, b) {
     else { cup.stage++; cup.net.push(cupPairs(winners)); }
   } while (cup.out && cup.champ === null);
   return true;
+}
+
+function cupStorage(store) {
+  const read = () => store.get('cup', null);
+  let snapshot;
+  const load = () => {
+    const saved = read();
+    snapshot = JSON.stringify(saved);
+    return restoreCup(saved);
+  };
+  const changed = () => JSON.stringify(read()) !== snapshot;
+  const save = cup => {
+    if (changed()) return false;
+    store.set('cup', cup);
+    if (cup.champ === cup.me) store.set('titles', store.get('titles', 0) + 1);
+    const next = JSON.stringify(cup);
+    if (JSON.stringify(read()) === next) snapshot = next;
+    return true;
+  };
+  return { load, changed, save };
 }
