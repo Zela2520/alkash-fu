@@ -90,7 +90,9 @@ test('Сетевой кадр не содержит циклических сс�
 // Два изолированных экземпляра игры и канал с сериализацией, без публичного сервиса.
 test('Вход по приглашению, ввод гостя, пауза, разрыв, восстановление, реванш и смена бойцов', () => {
   const pending = [], peers = new Map(), timers = [];
-  let channel, previousFrame;
+  // Обе вкладки живут по игровым часам, независимо от нагрузки на процесс тестов.
+  let channel, previousFrame, now = 0;
+  const clock = { now: () => now };
   const flush = () => { while (pending.length) pending.shift()(); };
   class Peer extends EventEmitter {
     constructor(id) {
@@ -123,7 +125,7 @@ test('Вход по приглашению, ввод гостя, пауза, р�
     const getElementById = id => elements[id] ||= { focus() {}, getContext: () => ({ fillRect() {} }) };
     const { G, Keys, onlineMatch } = game({
       document: { getElementById, addEventListener() {} }, addEventListener() {}, Touch:{ reset() {} },
-      location: { protocol:'https:', href:'https://example.org/', hash }, Peer, URL, performance,
+      location: { protocol:'https:', href:'https://example.org/', hash }, Peer, URL, performance: clock, Date: clock,
       setInterval(fn) { timers.push(fn); }, clearInterval() {},
       qrcode: () => ({ addData() {}, make() {}, getModuleCount: () => 0 })
     });
@@ -149,7 +151,12 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   const guest = browser(new URL(link).hash);
   assert.equal(guest.elements.choice0.textContent, host.G.f[0].ch.name);
   guest.match.pick(6); flush();
-  const tick = n => { while (n--) { guest.match.step(DT); flush(); host.match.step(DT); flush(); } };
+  const tick = n => {
+    while (n--) {
+      now += DT * 1000;
+      guest.match.step(DT); flush(); host.match.step(DT); flush();
+    }
+  };
   assert.equal(guest.G.local, 1);
   tick(130);
   const stale = JSON.parse(previousFrame);
@@ -161,7 +168,10 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   assert.ok(host.G.inputAck > 0);
   assert.equal(guest.G.netView.input.seq,host.G.inputAck);
   assert.equal(guest.G.netView.input.confirmed,true);
+  now += 350; tick(2);
+  assert.equal(guest.G.netView.input, null, 'долгий перерыв между снимками сбрасывает прогноз');
   guest.Keys.clear(); guest.Keys.add('KeyK'); tick(35);
+  assert.equal(guest.G.netView.input.confirmed, true, 'после перерыва ввод снова подтверждается');
   assert.ok(host.G.f[0].hp < host.G.f[0].ch.hp);
   guest.match.pause(true); flush();
   const time = host.G.time;
