@@ -402,3 +402,32 @@ test('После технического поражения проснувша�
   assert.equal(bout.live, false);
   assert.match(a.errors[0], /зрителем/);
 });
+
+test('Вставленная ссылка показывает роль до входа, короткий код сохраняет ручной выбор', () => {
+  const elements = {};
+  const get = id => elements[id] ??= { setAttribute() {}, querySelectorAll: () => [], querySelector: () => ({}) };
+  const doc = { getElementById:get, addEventListener() {} };
+  const code = ['online','league'].map(file => fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
+  const ui = new Function('document','addEventListener','human','SOLO','CHARS','BUFFS',code + '\nreturn leagueUI;')(
+    doc, () => {}, () => {}, {}, chars, {});
+  ui({ screen:() => 'league-setup', face:() => '' });
+  get('lg-enter').onclick();
+  const field = get('lg-code'), observe = get('lg-observe');
+  const paste = value => { field.value = value; field.oninput?.(); };
+  get('lg-name').value = 'Боец';
+  paste('https://example.org/#watch=abcde-23456');
+  assert.equal(get('lg-submit').textContent, 'Смотреть');
+  assert.equal(observe.checked, true);
+  assert.equal(get('lg-profile').hidden, true);
+  assert.equal(field.value, 'ABCDE23456');
+  assert.doesNotMatch(get('lg-note').textContent, /Боец/);
+  paste('https://example.org/#cup=ABCDE23456');
+  assert.equal(get('lg-submit').textContent, 'Войти в турнир');
+  assert.equal(observe.checked, false);
+  assert.equal(get('lg-profile').hidden, false);
+  assert.equal(get('lg-name').value, 'Боец');
+  observe.checked = true; observe.onchange();
+  paste('ABCDE23456');
+  paste('#cup=123');
+  assert.equal(observe.checked, true);
+});
