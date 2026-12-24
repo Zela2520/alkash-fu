@@ -352,3 +352,53 @@ test('Обычное молчание канала при работающей �
   host.tick();
   assert.equal(member.c, null);
 });
+
+test('Сон во время восстановления связи даёт ещё одну попытку занять своё место', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [player,other] = start(bout);
+  const seat = player.state.me, token = player.profile.token;
+  for (let n=0; n<2; n++) {
+    player.control.close(); flush();
+    assert.ok(other.state.tree.players[seat].away);
+    const now = Date.now();
+    player.deadline = now - 1;
+    player.lastTick = now - 45000;
+    player.tick(now); flush();
+    assert.deepEqual(player.errors, []);
+    assert.equal(player.state.me, seat);
+    assert.equal(host.links.get(token).id, seat);
+    assert.equal(player.deadline, 0);
+    assert.equal(other.state.tree.players[seat].away, false);
+    assert.equal(bout.live, true);
+  }
+});
+
+test('Если связь не вернулась, повторные пробуждения не оставляют экран ожидания навсегда', () => {
+  const { clients:[a,b], flush } = network(4);
+  const now = Date.now();
+  a.control.close(); b.control.close(); flush();
+  a.peer.open = false;
+  a.deadline = b.deadline = now - 1;
+  a.lastTick = now - 42000;
+  b.lastTick = now - 1000;
+  a.tick(now); b.tick(now);
+  assert.deepEqual(a.errors, []);
+  assert.match(b.errors[0], /Не удалось/);
+  assert.ok(a.deadline > now && a.deadline <= now + 30000);
+  a.tick(now + 31000);
+  assert.match(a.errors[0], /Не удалось/);
+});
+
+test('После технического поражения проснувшаяся вкладка не возвращает выбывшего в сетку', () => {
+  const { host, start, flush } = network(4);
+  const bout = host.tree.match(0), [a,b] = start(bout);
+  a.control.close(); flush();
+  const now = Date.now();
+  host.links.get(a.profile.token).until = now - 1;
+  host.tick(now); flush();
+  a.lastTick = now - 45000; a.deadline = now - 1;
+  a.tick(now); flush();
+  assert.equal(bout.winner, b.state.me);
+  assert.equal(bout.live, false);
+  assert.match(a.errors[0], /зрителем/);
+});
