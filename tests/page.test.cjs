@@ -48,3 +48,28 @@ test('У каждого экрана есть имя для программ ч�
   for (const [, id, body] of screens) assert.match(body, /<h[12][\s>]|^ aria-label="[^"]+"/, id);
   assert.match(html, /<h2 id="sel-t" aria-live="polite">/);
 });
+
+test('Удержание Escape не закрывает комнату после выбора и не снимает паузу', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+  const handlers = ui.slice(ui.indexOf("addEventListener('keydown'"), ui.indexOf("addEventListener('keyup'"));
+  const app = {
+    cur: 'select', document: { activeElement: {} }, $: () => ({ hidden:true }), league: {},
+    addEventListener(type, handler) { app.keydown = handler; },
+    back() { app.cur = 'room'; }, online: { leave() { app.cur = 'menu'; } },
+    pause() { app.cur = 'pause'; }, resume() { app.cur = null; }
+  };
+  vm.runInNewContext(handlers, app);
+  const esc = repeat => app.keydown({ code:'Escape', repeat, target:{}, preventDefault() {} });
+  esc(false); esc(true);
+  assert.equal(app.cur, 'room');
+  esc(false);
+  assert.equal(app.cur, 'menu');
+  app.cur = 'room'; app.online.fighting = true;
+  esc(false);
+  assert.equal(app.cur, 'room', 'пауза соперника или переподключение');
+  app.cur = null;
+  esc(false); esc(true);
+  assert.equal(app.cur, 'pause');
+  esc(false);
+  assert.equal(app.cur, null);
+});

@@ -232,14 +232,24 @@
   // --- клавиатура ---
   addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || $('lg-dialog').open) return;
+    if (e.code === 'Escape' && e.repeat) return;
     if (e.target === $('net-toggle') && (e.code === 'Space' || e.code === 'Enter')) return;
     if (e.code === 'Escape' && !$('net-hud').hidden && !details.hidden) { expand(false); return; }
     if (e.code === 'Escape' && (league.active || cur === 'league-setup')) {
-      e.preventDefault(); if (!e.repeat) league.escape(); return;
+      e.preventDefault(); league.escape(); return;
     }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;
     if (cur) {
-      if (e.code === 'Escape') { if (cur === 'pause') resume(); else if (cur === 'help') closeHelp(); else if (cur === 'select') back(); else if (cur === 'room') online.leave(); else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu'); else if (cur === 'binds') show('settings'); return; }
+      if (e.code === 'Escape') {
+        if (cur === 'pause') resume();
+        else if (cur === 'help') closeHelp();
+        else if (cur === 'select') back();
+        // Экран комнаты также показывает чужую паузу и восстановление связи.
+        else if (cur === 'room' && !online.fighting) online.leave();
+        else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu');
+        else if (cur === 'binds') show('settings');
+        return;
+      }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       if (dir && cur === 'help') { $('help').scrollTop += dir * 140; e.preventDefault(); return; }

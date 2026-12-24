@@ -177,10 +177,13 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   const time = host.G.time;
   tick(10); assert.equal(host.G.time, time);
   assert.equal(guest.screen(), 'pause');
+  assert.equal(host.screen(), 'room');
+  assert.equal(host.match.fighting, true);
   assert.equal(guest.G.netView.input,null);
   guest.match.pause(false); flush(); tick(10);
   const hp = host.G.f[0].hp;
   channel.close();
+  assert.equal(guest.match.fighting, true);
   assert.ok(host.G.paused);
   timers.forEach(fn => fn()); flush();
   assert.equal(guest.G.phase, 'fight');
@@ -197,6 +200,7 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   assert.equal(host.G.f[1].wins, 0);
   host.G.f[1].wins = 1; tick(130); host.G.end(host.G.f[1]); tick(420);
   guest.match.repick(); flush();
+  assert.equal(guest.match.fighting, false);
   assert.equal(host.screen(), 'room');
   assert.equal(guest.screen(), 'room');
 });
