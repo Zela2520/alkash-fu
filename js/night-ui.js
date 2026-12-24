@@ -1,7 +1,7 @@
 // Экран «Ночи на районе»: закуска на выбор, продолжение и итог.
 'use strict';
 
-function nightUI({ advice, show, begin, demo, face, select }) {
+function nightUI({ advice, show, begin, demo, face, select, onResult }) {
   const $ = i => document.getElementById(i);
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'победа' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'победы' : 'побед';
   const read = () => Night.restore(store.get('night', null));
@@ -86,6 +86,7 @@ function nightUI({ advice, show, begin, demo, face, select }) {
     outcome = { finished: run, record: remember() };
     if (!won) run = null;
     save();
+    onResult?.(won);
   };
   const ended = (won, a) => {
     if (!outcome) decide(won, a); // в кеше ещё может быть прежний game.js

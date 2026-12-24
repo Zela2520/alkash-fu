@@ -15,7 +15,7 @@ function setup() {
     document: { createElement: node, getElementById: get },
     localStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) } });
   const { nightUI, Night, store, G } = vm.runInContext(code + ';({ nightUI, Night, store, G })', ctx);
-  const load = () => nightUI({ show() {}, demo() {}, advice() {}, face: i => i, select() {}, begin: f => fights.push(f) });
+  const load = onResult => nightUI({ onResult, show() {}, demo() {}, advice() {}, face: i => i, select() {}, begin: f => fights.push(f) });
   const click = label => {
     const b = get('night-nav').buttons.find(b => b.textContent.startsWith(label));
     assert.ok(b, label); b.onclick();
@@ -217,4 +217,32 @@ test('Пока идёт повтор, выбор закуски в соседн�
   assert.equal(get('night-t').textContent, 'Бой 2');
   assert.match(get('night-p').textContent, /другой вкладке/);
   assert.deepEqual(store.get('night'), saved);
+});
+
+test('Пятая и десятая победы отмечаются на доске при нокауте ровно один раз', () => {
+  for (const no of [5,10]) {
+    const { load, store, Night, G, fights, click } = setup();
+    store.set('night', { ...Night.fresh(0), wins:no - 1, sold:no - 1 });
+    const results = [];
+    const ui = load(won => results.push([won, G.o.no, G.o.boss, store.get('night').wins]));
+    ui.open(); click('В бой');
+    G.start(fights[0]); G.phase = 'fight';
+    G.end(G.f[0]);
+    assert.deepEqual(results, [[true, no, true, no]]);
+    ui.ended(true, G.f[0]);
+    assert.equal(results.length, 1);
+  }
+});
+
+test('Отменённый из-за другой вкладки итог и ничья не выдают награду за участкового', () => {
+  const { load, store, Night, G, fights, click } = setup();
+  store.set('night', { ...Night.fresh(0), wins:4 });
+  const results = [];
+  const ui = load(won => results.push(won));
+  ui.open(); click('В бой'); G.start(fights[0]); G.phase = 'fight';
+  G.end(null);
+  assert.deepEqual(results, []);
+  store.set('night', Night.fresh(2));
+  G.nextRound(); G.phase = 'fight'; G.end(G.f[0]); ui.ended(true, G.f[0]);
+  assert.deepEqual(results, []);
 });

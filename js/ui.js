@@ -134,7 +134,7 @@
   };
   for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, fullLabel); fullLabel();
   matchMedia('(orientation: portrait)').addEventListener('change', e => { Touch.reset(); if (Touch.on && e.matches) pause(); });
-  G.onEnd = w => { if (G.o.mode === 'night') honor.fight(w === G.f[0]); if (G.o.mode !== 'online') results(w); };
+  G.onEnd = w => { if (G.o.mode !== 'online') results(w); };
   const keyName = k => `«${Pads.on ? Pads.NAMES[k] : Touch.on ? Touch.NAMES[k] || 'стик вверх' : Binds.label(k)}»`, advice = f => Advice.text(f.took, keyName);
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
@@ -227,7 +227,7 @@
   const league = leagueUI({ show, screen: () => cur, demo, begin, face });
   const honor = honorUI({ show });
   $('b-honor').onclick = go(honor.open); $('honor-back').onclick = go(() => show('menu'));
-  const night = nightUI({ advice, show, begin, demo, face, select: openSelect });
+  const night = nightUI({ advice, show, begin, demo, face, select: openSelect, onResult: honor.fight });
   $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
   addEventListener('keydown', e => {
