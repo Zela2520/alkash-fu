@@ -25,3 +25,11 @@ test('Сменил бойца или бьёшь двойника: счёт че�
   const t = W.win([], 'a', 'a', IDS); assert.deepEqual([t.done, t.next], [0, 'b'], 'двойник не в счёт');
   for (const bad of [null, 5, 'x', {}, ['?', 7]]) assert.equal(W.win(bad, 'a', 'b', IDS).done, 1);
 });
+
+test('Лестница: соперники крепчают понемногу, но не доходят до следующей сложности', () => {
+  const W = load(), steps = [0, 1, 2, 3, 4, 5, 6].map(n => W.climb(0, n, 7));
+  assert.equal(steps[0], 0, 'первый бой без надбавки'); assert.equal(steps[6], W.TOP);
+  steps.reduce((a, b) => { assert.ok(b > a && b - a <= .15, `${a} → ${b}`); return b; });
+  assert.ok(W.TOP < 1); assert.equal(W.climb(2, 6, 7), 2, 'выше «Чемпиона» некуда'); assert.equal(W.climb(1, 6, 7), 1 + W.TOP);
+  assert.ok(W.ease(.5, 0) < .5, 'проиграл — реванш чуть легче'); assert.equal(W.ease(.1, 0), 0); assert.equal(W.ease(1.1, 1), 1, 'но не ниже выбранной сложности');
+});

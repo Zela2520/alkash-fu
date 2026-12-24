@@ -2,6 +2,10 @@
 'use strict';
 
 const Walk = {
+  TOP: .6,
+  // уровень следующего боя: от выбранной сложности (0–2) понемногу вверх
+  climb: (diff, done, of) => Math.min(2, diff + Walk.TOP * done / (of - 1)),
+  ease: (level, diff) => Math.max(diff, level - .2),
   // saved — id побитых раньше; двойник и сам боец в счёт не идут
   win(saved, me, foe, ids) {
     const others = ids.filter(i => i !== me), all = [...(Array.isArray(saved) ? saved : []), ...(foe === me ? [] : [foe])], beaten = ids.filter(i => all.includes(i));

@@ -128,10 +128,10 @@
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
   const walkOn = (me, foe) => {
-    const ids = CHARS.map(c => c.id), step = Walk.win(store.get('beaten', null), me, foe, ids), i = ids.indexOf(step.next); store.set('beaten', step.beaten);
-    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
+    const ids = CHARS.map(c => c.id), step = Walk.win(store.get('beaten', null), me, foe, ids), i = ids.indexOf(step.next), level = Walk.climb(last.diff, step.done, step.of); store.set('beaten', step.beaten); last.level ??= last.diff;
+    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше${level > last.level ? ' крепче' : ''} — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
     $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
-    onward = step.next ? () => begin({ ...last, p2: i, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
+    onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
   };
   const results = w => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a, b); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
@@ -139,8 +139,8 @@
     const solo = G.o.mode === 'solo', next = solo ? Rematch.after(Rematch.restore(store.get('streak', null)), G.o.diff, w === a) : null, level = next && Rematch.level(next);
     if (solo) store.set('streak', next);
     onward = null; if (G.o.mode !== 'online') $('b-again').textContent = 'Реванш';
-    if (solo && w === a) walkOn(a.ch.id, b.ch.id);
-    $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff }); }); }
+    if (solo && w === a) walkOn(a.ch.id, b.ch.id); else if (solo && last.level) last = { ...last, level: Walk.ease(last.level, last.diff) };
+    $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff, level: diff }); }); }
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
     $('sum').innerHTML = r('', f => f.ch.name + (G.o.mode === 'online' && f.side === G.local ? ' (ты)' : '')) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
