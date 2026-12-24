@@ -5,6 +5,8 @@ const Basics = {
   STEPS: { move: ['ходить', 'l', 'r'], L: ['бить', 'L'], H: ['сильно', 'H'], B: ['блок', 'B'], D: ['уворот', 'D'] },
   // каждое показывается один раз
   NOTES: {
+    far: ['Удары не достают: подойди ближе', (f, n) => n.far >= 3],
+    beaten: ['Пропускаешь удар за ударом. Держи {B} — урона почти не будет', (f, n) => n.hurt >= 4],
     tired: ['Силы кончились — это жёлтая полоска. Отойди, и они вернутся', f => f.stam < 12],
     sick: ['Попалась моча: ходишь медленнее и теряешь здоровье. Рассол вылечит', f => f.sick > 0],
     risk: ['Частишь: в следующей бутылке может быть моча. Подожди немного', f => f.risk > 0],
@@ -16,12 +18,22 @@ const Basics = {
   advise(ids, picks) { return ids.indexOf(this.FIRST.slice(picks.length).concat(this.FIRST).find(id => !picks.includes(ids.indexOf(id)))); },
   SHOW: 4.5, done: [], told: [], note: '', timer: 0,
   // true — рассказали новое, пора сохранить
-  explain(f, dt) {
+  explain(f, dt, foe, key = k => k) {
+    this.watch(f, foe);
     if (this.note) { if ((this.timer -= dt) <= 0) this.note = ''; return false; }
-    const id = Object.keys(this.NOTES).find(k => !this.told.includes(k) && this.NOTES[k][1](f)); if (!id) return false;
-    this.told.push(id); this.note = this.NOTES[id][0]; this.timer = this.SHOW; return true;
+    const id = Object.keys(this.NOTES).find(k => !this.told.includes(k) && this.NOTES[k][1](f, this.seen)); if (!id) return false;
+    this.told.push(id); this.note = this.NOTES[id][0].replace(/\{(\w)\}/, (_, k) => key(k)); this.timer = this.SHOW; return true;
+  },
+  // подряд: промахи издалека и пропущенные удары
+  fresh() { this.seen = { far: 0, hurt: 0, mv: null, t: 0, did: false, hurtT: 0 }; },
+  watch(f, foe) {
+    const n = this.seen, over = n.mv && (f.mv !== n.mv || f.t < n.t);
+    if (over && n.mv.hit[0] < 9) { if (n.did) n.far = n.hurt = 0; else if (foe && Math.abs(foe.x - f.x) > 170) n.far++; }
+    if (f.hurtT > n.hurtT) n.hurt++; if (f.st === 'block') n.hurt = 0;
+    n.mv = f.mv; n.t = f.t; n.did = f.did; n.hurtT = f.hurtT;
   },
   restore(saved, veteran, told = this.told) {
+    this.fresh();
     const notes = Object.keys(this.NOTES); this.told = veteran ? notes : Array.isArray(told) ? notes.filter(n => told.includes(n)) : []; this.note = '';
     const all = Object.keys(this.STEPS); this.done = veteran ? all : Array.isArray(saved) ? all.filter(s => saved.includes(s)) : [];
   },
