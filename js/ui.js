@@ -88,7 +88,7 @@
   $('settings-back').onclick = go(() => show('menu'));
   $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => cupGo()); $('b-duo').onclick = go(() => openSelect('duo'));
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
-  $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.lobby() : show('menu');
+  $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.back() : show('menu');
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
