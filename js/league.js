@@ -102,8 +102,10 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (net) return;
     if (location.protocol === 'file:') return setup(joining, 'Для турнира открой игру через HTTPS или localhost.');
     const raw = code.value.trim();
-    const id = joining ? PeerRoom.code(raw.split(/#(?:cup|watch)=/).pop()) : '';
-    if (joining && !id) return setup(true, 'Проверь код. В нём 10 латинских букв и цифр.');
+    const id = joining ? PeerRoom.code(raw, 'cup') : '';
+    if (joining && !id) return setup(true, PeerRoom.code(raw)
+      ? 'Это ссылка на бой один на один. Вставь её в разделе «Играть онлайн».'
+      : 'Проверь код. В нём 10 латинских букв и цифр.');
     if (joining && raw.includes('#watch=')) observe.checked = true;
     if (!observe.checked) store.set('nickname', name.value.trim());
     Snd.init();
@@ -118,9 +120,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
   }
   $('lg-form').onsubmit = e => { e.preventDefault(); connect(); };
   function joinLink() {
-    const m = location.hash.match(/^#(cup|watch)=(.*)$/);
+    const m = location.hash.match(/^#(cup|watch)=/);
     if (!m || net || !(['menu','league-setup'].includes(screen()) || (screen() === 'room' && !$('room-start').hidden))) return;
-    code.value = m[2]; name.value = store.get('nickname','');
+    code.value = PeerRoom.code(location.hash, 'cup') || location.hash; name.value = store.get('nickname','');
     observe.checked = m[1] === 'watch';
     setup(true);
     if (observe.checked) connect();
