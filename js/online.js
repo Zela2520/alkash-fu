@@ -202,7 +202,11 @@ class PeerRoom {
     });
     peer.on('error', e => {
       if (this.closed || this.peer !== peer || this.connected) return;
-      if (e.type === 'peer-unavailable' && !this.ever) return this.fail('Двор не найден. Проверь код и попроси друга оставить комнату открытой.');
+      if (e.type === 'peer-unavailable') {
+        if (!this.ever) return this.fail('Двор не найден. Проверь код и попроси друга оставить комнату открытой.');
+        // PeerJS может сообщить об отказе без события close. Повторяем вход по таймеру.
+        if (!this.host && this.channel && !this.channel.open) this.lost();
+      }
       if (e.type === 'unavailable-id') return this.fail('Этот код уже занят. Создай комнату ещё раз.');
       if (peer.destroyed && !this.ever && !this.waitingForGuest) this.fail('Не удалось связаться с PeerJS. Проверь интернет и попробуй снова.');
     });
@@ -290,7 +294,8 @@ class PeerRoom {
       const idle = LinkQuality.idleMs?.(this.channel, this.last, now, slept) ?? now - this.last;
       if (idle > 6500) this.lost();
       else this.send(this.channel.quality.ping());
-    } else if (this.channel && now - this.attempt > 8500) this.lost();
+    } else if (this.channel && (now - this.attempt > 8500 ||
+        (!this.host && this.ever && LinkQuality.unanswered(this.channel, now - this.attempt)))) this.lost();
     else if (!this.host && !this.channel) this.connect();
     if (this.peer?.destroyed && !this.connected) this.open();
     else if (this.peer?.disconnected && !this.peer.destroyed) {

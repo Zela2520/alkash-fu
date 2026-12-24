@@ -1,6 +1,11 @@
 // Метрики одного соединения PeerJS. Не смешиваем каналы противника и зрителей.
 'use strict';
 class LinkQuality {
+  // При повторном входе хозяин может ещё восстанавливать свой адрес.
+  // После ответа WebRTC даём обычное время на согласование маршрута.
+  static unanswered(channel, elapsed) {
+    return elapsed >= 2500 && !channel.open && channel.peerConnection?.remoteDescription === null;
+  }
   // При пробуждении таймер может опередить очередь пакетов. Открытому каналу
   // даём один интервал на ответ, повторный сон без ответа его не продлевает.
   static idleMs(channel, last, now, woke) {
