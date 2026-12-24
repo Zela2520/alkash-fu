@@ -263,7 +263,8 @@
       }
       if (e.target.tagName === 'INPUT') return;
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
-      if (dir && cur === 'room' && online.fighting && !Pads.on) { e.preventDefault(); return; }
+      const forcedPause = (cur === 'room' && online.fighting) || (cur === 'league-hold' && $('lg-resume').hidden);
+      if (dir && forcedPause && !Pads.on) { e.preventDefault(); return; }
       if (dir && cur === 'help') { $('help').scrollTop += dir * 140; e.preventDefault(); return; }
       if (dir) {
         const b = [...$(cur).querySelectorAll('button')].filter(x => x.offsetParent && !x.disabled);

@@ -214,3 +214,58 @@ test('Диагностика поясняет, почему при потеря�
   assert.match($('net-tip').textContent, /надёжн/);
   assert.equal($('net-loss').textContent, '100%');
 });
+
+test('Пауза соперника и обрыв в турнире не подставляют под пробел сдачу или выход', () => {
+  const elements = {};
+  let cur, focused, hooks;
+  const get = id => elements[id] ||= {
+    value:'', querySelectorAll:() => [], focus() { focused = id; }
+  };
+  const doc = { getElementById:get, addEventListener() {}, body:{classList:{add() {}}} };
+  const bout = {id:0, pair:[0,1], live:true, paused:[false,false]};
+  const state = {me:0, tree:{players:[{},{}], rounds:[[bout]]}};
+  const noop = () => {};
+  const app = {
+    document:doc, addEventListener:noop, location:{protocol:'https:'}, human:noop, SOLO:{},
+    Snd:{init:noop}, store:{set:noop}, G:{}, Touch:{reset:noop}, Keys:{clear:noop},
+    Bracket:{title:noop,hostSide:()=>0}, protectOnlineGame:noop,
+    LeagueNet:class {
+      constructor(profile, handlers) { hooks = handlers; this.myMatch = bout; }
+      open() {}
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(root,'js/league.js'),'utf8'), app);
+  app.leagueUI({ screen:()=>cur, begin:noop, show(id) {
+    cur = id;
+    if (cur === 'league-hold') get(get('lg-resume').hidden ? 'lg-stop' : 'lg-resume').focus();
+  }});
+  get('lg-form').onsubmit({ preventDefault:noop });
+  hooks.state(state);
+  bout.paused[1] = true; hooks.state(state);
+  assert.equal(focused, 'lg-hold-title');
+  assert.equal(get(focused).tabIndex, -1);
+  get('lg-stop').focus();
+  hooks.state(state);
+  assert.equal(focused, 'lg-stop', 'вход зрителя не мешает навигации по Tab');
+  hooks.wait('Связь потеряна');
+  assert.equal(focused, 'lg-hold-title');
+  bout.paused = [true,false]; hooks.state(state);
+  assert.equal(focused, 'lg-resume', 'свою паузу можно снять с клавиатуры');
+  hooks.wait('Связь потеряна');
+  assert.equal(focused, 'lg-hold-title');
+});
+
+test('При чужой паузе в турнире движение с клавиатуры не выбирает сдачу', () => {
+  const app = keyboard();
+  let selected = false, hidden = true;
+  const stop = { offsetParent:true, focus() { selected = true; } };
+  app.cur = 'league-hold';
+  app.$ = () => ({ hidden, querySelectorAll: () => [stop] });
+  app.Pads = { on:false }; app.Snd = { play() {} };
+  const key = () => app.keydown({ code:'KeyD', target:{}, preventDefault() {} });
+  key(); assert.equal(selected, false);
+  app.Pads.on = true;
+  key(); assert.equal(selected, true);
+  selected = hidden = app.Pads.on = false;
+  key(); assert.equal(selected, true, 'на своей паузе навигация доступна');
+});
