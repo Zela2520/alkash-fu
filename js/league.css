@@ -45,7 +45,7 @@
 .lg-seat b,.lg-player span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lg-seat small{margin:0;font-size:13px}
 .lg-seat.me,.lg-match.me{border-color:var(--gold)}
-#lg-tree{display:flex;position:relative;gap:22px;overflow:auto;min-height:180px;padding:0 4px 18px;scrollbar-color:#b06476 #281726;overscroll-behavior:contain}
+#lg-tree{display:flex;scroll-padding:36px 4px 0;position:relative;gap:22px;overflow:auto;min-height:180px;padding:0 4px 18px;scrollbar-color:#b06476 #281726;overscroll-behavior:contain}
 .lg-round{flex:1 0 202px;display:flex;flex-direction:column;height:max-content;min-height:100%}
 .lg-round h3{position:sticky;top:0;z-index:1;background:#251526;text-align:center;padding:7px;font-size:15px;color:var(--gold);border-radius:5px}
 .lg-cell{display:grid;align-items:center;position:relative;height:calc(132px * var(--span))}
