@@ -5,6 +5,7 @@
   // новичок: ещё ни одного законченного боя с ботом, турнира и «Ночи»
   const fresh = () => !['streak', 'cup', 'night', 'nightBest', 'titles'].some(k => store.get(k, null));
   let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : store.get('streak', null)?.level ?? 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
+  if (!Number.isInteger(diff) || diff < 0 || diff >= CUP_LEVELS.length) diff = 1;
   const show = id => { const from = cur; if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') greet(); $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
@@ -148,21 +149,19 @@
 
   // --- турнир: 16 бойцов (восемь и их двойники), 1/8 → 1/4 → полуфинал → финал ---
   const STAGE = ['1/8 финала', '1/4 финала', 'Полуфинал', 'Финал'], BOOST = [1, 1, 1.05, 1.15], PLACES = ['yard', 'market', 'station', 'yard'];
-  let cup = store.get('cup', null), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
-  if (cup && !(cup.net && cup.net[0] && cup.net[0].length === 8)) cup = null;
-  const saveCup = () => store.set('cup', cup), winner = m => m[2] > m[3] ? m[0] : m[1], mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
-  const pairs = a => { const r = []; for (let i = 0; i < a.length; i += 2) r.push([a[i], a[i + 1], 0, 0]); return r; };
-  const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [pairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
+  let cup = restoreCup(store.get('cup', null)), faces = null; // cup: me, diff, stage, net[этап] = [[a, b, счётA, счётB]…], out, champ
+  const saveCup = () => store.set('cup', cup), mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
+  const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [cupPairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
   const rest = () => {
     for (const m of cup.net[cup.stage]) if (m[2] + m[3] === 0) [m[2], m[3]] = Bracket.autoScore();
   };
-  const advance = () => { rest(); const w = cup.net[cup.stage].map(winner); if (w.length === 1) cup.champ = w[0]; else { cup.stage++; cup.net.push(pairs(w)); } };
+  const advance = () => { rest(); const w = cup.net[cup.stage].map(cupWinner); if (w.length === 1) cup.champ = w[0]; else { cup.stage++; cup.net.push(cupPairs(w)); } };
   const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
   const openCup = () => {
     const over = cup.out || cup.champ !== null, m = over ? null : mine(), foe = m && (m[0] === cup.me ? m[1] : m[0]);
     $('cup-t').textContent = cup.champ === cup.me ? 'Турнир выигран!' : cup.out ? `Вылет: ${cup.outAt}. Чемпион — ${who(cup.champ).name}` : `${STAGE[cup.stage]}: против тебя ${who(foe).name}`;
     $('cup-tip').textContent = over ? '' : habit(who(foe));
-    $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && winner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
+    $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && cupWinner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
     $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup');
   };
   const cupEnd = (won, a, b) => {
@@ -309,4 +308,49 @@
     if (cur === 'select') drawCards(now / 1000); if (cur === 'champ') drawParty(now / 1000);
   };
   requestAnimationFrame(loop);
+}
+
+function cupWinner(m) { return m[2] > m[3] ? m[0] : m[1]; }
+function cupPairs(ids) {
+  return Array.from({ length: ids.length / 2 }, (_, i) => [ids[2*i], ids[2*i+1], 0, 0]);
+}
+
+function restoreCup(cup) {
+  if (!cup || !Array.isArray(cup.net)) return null;
+  const { me, stage, diff, champ, out } = cup, size = CHARS.length * 2;
+  if (!Number.isInteger(me) || me < 0 || me >= CHARS.length) return null;
+  if (!Number.isInteger(stage) || stage < 0 || stage >= Math.log2(size) || cup.net.length > stage + 1) return null;
+  if (!Number.isInteger(diff) || diff < 0 || diff >= CUP_LEVELS.length) return null;
+  const net = [], done = champ !== null;
+  let players;
+  for (let i = 0; i <= stage; i++) {
+    const active = !done && i === stage, n = size >> (i + 1);
+    // В текущем этапе ещё нет результатов. Пропущенные пары известны по предыдущему этапу.
+    const expected = players && cupPairs(players), round = cup.net[i] ?? (active && expected);
+    if (!Array.isArray(round) || round.length !== n) return null;
+    const matches = [];
+    for (let j = 0; j < n; j++) {
+      const match = round[j] ?? (active && expected?.[j]);
+      if (!Array.isArray(match) || match.length !== 4) return null;
+      const [a, b, x, y] = match;
+      if (expected && (expected[j][0] !== a || expected[j][1] !== b)) return null;
+      if (![x, y].every(v => Number.isInteger(v) && v >= 0 && v <= 2)) return null;
+      const decided = Math.max(x, y) === 2 && x !== y;
+      if (active ? x + y !== 0 : !decided) return null;
+      matches.push(match);
+    }
+    const ids = matches.flatMap(m => m.slice(0, 2));
+    if (!i && (new Set(ids).size !== size || ids.some(id => !Number.isInteger(id) || id < 0 || id >= size))) return null;
+    if (active && !ids.includes(me)) return null;
+    net.push(matches);
+    if (!active) players = matches.map(cupWinner);
+  }
+  if (done && (players.length !== 1 || players[0] !== champ)) return null;
+  if (out !== (done && champ !== me)) return null;
+  const stats = {};
+  for (const key of ['hits', 'drunk', 'broke']) {
+    const value = cup.stats?.[key];
+    stats[key] = Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  }
+  return { ...cup, net, stats };
 }
