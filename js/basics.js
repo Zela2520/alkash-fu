@@ -37,6 +37,17 @@ const Basics = {
     const notes = Object.keys(this.NOTES); this.told = veteran ? notes : Array.isArray(told) ? notes.filter(n => told.includes(n)) : []; this.note = '';
     const all = Object.keys(this.STEPS); this.done = veteran ? all : Array.isArray(saved) ? all.filter(s => saved.includes(s)) : [];
   },
+  // Объединяем только растущие списки. Текущая подсказка и серия ударов остаются в этой вкладке.
+  sync(store) {
+    const merge = (key, local, all) => {
+      const raw = store.get(key, null), saved = Array.isArray(raw) ? raw : [];
+      const next = Object.keys(all).filter(id => local.includes(id) || saved.includes(id));
+      if (next.some(id => !saved.includes(id))) store.set(key, next);
+      return next;
+    };
+    this.done = merge('basics', this.done, this.STEPS);
+    this.told = merge('told', this.told, this.NOTES);
+  },
   get left() { return Object.keys(this.STEPS).filter(s => !this.done.includes(s)); },
   // true — появилось новое, пора сохранить
   see(cur) { const fresh = this.left.filter(s => this.STEPS[s].slice(1).some(k => cur[k])); this.done.push(...fresh); return fresh.length > 0; },

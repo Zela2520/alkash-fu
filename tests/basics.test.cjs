@@ -71,3 +71,42 @@ test('Пропускает удар за ударом — подсказка п�
   for (let i = 0; i < 3; i++) hurt(B); swing(B, 60, true); for (let i = 0; i < 3; i++) hurt(B); B.explain(body({ st: 'block' }), .1, { x: 60 }, key); for (let i = 0; i < 3; i++) hurt(B);
   assert.equal(B.note, ''); hurt(B); assert.match(B.note, /«B»/);
 });
+
+test('Две вкладки сохраняют разные приёмы и пояснения, не прерывая текущую подсказку', () => {
+  const a = load(), b = load(), saved = new Map(), writes = [];
+  const store = {
+    get: k => saved.get(k),
+    set(k, value) { writes.push(k); saved.set(k, [...value]); }
+  };
+  for (const tab of [a, b]) tab.restore(null, false, null);
+  seen(a, 'L');
+  a.explain(body({ stam: 0 }), .1);
+  a.sync(store);
+  seen(b, 'H');
+  b.explain(body({ sick: 1 }), .1);
+  b.sync(store);
+  assert.deepEqual(saved.get('basics'), ['L', 'H']);
+  assert.deepEqual(saved.get('told'), ['tired', 'sick']);
+  const { note, timer, seen: counters } = a;
+  a.sync(store);
+  assert.equal(a.note, note);
+  assert.equal(a.timer, timer);
+  assert.equal(a.seen, counters);
+  assert.equal(seen(a, 'H'), false);
+  assert.deepEqual([...a.told], ['tired', 'sick']);
+  assert.equal(writes.length, 4, 'получение обновления не вызывает повторную запись');
+  a.explain(body(), 6);
+  assert.equal(a.explain(body({ sick: 1 }), .1), false);
+});
+
+test('Пройденная тренировка не возвращает подсказки из старой вкладки и не затирает пояснения', () => {
+  const a = load(), saved = { basics: 'ошибка', told: ['?', 'sick', 'sick'] };
+  const store = { get: k => saved[k], set: (k, v) => { saved[k] = [...v]; } };
+  a.restore(Object.keys(a.STEPS), false, []);
+  a.sync(store);
+  assert.deepEqual(saved.basics, Object.keys(a.STEPS));
+  assert.deepEqual([...a.told], ['sick']);
+  saved.basics = ['L'];
+  a.sync(store);
+  assert.deepEqual(saved.basics, Object.keys(a.STEPS));
+});
