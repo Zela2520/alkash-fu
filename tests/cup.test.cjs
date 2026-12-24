@@ -101,3 +101,47 @@ test('Один решающий удар в финале даёт один ти�
   G.finish();
   assert.equal(saves(), 1);
 });
+
+function cupTabs(initial) {
+  const values = { cup:initial, titles:0 };
+  const storage = {
+    get: (key, fallback) => structuredClone(values[key] ?? fallback),
+    set: (key, value) => { values[key] = structuredClone(value); }
+  };
+  const create = new Function('CHARS', 'CUP_LEVELS', 'return cupStorage;\n' + source)(Array(8), Array(3));
+  return { values, storage, a:create(storage), b:create(storage) };
+}
+
+test('Две копии одного финала не приносят второй титул и не откатывают счёт', () => {
+  const { values, a, b } = cupTabs({ ...quarter(), stage:3, net:[pairs(8,1,true), pairs(4,2,true), pairs(2,4,true), pairs(1,8,false)] });
+  const first = a.load(), old = b.load();
+  for (const cup of [first,old]) { const game = match(cup); game.end(0); game.end(0); }
+  assert.ok(a.save(first));
+  assert.equal(a.changed(), false);
+  assert.equal(b.changed(), true);
+  assert.equal(b.save(old), false);
+  assert.equal(values.titles, 1);
+  assert.deepEqual(b.load(), first);
+});
+
+test('Старое поражение не закрывает турнир, продвинутый соседней вкладкой', () => {
+  const { values, a, b } = cupTabs(quarter());
+  const first = a.load(), old = b.load();
+  const won = match(first), lost = match(old);
+  won.end(0); won.end(0); a.save(first);
+  lost.end(1); lost.end(1);
+  assert.equal(b.save(old), false);
+  assert.equal(values.cup.stage, 2);
+  assert.equal(values.cup.out, false);
+  assert.equal(values.titles, 0);
+});
+
+test('Запрет сохранения не выдаётся за конфликт, а чужая новая сетка определяется', () => {
+  const { values, storage, a } = cupTabs(null);
+  assert.equal(a.load(), null);
+  storage.set = () => {};
+  assert.equal(a.save(quarter()), true);
+  assert.equal(a.changed(), false);
+  values.cup = quarter();
+  assert.equal(a.changed(), true);
+});
