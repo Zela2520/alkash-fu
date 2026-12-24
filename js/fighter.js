@@ -309,11 +309,28 @@ class Fighter {
 }
 
 /* ---------- клавиатура ---------- */
-const Keys = new Set();
+const Keys = new class extends Set {
+  // Клавишу могут отпустить до первого шага боя. Каждый боец забирает
+  // только свои нажатия, в том числе когда у действия несколько клавиш.
+  pending = new Set();
+  press(code) {
+    if (!this.has(code)) this.pending.add(code);
+    this.add(code);
+  }
+  active(codes) {
+    let pressed = false;
+    for (const code of codes) if (this.pending.delete(code) || this.has(code)) pressed = true;
+    return pressed;
+  }
+  clear() {
+    this.pending.clear();
+    super.clear();
+  }
+};
 const SOLO = { l: ['KeyA', 'ArrowLeft'], r: ['KeyD', 'ArrowRight'], u: ['KeyW', 'ArrowUp', 'Space'], d: ['KeyS', 'ArrowDown'], L: ['KeyJ'], H: ['KeyK'], D: ['KeyL'], B: ['ShiftLeft', 'ShiftRight'], E: ['KeyI'], Q: ['KeyU'] };
 const DUO1 = { l: ['KeyA'], r: ['KeyD'], u: ['KeyW', 'Space'], d: ['KeyS'], L: ['KeyJ'], H: ['KeyK'], D: ['KeyL'], B: ['ShiftLeft'], E: ['KeyI'], Q: ['KeyU'] };
 const DUO2 = { l: ['ArrowLeft'], r: ['ArrowRight'], u: ['ArrowUp'], d: ['ArrowDown'], L: ['BracketLeft', 'Numpad1'], H: ['BracketRight', 'Numpad2'], D: ['Backslash', 'Numpad3'], B: ['ShiftRight', 'Numpad0'], E: ['Quote', 'Numpad4'], Q: ['Enter', 'Numpad5'] };
-const human = map => () => { const o = {}; for (const k of KEYS) o[k] = map[k].some(x => Keys.has(x)); Keys.read && Keys.read(); return o; };
+const human = map => () => { const o = {}; for (const k of KEYS) o[k] = Keys.active(map[k]); Keys.read && Keys.read(); return o; };
 
 /* ---------- бот ---------- */
 const DIFF = [

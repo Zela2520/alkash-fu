@@ -273,7 +273,7 @@
     if (e.code === 'Escape') { pause(); return; }
     if (e.code === 'KeyM' && !e.repeat) mute();
     if (e.code === 'Enter' && !e.repeat && Training.active) { Training.skip(); e.preventDefault(); return; }
-    Keys.add(Binds.to(e.code)); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
+    Keys.press(Binds.to(e.code)); if (e.code !== 'Tab' && !/^F\d/.test(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => Keys.delete(Binds.to(e.code)));
   addEventListener('blur', () => { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); });

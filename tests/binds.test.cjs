@@ -34,3 +34,46 @@ test('Сохранение: своё восстанавливается, исп�
   Binds.restore(JSON.parse(JSON.stringify(a.map))); assert.equal(Binds.names('U'), '1');
   for (const bad of [null, 5, {}, { ...a.map, L: 'Escape' }, { ...a.map, L: 'Digit1' }, { ...a.map, L: undefined }]) { Binds.restore(bad); assert.deepEqual({ ...Binds.map }, { ...Binds.BASE }); }
 });
+
+function keyboardGame() {
+  const app = load(), events = {};
+  const ui = read('ui.js');
+  const handlers = ui.slice(ui.indexOf("addEventListener('keydown'"), ui.indexOf("addEventListener('blur'"));
+  vm.runInNewContext(handlers, {
+    ...app, cur:null, document:{activeElement:{}}, $:() => ({hidden:true}), Training:{active:false},
+    addEventListener(type, fn) { events[type] = fn; }
+  });
+  const down = (code, repeat = false) => events.keydown({ code, repeat, target:{}, preventDefault() {} });
+  const up = code => events.keyup({code});
+  return { ...app, down, up, tap(code) { down(code); up(code); } };
+}
+
+test('Два удара между кадрами читаются по одному разу, независимо от порядка опроса бойцов', () => {
+  for (const reverse of [false,true]) {
+    const { human, DUO1, DUO2, tap } = keyboardGame();
+    const fighters = [[human(DUO1),'L'], [human(DUO2),'H']];
+    if (reverse) fighters.reverse();
+    tap('KeyJ'); tap('BracketRight');
+    for (const [poll,key] of fighters) {
+      assert.equal(poll()[key], true, key);
+      assert.equal(poll()[key], false, 'после отпускания нет повторного удара');
+    }
+  }
+});
+
+test('Короткое нажатие учитывает раскладку, сброс и удержание клавиш', () => {
+  const { human, SOLO, Binds, Keys, tap, down, up } = keyboardGame();
+  const poll = human(SOLO);
+  Binds.set('L','KeyF');
+  tap('KeyJ'); assert.equal(poll().L, false);
+  tap('KeyF'); assert.equal(poll().L, true);
+  assert.equal(poll().L, false);
+  tap('KeyW'); tap('Space');
+  assert.equal(poll().u, true);
+  assert.equal(poll().u, false);
+  down('KeyK'); assert.equal(poll().H, true);
+  down('KeyK', true); assert.equal(poll().H, true);
+  up('KeyK'); assert.equal(poll().H, false);
+  tap('KeyF'); Keys.clear();
+  assert.equal(poll().L, false, 'пауза и потеря фокуса очищают нажатия');
+});
