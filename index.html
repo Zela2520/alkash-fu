@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-build="78ac6636c626">
+<html lang="ru" data-build="68942146b122">
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
@@ -155,9 +155,14 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .touch .panel h2{font-size:22px;margin:0 0 8px;min-height:44px;display:flex;align-items:center;padding-right:118px;line-height:1.1}
 .touch .row{margin-top:8px}
 .touch .row button{font-size:15px;min-height:44px;padding:6px 14px}
-.touch #select .row:last-child,.touch #help .row{position:absolute;top:10px;right:calc(var(--r) + 14px);width:auto;margin:0}
-.touch #help .row{position:sticky;top:0;right:auto;order:-1;height:0;width:100%;justify-content:flex-end;align-items:flex-start;z-index:1}
-.touch #cards{gap:8px}
+.touch #help .row{position:sticky;top:0;order:-1;height:0;width:100%;margin:0;justify-content:flex-end;align-items:flex-start;z-index:1}
+.touch #select.on{display:grid;grid-template:"title back" auto "cards cards" minmax(0,1fr) "diff diff" auto / 1fr auto;gap:8px;justify-content:center}
+.touch #sel-t{grid-area:title;margin:0;padding:0}
+.touch #select .row:last-child{grid-area:back;margin:0;width:auto}
+.touch #diff{grid-area:diff;margin:0;gap:6px;justify-content:center;flex-wrap:nowrap}
+.touch #diff span{display:none}
+.touch #diff button{font-size:13px;padding:6px clamp(4px,1.8vw,10px);text-align:center}
+.touch #cards{grid-area:cards;grid-auto-rows:max-content;align-content:start;justify-self:center;gap:8px;height:100%;overflow:auto;overscroll-behavior:contain;padding:0 2px 6px}
 .touch #cards canvas{height:clamp(46px,18dvh,150px);object-position:50% 8%}
 .touch #cards span{padding:4px 8px 5px;font-size:11.5px;line-height:1.2}
 .touch #cards b{font-size:15px;margin-bottom:1px}
@@ -178,10 +183,8 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .touch #cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 .touch #cards canvas{height:clamp(46px,15dvh,150px)}
 .touch #cards b{font-size:13px}
-.touch #select>h2{font-size:17px;width:180px;padding:0;align-self:flex-start}
-.touch #diff{position:absolute;top:10px;right:calc(var(--r) + 104px);width:auto;margin:0;gap:6px;flex-wrap:nowrap}
-.touch #diff span{display:none}
-.touch #diff button{font-size:13px;padding:6px 10px}
+.touch #select.on{grid-template:"title diff back" auto "cards cards cards" minmax(0,1fr) / 1fr auto auto}
+.touch #sel-t{font-size:17px}
 .touch .keys{grid-template-columns:repeat(2,minmax(0,1fr))}
 .touch #cup{padding-top:6px}
 .touch #cup>h2{font-size:17px;margin:0 0 2px;padding-right:330px}
@@ -320,7 +323,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <section class="screen panel" id="select">
   <h2 id="sel-t" aria-live="polite">Выбери бойца</h2>
   <div id="cards"></div>
-  <div class="row" id="diff"></div>
+  <div class="row" id="diff" role="group" aria-label="Сложность"></div>
   <div class="row"><button id="b-back">Назад</button></div>
 </section>
 
@@ -416,6 +419,6 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script src="js/bracket.js?v=848a02400bc0"></script>
 <script src="js/league-net.js?v=01d52b6915f0"></script>
 <script src="js/league.js?v=8164b1f29c95"></script>
-<script charset="utf-8" src="js/ui.js?v=b870a9b2d12c"></script>
+<script charset="utf-8" src="js/ui.js?v=999f0ab188d0"></script>
 </body>
 </html>
