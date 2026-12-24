@@ -2,7 +2,7 @@
 'use strict';
 
 const Training = {
-  active: false, ready: false, i: 0, n: 0, wait: 0, onStep() { }, onDone() { },
+  active: false, ready: false, i: 0, n: 0, wait: 0, list: [], missed: [], onStep() { }, onDone() { },
   // n — сколько раз повторить; done вызывается каждый шаг боя и возвращает true за одно выполнение
   LESSONS: [
     { id: 'walk', name: 'Пройдись', n: 1, keys: '<A> влево, <D> вправо', touch: '<Стик> влево и вправо',
@@ -22,14 +22,23 @@ const Training = {
     { id: 'throw', name: 'Брось в него', n: 1, beer: true, keys: '<I> с бутылкой в руке', touch: '<Предмет> с бутылкой в руке',
       done: me => me.mvName === 'toss' && !me.item }
   ],
-  get lesson() { return this.active ? this.LESSONS[this.i] : null; },
+  get lesson() { return this.active ? this.list[this.i] : null; },
+  get skipped() { return this.missed.length; },
   hint(touch) { return this.lesson[touch ? 'touch' : 'keys']; },
 
-  start(p1) {
+  // чем закончить: что пропущено, то и называем
+  summary() {
+    const all = this.skipped === this.list.length, names = this.missed.map(l => l.name.toLowerCase()).join(', ');
+    return !this.skipped ? { strap: 'Тренировка пройдена', title: 'Готов к двору!', text: 'Дальше сам: пей с умом, бей с душой. Остальные приёмы — в разделе «Управление».', again: 'Ещё раз' }
+      : all ? { strap: 'Уроки пропущены', title: 'Сам так сам', text: 'Подскажем по ходу боя. Все приёмы — в разделе «Управление».', again: 'Пройти уроки' }
+        : { strap: `Пройдено ${this.list.length - this.skipped} из ${this.list.length}`, title: 'Почти готов', text: `Пропущено: ${names}.`, again: 'Пройти пропущенное' };
+  },
+
+  start(p1, list = this.LESSONS) {
     G.start({ mode: 'train', stage: 'Тренировка', tag: 'Урок', p1, p2: 5 });
     const foe = G.f[1]; foe.botDmg = .3; foe.ch = { ...foe.ch, cane: false }; foe.item = null; // дед учит без клюки
     foe.read = (f, me) => { const o = nope(); if (G.phase === 'fight') { if (this.lesson?.attack) this.spar(o, f, me); else this.makeRoom(o, f, me); } return o; };
-    this.active = true; this.ready = false; this.i = this.skipped = 0; this.begin();
+    this.active = true; this.ready = false; this.i = 0; this.list = list; this.missed = []; this.begin();
   },
   begin() { this.n = 0; this.wait = 0; this.state = {}; this.swing = 1.2; this.onStep(); },
   // подходит и раз в полторы секунды бьёт, чтобы было что блокировать
@@ -59,9 +68,9 @@ const Training = {
     if (!l.done(me, foe, this.state) || ++this.n < l.n) return;
     this.wait = .7; Snd.play('ok'); G.pop(me.x, me.y - 330, pick(['Красава!', 'Во даёт!', 'Уважаю!', 'Наш человек!']), '#8fe0b0', 36); this.onStep();
   },
-  skip() { if (this.active) { this.skipped++; this.next(); } },
+  skip() { if (this.active) { this.missed.push(this.lesson); this.next(); } },
   next() {
-    if (this.i + 1 < this.LESSONS.length) { this.i++; this.begin(); return; }
+    if (this.i + 1 < this.list.length) { this.i++; this.begin(); return; }
     this.stop(); this.onDone();
   },
   stop() { this.active = false; }
