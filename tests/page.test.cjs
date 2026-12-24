@@ -110,6 +110,7 @@ test('Удержание Enter не подтверждает второй выб
   app.cur = null;
   app.Training = { active:false };
   app.Keys = new Set();
+  app.Keys.press = code => app.Keys.add(code);
   app.Binds = { to:code => code };
   enter('Enter', true, 'BODY');
   assert.ok(app.Keys.has('Enter'), 'в бою Enter остаётся действием второго игрока');
