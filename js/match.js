@@ -62,13 +62,12 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (reason) home(reason); else show('menu');
   }
   function invite(code) {
-    const url = new URL(location.href);
-    url.hash = 'room=' + code;
-    $('room-url').value = url.href;
+    const url = PeerRoom.invitation('room', code);
+    $('room-url').value = url;
     $('room-code').textContent = code.slice(0,5) + ' ' + code.slice(5);
     $('copy').textContent = 'Копировать ссылку';
     const qr = qrcode(0, 'M');
-    qr.addData(url.href);
+    qr.addData(url);
     qr.make();
     const canvas = $('qr'), ctx = canvas.getContext('2d'), n = qr.getModuleCount();
     canvas.width = canvas.height = (n + 8) * 6;

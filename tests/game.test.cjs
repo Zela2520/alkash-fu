@@ -125,8 +125,8 @@ test('Вход по приглашению, ввод гостя, пауза, р�
     let focus;
     const getElementById = id => elements[id] ||= { focus() { focus = id; }, getContext: () => ({ fillRect() {} }) };
     const { G, Keys, onlineMatch } = game({
-      document: { getElementById, addEventListener() {} }, addEventListener() {}, Touch:{ reset() {} },
-      location: { protocol:'https:', href:'https://example.org/', hash }, Peer, URL, performance: clock, Date: clock,
+      document: { getElementById, documentElement:{ dataset:{ build:'1a2b3c4d5e6f' } }, addEventListener() {} }, addEventListener() {}, Touch:{ reset() {} },
+      location: { protocol:'https:', href:'https://example.org/game/?build=old&ref=ad', hash }, Peer, URL, performance: clock, Date: clock,
       setInterval(fn) { timers.push(fn); }, clearInterval() {},
       qrcode: () => ({ addData() {}, make() {}, getModuleCount: () => 0 })
     });
@@ -147,6 +147,8 @@ test('Вход по приглашению, ввод гостя, пауза, р�
   assert.equal(host.elements.invite.hidden, false);
   assert.match(host.elements.p0.textContent, /Ты/);
   const link = host.elements['room-url'].value;
+  assert.equal(new URL(link).search, '?build=1a2b3c4d5e6f');
+  assert.match(new URL(link).hash, /^#room=[A-Z2-9]{10}$/);
   host.match.pick(0);
   assert.equal(host.elements['room-url'].value, link);
   const guest = browser(new URL(link).hash);
