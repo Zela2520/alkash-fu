@@ -54,7 +54,7 @@ const CHARS = [
     id: 'zina', name: 'Тётя Зина', style: 'Тапок дракона',
     fem: true, perk: 'Быстрая. Брошенные предметы бьют на 40% больнее',
     way: { name: 'Кидается', tip: 'Держись вплотную: бросает она издалека.', toss: 2, greed: 1 },
-    hp: 98, spd: 1.14, dmg: 1.04, tol: 1, wpn: 1, thr: 1.4,
+    hp: 93, spd: 1.14, dmg: 1.04, tol: 1, wpn: 1, thr: 1.4,
     skin: '#e8ab8f', top: '#b8396a', legs: '#c98b78', shoe: '#e0b040', hair: '#b5472a',
     w: 23, belly: 14, arm: .98, leg: .95, L: 76, torso: 'robe', shoes: 'slippers',
     lines: ['Где зарплата, ирод?!', 'Я тебе покажу рыбалку!', 'Опять нажрался!', 'Участковому позвоню!']
@@ -63,7 +63,7 @@ const CHARS = [
     id: 'lyoha', name: 'Лёха Семечка', style: 'Школа корточек',
     perk: 'Сидит на корточках (S) — лузгает семки и лечится',
     way: { name: 'Бьёт по ногам', tip: 'Подсечку пропускай прыжком и не давай лузгать.', low: 3.5 },
-    hp: 120, spd: 1.08, dmg: 1.13, tol: 1, wpn: 1, thr: 1,
+    hp: 125, spd: 1.08, dmg: 1.13, tol: 1, wpn: 1, thr: 1,
     skin: '#e0a27e', top: '#1f2f63', legs: '#1f2f63', shoe: '#e8e4dc', hair: '#5a4332', hat: '#5b5f55',
     w: 23, belly: 4, arm: 1, leg: .95, L: 80, torso: 'track', shoes: 'sneakers',
     lines: ['Есть чё? А если найду?', 'Э, слышь, сюда иди!', 'Семки есть?', 'Ты с какого района?']
@@ -72,7 +72,7 @@ const CHARS = [
     id: 'zahar', name: 'Дед Захар', style: 'Клюка мудрости',
     perk: 'Клюка всегда при нём: бросил — сама вернётся в руку',
     way: { name: 'Выжидает', tip: 'Сам лезет редко, зато отвечает. Успей выпить, пока он ждёт.', wait: .4, block: 1.2, dodge: 1.5, counter: 1 },
-    hp: 104, spd: .96, dmg: 1.05, tol: .8, wpn: 1, thr: 1, cane: true,
+    hp: 107, spd: .96, dmg: 1.05, tol: .8, wpn: 1, thr: 1, cane: true,
     skin: '#dba58c', top: '#5d6350', legs: '#4a3f45', shoe: '#6a6660', hair: '#ece8e0', hat: '#b23a48',
     w: 24, belly: 8, arm: 1.05, leg: .96, L: 76, torso: 'vatnik', shoes: 'boots',
     lines: ['Вот в наше время дрались!', 'Молокосос!', 'Я ещё ого-го!', 'Уступи место, хамло!']
