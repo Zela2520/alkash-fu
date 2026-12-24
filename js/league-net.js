@@ -30,24 +30,32 @@ class LeagueNet {
     this.lastTick = Date.now();
     this.deadline = this.lastTick + 20000;
     this.timer = setInterval(() => this.tick(), 1000);
+    this.register();
+  }
+  get waitingForGuests() {
+    return this.owner && this.state && !this.tree.rounds.length && this.links.size === 1;
+  }
+  register() {
+    let peer;
     try {
-      this.peer = this.owner ? new Peer(this.address, peerOptions()) : new Peer(peerOptions());
+      peer = this.peer = this.owner ? new Peer(this.address, peerOptions()) : new Peer(peerOptions());
     } catch { return this.fail('Для участия нужен браузер с WebRTC.'); }
-    this.peer.on('open', () => {
-      if (this.closed) return;
-      if (this.owner) { this.deadline = 0; this.publish(); }
+    const current = () => !this.closed && this.peer === peer;
+    peer.on('open', () => {
+      if (!current()) return;
+      if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; this.publish(); }
       else this.dial();
     });
-    this.peer.on('connection', c => {
-      if (this.closed || c.serialization !== 'json') return c.close();
+    peer.on('connection', c => {
+      if (!current() || c.serialization !== 'json') return c.close();
       if (this.owner && c.metadata?.kind === 'cup') this.accept(c);
       else if (!this.owner && c.metadata?.kind === 'pair') this.pairChannel(c);
       else c.close();
     });
-    this.peer.on('error', e => {
-      if (this.closed) return;
+    peer.on('error', e => {
+      if (!current()) return;
       if (e.type === 'peer-unavailable' && !this.state) this.fail('Турнир не найден. Проверь код и вкладку организатора.');
-      else if (e.type === 'unavailable-id' || this.peer.destroyed) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
+      else if (e.type === 'unavailable-id' || (peer.destroyed && !this.waitingForGuests)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
     });
   }
   send(c, m) {
@@ -171,12 +179,18 @@ class LeagueNet {
     const woke = now - this.lastTick > 5000;
     this.lastTick = now;
     const silent = (c, last, limit = 9500) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > limit;
-    // Только организатор решает, осталось ли место. Одна повторная попытка до получения сетки.
-    if (woke && !this.owner && this.state && this.deadline && !this.retriedAfterSleep && !this.peer.destroyed) {
+    // После сна вкладка может остаться с прежней ссылкой, но без регистрации кода.
+    // Пока нет гостей, восстанавливаем только PeerJS, сохраняя состав и сетку.
+    if (this.waitingForGuests && this.peer.destroyed && !this.deadline) {
+      this.deadline = now + 20000;
+      this.hooks.wait('Восстанавливаем прежнюю ссылку на турнир…');
+    } else if (woke && this.deadline && !this.retriedAfterSleep &&
+        (this.waitingForGuests || (!this.owner && this.state && !this.peer.destroyed))) {
       this.retriedAfterSleep = true;
-      this.deadline = now + 30000;
+      this.deadline = now + (this.owner ? 20000 : 30000);
     }
     if (this.deadline && now > this.deadline) return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
+    if (this.waitingForGuests && this.peer.destroyed) return this.register();
     if (this.peer.disconnected && !this.peer.destroyed) {
       try { this.peer.reconnect(); } catch { /* следующий цикл */ }
     }
