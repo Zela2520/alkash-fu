@@ -97,6 +97,11 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 #champ h2{font-size:clamp(42px,8vw,96px);line-height:1;color:var(--beer);text-shadow:0 3px 0 var(--red),0 7px 0 var(--ink)}
 #champ p{margin:12px 0 0;font-size:18px;background:rgba(29,17,24,.8);padding:7px 16px}
 #champ .row{justify-content:center}
+@media(max-width:760px){
+  #net{gap:12px;min-width:calc(200% + 12px);grid-template-columns:repeat(4,minmax(0,1fr))}
+  .duel p{font-size:clamp(11px,3.3vw,14px);gap:4px;padding-right:5px}
+  .duel img{width:24px;height:24px}
+}
 @media(max-width:760px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.keys{grid-template-columns:minmax(0,1fr)}#menu{background:rgba(42,22,44,.82)}}
 
 /* --- «?» и пауза --- */

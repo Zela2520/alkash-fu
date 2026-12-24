@@ -153,12 +153,20 @@
   const saveCup = () => store.set('cup', cup), mine = () => cup.net[cup.stage].find(m => m[0] === cup.me || m[1] === cup.me);
   const newCup = me => { const n = [...Array(CHARS.length * 2).keys()]; for (let i = n.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[n[i], n[j]] = [n[j], n[i]]; } cup = { me, diff, stage: 0, net: [cupPairs(n)], out: false, champ: null, stats: { drunk: 0, hits: 0, broke: 0 } }; saveCup(); openCup(); };
   const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
+  const focusStage = () => {
+    if (cur !== 'cup') return;
+    const net = $('net'), scroller = net.parentElement, column = net.children[cup.stage];
+    // Двигаем только сетку, чтобы кнопки боя не уехали за верх экрана.
+    const left = column.getBoundingClientRect().left - net.getBoundingClientRect().left;
+    scroller.scrollLeft = left + column.offsetWidth - scroller.clientWidth;
+  };
+  addEventListener('resize', focusStage);
   const openCup = () => {
     const over = cup.out || cup.champ !== null, m = over ? null : mine(), foe = m && (m[0] === cup.me ? m[1] : m[0]);
     $('cup-t').textContent = cup.champ === cup.me ? 'Турнир выигран!' : cup.out ? `Вылет: ${cup.outAt}. Чемпион — ${who(cup.champ).name}` : `${STAGE[cup.stage]}: против тебя ${who(foe).name}`;
     $('cup-tip').textContent = over ? '' : habit(who(foe));
     $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && cupWinner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
-    $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup');
+    $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup'); focusStage();
   };
   const cupEnd = (won, a) => {
     G.o.onDecided(won, a); // запасной путь для старого game.js из кеша
