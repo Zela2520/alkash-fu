@@ -77,3 +77,49 @@ test('Короткое нажатие учитывает раскладку, с�
   tap('KeyF'); Keys.clear();
   assert.equal(poll().L, false, 'пауза и потеря фокуса очищают нажатия');
 });
+
+function settingsTab(store) {
+  const elements = {}, on = {};
+  const create = () => ({
+    dataset:{}, children:[], classList:{toggle() {}},
+    append(...items) { this.children.push(...items); this.lastChild = items.at(-1); }
+  });
+  const document = { body:{dataset:{}}, getElementById:id => elements[id] ||= create(), createElement:create };
+  const ctx = { store, document, Snd:{init() {}, play() {}}, addEventListener(type, fn) { on[type] = fn; } };
+  const { Binds, bindsUI } = vm.runInNewContext(read('binds.js') + read('binds-ui.js') + ';({ Binds, bindsUI })', ctx);
+  const show = id => document.body.dataset.cur = id;
+  const ui = bindsUI({ show, changed() {} });
+  const button = k => elements['binds-list'].children.find(b => b.dataset.k === k);
+  return {
+    open:ui.open, show, Binds, label:k => button(k).lastChild.textContent,
+    choose:k => button(k).onclick(),
+    press:code => on.keydown({ code, preventDefault() {}, stopImmediatePropagation() {} }),
+    notify:() => on.storage?.({ key:'alkashfu.binds' })
+  };
+}
+
+test('Вторая вкладка меняет свою клавишу и сохраняет первую даже до уведомления о записи', () => {
+  let saved;
+  const store = { get:() => structuredClone(saved), set:(_, v) => saved = structuredClone(v) };
+  const a = settingsTab(store), b = settingsTab(store);
+  a.open(); b.open(); b.choose('H');
+  a.choose('L'); a.press('KeyF');
+  b.press('KeyG');
+  assert.equal(saved.L, 'KeyF');
+  assert.equal(saved.H, 'KeyG');
+  a.notify();
+  assert.equal(a.label('H'), 'G');
+  b.show('fight');
+  a.choose('L'); a.press('KeyR'); b.notify();
+  assert.equal(b.Binds.label('L'), 'F', 'управление в бою не меняется');
+  b.open();
+  assert.equal(b.label('L'), 'R');
+});
+
+test('При недоступной записи свои назначения остаются до перезагрузки', () => {
+  const tab = settingsTab({ get:() => null, set() {} });
+  tab.open(); tab.choose('H'); tab.press('KeyG');
+  tab.open(); tab.choose('L'); tab.press('KeyF');
+  assert.equal(tab.label('L'), 'F');
+  assert.equal(tab.label('H'), 'G');
+});
