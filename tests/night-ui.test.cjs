@@ -14,13 +14,13 @@ function setup() {
   const ctx = vm.createContext({ location: { origin: 'https://example.org', pathname: '/' }, matchMedia: () => ({}), Snd: { init() {}, play() {} }, Tare: {},
     document: { createElement: node, getElementById: get },
     localStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) } });
-  const { nightUI, Night, store } = vm.runInContext(code + ';({ nightUI, Night, store })', ctx);
+  const { nightUI, Night, store, G } = vm.runInContext(code + ';({ nightUI, Night, store, G })', ctx);
   const load = () => nightUI({ show() {}, demo() {}, advice() {}, face: i => i, select() {}, begin: f => fights.push(f) });
   const click = label => {
     const b = get('night-nav').buttons.find(b => b.textContent.startsWith(label));
     assert.ok(b, label); b.onclick();
   };
-  return { load, Night, store, get, click, fights };
+  return { load, Night, store, get, click, fights, G };
 }
 
 test('Отмена перезапуска на выборе бойца оставляет бой, закуски и здоровье без перезагрузки', () => {
@@ -106,4 +106,42 @@ test('При смене бойца сохраняется результат и�
   assert.equal(store.get('nightBest'), 5);
   ui.ended(false, player);
   assert.equal(get('night-t').textContent, 'Рассвело');
+});
+
+test('Нокаут сохраняет победу до повтора, итоговый экран не выдаёт вторую победу', () => {
+  const { load, store, get, fights, G } = setup();
+  const ui = load();
+  ui.start(0);
+  G.start(fights[0]); G.phase = 'fight';
+  const [a, b] = G.f;
+  a.hp = a.ch.hp / 2; b.hp = 0;
+  G.onEnd = w => ui.ended(w === a, a);
+  G.end(a);
+  assert.equal(G.phase, 'ko');
+  assert.equal(store.get('night').wins, 1);
+  assert.equal(store.get('night').hp, .75);
+  const saved = store.get('night');
+  load().open();
+  assert.match(get('night-t').textContent, /1 победа/);
+  G.finish();
+  assert.deepEqual(store.get('night'), saved);
+  assert.match(get('night-t').textContent, /1 победа/);
+});
+
+test('При ничьей ночь продолжается, после поражения выход во время анимации не возвращает в проигранный бой', () => {
+  const { load, store, get, fights, G, Night, click } = setup();
+  store.set('night', { ...Night.fresh(0), wins: 2 });
+  const ui = load();
+  ui.open(); click('В бой');
+  G.start(fights[0]); G.phase = 'fight';
+  G.end(null);
+  assert.equal(store.get('night').wins, 2);
+  G.nextRound(); G.phase = 'fight';
+  G.end(G.f[1]);
+  assert.equal(store.get('night', null), null);
+  ui.open();
+  assert.equal(get('night-t').textContent, 'Кто выйдет в ночь?');
+  ui.ended(false, G.f[0]);
+  assert.match(get('night-p').textContent, /2 победы/);
+  assert.equal(store.get('nightBest'), 2);
 });
