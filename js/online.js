@@ -114,6 +114,16 @@ function frameChannel(c, receive) {
   };
 }
 
+function warnOnlineExit(e) {
+  e.preventDefault();
+  e.returnValue = true;
+}
+
+function protectOnlineGame(active) {
+  if (active) addEventListener('beforeunload', warnOnlineExit);
+  else removeEventListener('beforeunload', warnOnlineExit);
+}
+
 function peerOptions() {
   return { secure: true, config: { iceServers: [{ urls: [
     'stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'

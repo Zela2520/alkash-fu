@@ -48,10 +48,15 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   function home(reason) {
     page('Позови собутыльника', reason || 'Создай комнату и отправь другу ссылку. Пока играете, держи вкладку открытой.', 'room-start');
   }
+  function setStage(next) {
+    if (stage === next) return;
+    stage = next;
+    protectOnlineGame(stage === 'fight');
+  }
   function leave(reason) {
     room?.close();
     room = null;
-    stage = null;
+    setStage(null);
     resetInput();
     $('ping').textContent = '';
     $('net-hud').hidden = true;
@@ -106,7 +111,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     Snd.init();
     side = code ? 1 : 0;
     sent = received = 0;
-    stage = 'lobby'; choices = [null, null]; votes = [false,false]; holds = [false,false];
+    setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false];
     room = new PeerRoom(code, {
       invite, message,
       ready() { if (room.host) publish(true); },
@@ -191,7 +196,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (!room.host) { room.send(m); return; }
     if (m.t === 'pick' && stage === 'lobby' && (m.id === null || valid(m.id))) {
       choices[from] = m.id;
-      if (choices.every(valid)) { stage = 'fight'; start(); }
+      if (choices.every(valid)) { setStage('fight'); start(); }
       publish(from !== side || m.id === null);
     } else if (m.t === 'pause' && stage === 'fight') {
       holds[from] = !!m.value;
@@ -201,12 +206,12 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     } else if (m.t === 'again' && stage === 'over') {
       votes[from] = true;
       if (votes.every(Boolean)) {
-        votes = [false,false]; stage = 'fight'; start(); publish();
+        votes = [false,false]; setStage('fight'); start(); publish();
       } else {
         syncVotes(); room.send({ t:'votes', votes });
       }
     } else if (m.t === 'repick' && stage === 'over') {
-      stage = 'lobby'; choices = [null,null]; votes = [false,false];
+      setStage('lobby'); choices = [null,null]; votes = [false,false];
       demo(); publish();
     }
   }
@@ -223,7 +228,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       if (!['lobby','fight','over'].includes(m.stage) || m.choices.length !== 2 ||
           !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
       if (Number.isSafeInteger(m.after)) received = Math.max(received, m.after);
-      stage = m.stage; choices = m.choices; votes = m.votes; holds = m.holds;
+      setStage(m.stage); choices = m.choices; votes = m.votes; holds = m.holds;
       if (stage === 'lobby') {
         if (G.o.mode !== 'demo') demo();
         if (!wasPicking) lobby();
@@ -241,7 +246,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         received = m.seq;
       }
       NetFrame.apply(G, m);
-      if (G.phase === 'over') { stage = 'over'; results(G.winner); syncVotes(); }
+      if (G.phase === 'over') { setStage('over'); results(G.winner); syncVotes(); }
     }
   }
   const release = () => {
@@ -274,7 +279,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       if (!room.host) { guestInput(); return; }
       Snd.events = sounds;
       try { G.step(dt); } finally { Snd.events = null; }
-      if (G.phase === 'over') { stage = 'over'; publish(); }
+      if (G.phase === 'over') { setStage('over'); publish(); }
       else if (++frames % 2 === 0) snapshot(true);
     }
   };
