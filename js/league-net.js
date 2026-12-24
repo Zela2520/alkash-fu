@@ -237,13 +237,14 @@ class LeagueNet {
       const bout = matches.find(m => m.live && m.pair.includes(p.id));
       if (bout || !matches.some(m => m.live && m.id === p.watch)) p.watch = null;
     }
+    const lobbyViewers = matches.length ? undefined : members.filter(q => q.id < 0 && !q.until).length;
     const viewers = members.filter(q => q.watch != null && !q.until);
     for (const p of members) {
       if (p !== this.self && !p.c) continue;
       const bout = matches.find(m => m.live && m.pair.includes(p.id));
       const other = bout && members.find(q => q !== p && bout.pair.includes(q.id));
       const msg = { t:'state', tree:this.tree, me:p.id, watching:p.watch,
-        viewers:viewers.length,
+        lobbyViewers, viewers:viewers.length,
         stream:!!bout && viewers.some(q => q.watch === bout.id),
         direct:p === this.self ? null : other?.c?.peer };
       if (p === this.self) this.receiveState(JSON.parse(JSON.stringify(msg)));

@@ -739,3 +739,38 @@ test('До жеребьёвки участник с просроченным м�
   assert.equal(host.tree.players.some(p => p.away), false);
   assert.deepEqual(guest.errors, []);
 });
+
+test('В ожидании жеребьёвки считаем подключённых зрителей, после неё только тех, кто открыл бой', () => {
+  const { host, clients, viewer, flush, start, join } = network(4,4,false);
+  // Организатор выбрал «Только смотреть», ещё один зритель вошёл по ссылке.
+  for (const net of [host, viewer, ...clients]) {
+    assert.equal(net.state.lobbyViewers, 2);
+    assert.equal(net.state.viewers, 0);
+    assert.equal(net.state.stream, false);
+  }
+  viewer.control.close(); flush();
+  assert.equal(host.state.lobbyViewers, 1);
+  viewer.tick(); flush();
+  assert.equal(host.state.lobbyViewers, 2);
+  const extra = join(null,host.code);
+  assert.equal(host.state.lobbyViewers, 3);
+  extra.close(); flush();
+  assert.equal(host.state.lobbyViewers, 2);
+
+  host.command({t:'start'}); flush();
+  const match = host.tree.match(0);
+  const [player] = start(match);
+  assert.equal(player.state.lobbyViewers, undefined);
+  assert.equal(player.state.viewers, 0);
+  assert.equal(player.state.stream, false);
+  viewer.command({t:'watch',id:match.id}); flush();
+  assert.equal(player.state.viewers, 1);
+  assert.equal(player.state.stream, true);
+});
+
+test('Заполнение сетки ботами не увеличивает число зрителей', () => {
+  const {host, clients, flush} = network(32,2,false);
+  assert.equal(clients[0].state.lobbyViewers, 2);
+  host.command({t:'bots',value:false}); flush();
+  assert.equal(clients[1].state.lobbyViewers, 2);
+});

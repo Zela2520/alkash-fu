@@ -209,13 +209,14 @@ function leagueUI({ show, screen, demo, begin, face }) {
   }
   let shownBout;
   function board(changed) {
-    const { tree, me, viewers } = state, started = tree.rounds.length > 0;
+    const { tree, me, viewers, lobbyViewers } = state, started = tree.rounds.length > 0;
     const seats = tree.players.filter(Boolean).length, mine = net.myMatch, champion = tree.rounds.at(-1)?.[0].winner;
     const entering = screen() !== 'league';
     if (entering) show('league');
     if (entering && net.owner && !started) invitation(false);
+    const audience = started ? ' · Смотрят ' + viewers : lobbyViewers == null ? '' : ' · Зрителей ' + lobbyViewers;
     $('lg-status').textContent = (net.owner ? 'Организатор' : me < 0 ? 'Зритель' : tree.players[me].name) +
-      ' · ' + seats + '/' + tree.size + ' бойцов · Смотрят ' + viewers;
+      ' · ' + seats + '/' + tree.size + ' бойцов' + audience;
     $('lg-leave').textContent = net.owner ? 'Закрыть турнир' : 'Выйти';
     $('lg-number').textContent = 'Код ' + net.code;
     $('lg-link').hidden = started;
