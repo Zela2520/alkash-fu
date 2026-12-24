@@ -484,11 +484,16 @@ const G = {
     if (this.o.watching) return;
     // белочка
     const seer = this.o.mode === 'duo' ? null : this.f[this.local]; if (seer && seer.bac >= 4 && this.phase === 'fight') squirrel(h, vw, this.time);
-    // что делать, когда перебрал
-    if ((this.solo || this.o.mode === 'online') && this.phase === 'fight') { const f = this.f[this.local], m = f.st === 'pass' ? (Touch.on ? 'Уснул! Стучи по экрану, чтобы проснуться' : 'Уснул! Жми любые клавиши, чтобы проснуться') : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: ' + (Touch.on ? 'стик вниз + Сильный' : `${this.keys.d} + ${this.keys.H}`) : ''; if (m) txt(m, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7); }
     // подсказки: в одиночку внизу по центру, вдвоём у каждого с его стороны и только про ранец и мочу
     if (this.phase === 'fight') for (const f of this.o.mode === 'duo' ? this.f : [this.f[this.local]]) {
       const duo = this.o.mode === 'duo', i = f.item, T = i && ITEMS[i.type], n = this.near(f), jetNear = n && n.type === 'jet', full = T && T.drink && !i.empty, wet = full && T.bac > 0 && f.risk > 0, K = Pads.owns(f.side, duo) ? Pads.NAMES : duo && f.side ? { u: '↑', L: '[', H: ']', E: "'", Q: 'Enter' } : Touch.on ? { u: 'Стик вверх,', d: 'Стик вниз', ...Touch.NAMES } : this.keys;
+      if (this.solo || this.o.mode === 'online') {
+        const asleep = f.st === 'pass';
+        const hint = asleep ? `Проснись! Чередуй ${K.L} и ${K.H}` :
+          f.bac >= 4 ? `Рассол или перегар (${K.d} + ${K.H})` : '';
+        if (hint) txt(hint, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7);
+        if (asleep) continue;
+      }
       let s = f.st === 'fly' ? Touch.on ? `${K.u} держать   ${K.L} — блевать вниз` : `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q}${Touch.on ? '' : ' — выпить'}, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
         : !i ? (n ? K.E + ' — поднять: ' + ITEMS[n.type].name : f.ch.hook ? K.E + ' — закинуть спиннинг' : f.ch.id === 'lyoha' && f.hp < f.ch.hp * .8 && f.seeds > 0 ? K.d + ' — на корточки, погрызть семки' : '') : full ? `${K.Q}${Touch.on ? '' : ' — выпить'}   ${K.E} — бросить${Touch.on ? '' : `   ${K.L} / ${K.H} — бить`}` : i.empty && T.bottle ? `${K.Q} — сделать розочку   ${K.E} — бросить` : `${K.L} / ${K.H} — бить   ${K.E} — бросить`;
       if (this.solo && this.basics) s = Touch.on ? this.basics.note || s : this.basics.pick(s, K);
