@@ -141,7 +141,7 @@ function network(size, humans = size, autoStart = true) {
     assert.ok(m.live);
     return m.pair.map(i => clients[i]);
   }
-  return {host,clients,viewer,flush,start,largest:()=>largest};
+  return {host,clients,viewer,flush,start,join,largest:()=>largest};
 }
 
 test('Прямой бой, два зрителя, изоляция другого матча и резервный канал', () => {
@@ -505,4 +505,57 @@ test('После сна прямая пара успевает ответить 
     assert.ok(p.direct.quality.rtt >= 0);
     assert.ok(p.lastDirect >= p.lastTick);
   }
+});
+
+function emptyLobby() {
+  const net = network(4, 1, false);
+  for (const guest of [...net.clients, net.viewer]) guest.command({t:'bye'});
+  net.flush();
+  assert.equal(net.host.links.size, 1);
+  return net;
+}
+
+test('После потери регистрации до прихода гостей турнир снова доступен по тому же коду с теми же ботами', () => {
+  const { host, flush, join } = emptyLobby();
+  host.command({t:'bots', value:true});
+  const old = host.peer, code = host.code, roster = JSON.stringify(host.tree.players);
+  Object.assign(old, { destroyed:true, open:false });
+  const now = Date.now();
+  host.tick(now);
+  assert.notEqual(host.peer, old);
+  assert.equal(host.peer.id, old.id);
+  assert.equal(host.code, code);
+  old.emit('error', {type:'unavailable-id'});
+  old.emit('open');
+  assert.deepEqual(host.errors, []);
+  assert.ok(host.deadline > now);
+  flush();
+  assert.equal(host.deadline, 0);
+  assert.equal(JSON.stringify(host.tree.players), roster);
+  const guest = join(2, code);
+  assert.equal(host.links.size, 2);
+  assert.ok(guest.state.me >= 0);
+  assert.equal(guest.state.tree.players.filter(p => p.bot).length, 3);
+});
+
+test('Сон даёт время вернуть регистрацию пустого турнира, повторные ошибки не продлевают ожидание бесконечно', () => {
+  const { host, flush } = emptyLobby();
+  const fail = () => {
+    Object.assign(host.peer, { destroyed:true, open:false });
+    host.peer.emit('error', {type:'network'});
+  };
+  const now = Date.now();
+  fail();
+  assert.deepEqual(host.errors, []);
+  host.tick(now);
+  assert.equal(host.deadline, now + 20000);
+  fail();
+  host.tick(now + 44000);
+  assert.equal(host.deadline, now + 64000);
+  fail();
+  host.tick(now + 65000);
+  assert.equal(host.closed, true);
+  assert.match(host.errors[0], /Не удалось/);
+  flush();
+  assert.equal(host.errors.length, 1);
 });
