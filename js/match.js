@@ -247,6 +247,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   return {
     home, leave, joinLink, lobby,
     get active() { return !!room; },
+    get fighting() { return stage === 'fight'; },
     connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
     pick(id) {
       if (room?.host && !room.connected && stage === 'lobby' && valid(id)) {
