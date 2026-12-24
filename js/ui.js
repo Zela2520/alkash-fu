@@ -2,6 +2,12 @@
 'use strict';
 {
   const $ = i => document.getElementById(i);
+  store.onTemporary = active => {
+    for (const note of document.querySelectorAll('.save-note')) {
+      note.hidden = !active;
+      note.textContent = active ? 'Браузер не сохранил часть изменений. Они действуют до перезагрузки страницы.' : '';
+    }
+  };
   // новичок: ещё ни одного законченного боя с ботом, турнира и «Ночи»
   const fresh = () => !['streak', 'cup', 'night', 'nightBest', 'titles'].some(k => store.get(k, null));
   let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : store.get('streak', null)?.level ?? 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
