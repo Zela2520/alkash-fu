@@ -2,14 +2,27 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { version } = require('../scripts/versions.cjs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 test('Все подключённые файлы есть в проекте', () => {
-  const files = [...html.matchAll(/(?:src|href)="(js\/[^"]+)"/g)].map(m => m[1]);
+  const files = [...html.matchAll(/(?:src|href)="(js\/[^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1]);
   assert.ok(files.length > 20);
   for (const f of files) assert.ok(fs.existsSync(path.join(root, f)), f);
+});
+
+test('Ссылки на скрипты и стили соответствуют содержимому опубликованных файлов', () => {
+  for (const page of ['index.html', 'studio.html']) {
+    const source = fs.readFileSync(path.join(root, page), 'utf8');
+    assert.match(source, /<link rel="icon" href="[^"]+"/, page + ' запрашивает отсутствующий favicon.ico');
+    const assets = [...source.matchAll(/(?:src|href)="(js\/[^"?]+)([^"]*)"/g)];
+    assert.ok(assets.length > 0, page);
+    for (const [, file, query] of assets) {
+      assert.equal(query, '?v=' + version(file), page + ' → ' + file + '. Запусти node scripts/versions.cjs');
+    }
+  }
 });
 
 // страница загружается: failed — скрипт не пришёл
