@@ -2,11 +2,30 @@
 'use strict';
 
 function nightUI({ advice, show, begin, demo, face, select }) {
-  const $ = i => document.getElementById(i), save = () => store.set('night', run);
+  const $ = i => document.getElementById(i);
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'победа' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'победы' : 'побед';
-  let run = Night.restore(store.get('night', null));
+  const read = () => Night.restore(store.get('night', null));
+  let run = read(), snapshot = JSON.stringify(run);
+  const save = () => {
+    store.set('night', run);
+    // При запрете записи в браузере забег всё равно продолжается в памяти.
+    const next = JSON.stringify(run);
+    if (JSON.stringify(read()) === next) snapshot = next;
+  };
+  const sync = () => {
+    const saved = read(), next = JSON.stringify(saved);
+    if (next === snapshot) return false;
+    run = saved; snapshot = next;
+    return true;
+  };
+  const changed = () => {
+    open();
+    $('night-p').textContent = 'Ночь изменилась в другой вкладке.\n' + $('night-p').textContent;
+  };
+  const guard = act => (...args) => sync() ? changed() : act(...args);
   const tare = () => { begin(Night.tare(run)); Tare.begin(); };
   Tare.onDone = ([mine, foe]) => {
+    if (sync()) { demo(); return changed(); }
     const before = run.hp; Night.sold(run, mine, foe); save(); demo(); const up = Math.round((run.hp - before) * 100);
     paint(mine > foe ? 'Приёмщица довольна!' : mine === foe ? 'Поровну' : 'Бот оказался шустрее', `Поймано: ${mine}, у бота: ${foe}. ${up ? `Здоровье +${up}%.` : 'Здоровье то же.'}${mine > foe ? '\nПобедителю налили водки: с ней и начнёшь бой.' : ''}`, [button('Дальше', open), menu()]);
   };
@@ -15,7 +34,8 @@ function nightUI({ advice, show, begin, demo, face, select }) {
     outcome = null;
     begin({ ...Night.fight(run), onDecided: decide });
   };
-  const enter = fresh => { if (run?.wins) remember(); run = fresh; save(); fight(); }, start = me => enter(Night.fresh(me));
+  const enter = guard(fresh => { if (run?.wins) remember(); run = fresh; save(); fight(); });
+  const start = me => enter(Night.fresh(me));
   const date = day => day.split('-').reverse().slice(0, 2).join('.'), dayBest = day => { const b = store.get('nightDay', null); return b?.day === day && Number.isInteger(b.wins) ? b.wins : null; };
   const remember = () => {
     const { day, wins } = run;
@@ -52,14 +72,16 @@ function nightUI({ advice, show, begin, demo, face, select }) {
   });
   const menu = () => button('В меню', () => show('menu'));
   const open = () => {
+    sync();
     if (!run) return hub();
     const e = Night.EVENTS[Night.event(run)], next = `Дальше — ${habit(who(Night.foe(run)))}${e ? `\n${e.name}: ${e.text}.` : Night.boss(run) ? '\nЗа победу — полное здоровье.' : ''}`;
-    if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, () => { Night.take(run, id); save(); if (Night.due(run)) open(); else fight(); }, Night.SNACKS[id].text)), menu()]);
-    if (Night.due(run)) return paint('Сдача тары', 'Двадцать секунд с балконов летит пустая посуда. Поймал бутылку — здоровье +3%. Поймал больше бота — начнёшь бой с водкой. Кого сбили с ног, тот одну роняет.', [button('Ловить', tare), button('Пропустить', () => { Night.sold(run, 0, 0); save(); fight(); }), menu()]);
-    paint('Бой ' + (run.wins + 1), next, [button('В бой', fight), button('Начать заново', hub), menu()]);
+    if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, guard(() => { Night.take(run, id); save(); if (Night.due(run)) open(); else fight(); }), Night.SNACKS[id].text)), menu()]);
+    if (Night.due(run)) return paint('Сдача тары', 'Двадцать секунд с балконов летит пустая посуда. Поймал бутылку — здоровье +3%. Поймал больше бота — начнёшь бой с водкой. Кого сбили с ног, тот одну роняет.', [button('Ловить', guard(tare)), button('Пропустить', guard(() => { Night.sold(run, 0, 0); save(); fight(); })), menu()]);
+    paint('Бой ' + (run.wins + 1), next, [button('В бой', guard(fight)), button('Начать заново', guard(hub)), menu()]);
   };
   // Итог уже известен при нокауте. До конца повтора игрок может закрыть вкладку.
   const decide = (won, a) => {
+    if (sync()) { outcome = { stale: true }; return; }
     if (won) Night.won(run, a.hp / a.ch.hp);
     outcome = { finished: run, record: remember() };
     if (!won) run = null;
@@ -67,6 +89,7 @@ function nightUI({ advice, show, begin, demo, face, select }) {
   };
   const ended = (won, a) => {
     if (!outcome) decide(won, a); // в кеше ещё может быть прежний game.js
+    if (outcome.stale || sync()) { demo(); return changed(); }
     if (won) { demo(); return open(); }
     const { finished, record } = outcome, { day, wins, me } = finished;
     const result = `${CHARS[me].name}: ${wins} ${plural(wins)} за ночь.`, tip = advice(a);

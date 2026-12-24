@@ -155,3 +155,66 @@ test('Повреждённая дата не блокирует вход в ме
   assert.match(get('night-strap').textContent, /Рекорд: 7/);
   assert.equal(store.get('nightBest'), 7);
 });
+
+test('Поражение в старой вкладке не стирает победу и закуски в другой', () => {
+  const { load, get, store, click } = setup();
+  const first = load();
+  first.start(1);
+  const old = load();
+  old.open(); click('В бой');
+  first.ended(true, player);
+  const saved = store.get('night');
+  old.ended(false, player);
+  assert.deepEqual(store.get('night'), saved);
+  assert.match(get('night-p').textContent, /другой вкладке/);
+  assert.match(get('night-t').textContent, /1 победа/);
+});
+
+test('Старая кнопка закуски не отменяет выбор, сделанный в другой вкладке', () => {
+  const { load, store, get, fights, Night, click } = setup();
+  store.set('night', { ...Night.fresh(1), wins: 1, offer: ['soup', 'meat', 'stash'] });
+  const a = load(), b = load();
+  a.open();
+  const stale = get('night-nav').buttons[0];
+  b.open(); click('Шашлык');
+  stale.onclick();
+  assert.equal(fights.length, 1);
+  assert.deepEqual([...store.get('night').snacks], ['meat']);
+  assert.equal(get('night-t').textContent, 'Бой 2');
+  assert.match(get('night-p').textContent, /другой вкладке/);
+});
+
+test('Если другая вкладка начала ночь во время выбора бойца, старый выбор не заменяет её', () => {
+  const { load, click, fights, store, get } = setup();
+  const a = load(), b = load(), idle = load();
+  a.open(); click('Выбрать бойца');
+  b.start(1); a.start(2);
+  assert.equal(fights.length, 1);
+  assert.equal(store.get('night').me, 1);
+  idle.open();
+  assert.equal(get('night-t').textContent, 'Бой 1');
+  assert.equal(get('night-me').src, 1);
+});
+
+test('При недоступном хранилище можно продолжать ночь в той же вкладке', () => {
+  const { load, store, get } = setup();
+  store.set = () => {};
+  const ui = load();
+  ui.start(0); ui.ended(true, player); ui.open();
+  assert.match(get('night-t').textContent, /1 победа/);
+  assert.doesNotMatch(get('night-p').textContent, /другой вкладке/);
+});
+
+test('Пока идёт повтор, выбор закуски в соседней вкладке не откатывается', () => {
+  const { load, store, get, fights, G } = setup();
+  const ui = load();
+  ui.start(0); G.start(fights[0]); G.phase = 'fight';
+  G.end(G.f[0]);
+  const other = load();
+  other.open(); get('night-nav').buttons[0].onclick();
+  const saved = store.get('night');
+  ui.ended(true, G.f[0]);
+  assert.equal(get('night-t').textContent, 'Бой 2');
+  assert.match(get('night-p').textContent, /другой вкладке/);
+  assert.deepEqual(store.get('night'), saved);
+});
