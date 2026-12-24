@@ -51,3 +51,58 @@ test('У каждой награды есть имя, условие и знач
   const all = Object.values(Honor.LIST); assert.equal(all.length, 13);
   for (const x of all) assert.ok(x.name && x.text && x.icon && typeof x.ok === 'function');
 });
+
+function tab(storage) {
+  const elements = { honor: { classList: { contains: () => true } } }, events = {};
+  const ui = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/honor-ui.js'), 'utf8') +
+    '\nhonorUI({show() {}})', {
+      Honor, Snd: { play() {} }, setTimeout() {},
+      document: { getElementById: id => elements[id] ||= {} },
+      addEventListener(type, cb) { events[type] = cb; },
+      store: { get: k => plain(storage?.[k] ?? null), set(k,v) { if (storage) storage[k] = plain(v); } }
+    });
+  return { ...ui, elements, notify() { events.storage?.({ key: 'alkashfu.honor' }); } };
+}
+
+test('Вторая вкладка не стирает награды и победы бойцов из первой', () => {
+  const data = {}, a = tab(data), b = tab(data);
+  a.note(win());
+  b.note(win({}, { id: 1, drunk: 0 }));
+  assert.deepEqual(data.honor, { got: ['first','sober'], by: [0,1] });
+  assert.match(b.elements.medal.innerHTML, /Сухой закон/);
+  a.open();
+  assert.equal(a.elements['honor-n'].textContent, '2 из 13');
+  assert.match(a.elements['honor-list'].innerHTML, /Уже 2 из/);
+});
+
+test('Одновременные победы объединяются на открытой доске без повторной плашки', () => {
+  const data = {}, a = tab(data);
+  a.note(win());
+  a.open();
+  data.honor = { got: ['first', 'clean'], by: [1] };
+  a.notify();
+  assert.deepEqual(data.honor.by.sort(), [0,1]);
+  assert.equal(a.elements['honor-n'].textContent, '2 из 13');
+  assert.match(a.elements.medal.innerHTML, /Получка/);
+});
+
+test('При запрете хранилища награды доступны до перезагрузки', () => {
+  const a = tab(null);
+  a.note(win());
+  a.note({ mode: 'train', skipped: 0 });
+  a.open();
+  assert.equal(a.elements['honor-n'].textContent, '2 из 13');
+});
+
+test('Последние победы разными бойцами в двух вкладках собирают общую награду', () => {
+  const data = { honor: { got: ['first'], by: CHARS.slice(2).map((_,i) => i+2) } };
+  const a = tab(data);
+  a.note(win());
+  data.honor.by = data.honor.by.filter(id => id !== 0).concat(1);
+  a.notify();
+  assert.ok(data.honor.got.includes('heroes'));
+  assert.equal(data.honor.by.length, CHARS.length);
+  const saved = data.honor;
+  a.notify();
+  assert.equal(data.honor, saved, 'не перезаписываем одинаковый набор');
+});
