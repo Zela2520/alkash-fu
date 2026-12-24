@@ -74,19 +74,12 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (reason) setup(joining, reason);
     else show('menu');
   }
-  function confirmAction(question, label, action) {
-    $('lg-question').textContent = question;
-    $('lg-confirm').textContent = label;
-    $('lg-confirm').onclick = () => { dialog.close(); action(); };
-    dialog.showModal();
-  }
   function exit() {
     if (!net || !state) return leave();
-    if (net.owner) confirmAction('Закрыть турнир для всех участников?', 'Закрыть турнир', () => leave());
-    else if (net.myMatch) confirmAction('Выйти из турнира и уступить место сопернику?', 'Выйти', () => leave());
+    if (net.owner) confirmOnlineAction('Закрыть турнир для всех участников?', 'Закрыть турнир', () => leave());
+    else if (net.myMatch) confirmOnlineAction('Выйти из турнира и уступить место сопернику?', 'Выйти', () => leave());
     else leave();
   }
-  $('lg-cancel').onclick = () => dialog.close();
   $('lg-leave').onclick = $('lg-back').onclick = exit;
 
   $('lg-hold-title').tabIndex = -1;
@@ -102,7 +95,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     $('lg-stop').textContent = stop;
     $('lg-stop').onclick = canGiveUp ? () => {
       const id = active.id;
-      confirmAction('Уступить этот бой и перейти к просмотру?', 'Сдаться', () => command('giveup', id));
+      confirmOnlineAction('Уступить этот бой и перейти к просмотру?', 'Сдаться', () => command('giveup', id));
     } : exit;
     if (entering) show('league-hold');
     // Прыжок при чужой паузе не должен нажимать сдачу. При обновлении сетки сохраняем выбор по Tab.

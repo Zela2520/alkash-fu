@@ -130,6 +130,9 @@ function duelNetwork() {
     }
     let focus;
     const getElementById = id => elements[id] ||= { focus() { focus = id; }, getContext: () => ({ fillRect() {} }) };
+    const dialog = getElementById('lg-dialog');
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
     const { G, Keys, onlineMatch } = game({
       document: { getElementById, documentElement:{ dataset:{ build:'1a2b3c4d5e6f' } }, addEventListener() {} }, Touch:{ reset() {} },
       addEventListener(type, fn) { if (type === 'beforeunload') warnings.add(fn); },
@@ -972,4 +975,50 @@ test('Чередование лёгкого и сильного ударов б�
   const spam = wake(i=>i%2 ? 'KeyJ' : 'KeyK');
   assert.ok(spam < wake(()=> 'KeyJ'));
   assert.ok(spam < wake(i=>i%2 ? 'KeyZ' : 'KeyX'));
+});
+
+test('На чужой паузе в дуэли выход требует подтверждения, возобновление снимает вопрос', () => {
+  for (const side of [0,1]) {
+    const { browser, flush } = duelNetwork();
+    const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+    host.match.pick(0); guest.match.pick(1); flush();
+    const me = side ? guest : host, other = side ? host : guest;
+    const ui = me.elements, dialog = ui['lg-dialog'];
+    other.match.pause(true); flush();
+    ui.leave.onclick(); flush();
+    assert.equal(me.match.active, true);
+    assert.equal(dialog.open, true);
+    ui['lg-cancel'].onclick();
+    assert.equal(dialog.open, false);
+    assert.equal(me.screen(), 'room');
+    ui.leave.onclick();
+    other.match.pause(false); flush();
+    assert.equal(dialog.open, false);
+    assert.equal(me.screen(), null);
+    other.match.pause(true); flush();
+    ui.leave.onclick(); ui['lg-confirm'].onclick(); flush();
+    assert.equal(dialog.open, false);
+    assert.equal(me.match.active, false);
+    assert.equal(other.match.active, false);
+  }
+});
+
+test('Выход при переподключении не прерывает восстановление до подтверждения', () => {
+  const net = duelNetwork(), { browser, flush } = net;
+  const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+  host.match.pick(0); guest.match.pick(1); flush();
+  net.channel.close();
+  guest.elements.leave.onclick();
+  const dialog = guest.elements['lg-dialog'];
+  assert.equal(dialog.open, true);
+  net.timers.forEach(fn => fn()); flush();
+  assert.equal(dialog.open, false);
+  assert.equal(guest.screen(), null);
+  host.match.pause(true); flush();
+  guest.elements.leave.onclick();
+  host.match.leave(); flush();
+  assert.equal(dialog.open, false);
+  assert.equal(guest.match.active, false);
+  guest.elements.leave.onclick();
+  assert.equal(guest.screen(), 'menu', 'вне боя выход остаётся в один клик');
 });
