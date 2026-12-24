@@ -181,29 +181,75 @@ test('Диагностика отличает сон вкладки от нас�
   assert.match(summary(), /60 FPS · ↓30\/с/);
 });
 
+function frameRateTest(watching = false) {
+  const panel = diagnostics();
+  panel.G.local = watching ? 0 : 1;
+  panel.G.o = { watching, league:watching };
+  let now = 100;
+  panel.draw(now);
+  function second(frames, fps = 60) {
+    panel.G.netFrames += frames;
+    for (let i=1; i<=fps; i++) panel.draw(now + i*1000/fps);
+    now += 1000;
+    return panel.$('net-grade').textContent;
+  }
+  return { ...panel, second };
+}
+
 test('Рабочий пинг без кадров боя не даёт зелёную оценку гостю и зрителю', () => {
   for (const watching of [false,true]) {
-    const { $, G, draw, summary } = diagnostics();
-    G.local = watching ? 0 : 1;
-    G.o = { watching, league:watching };
-    draw(100);
-    const second = n => {
-      for (let i=1; i<=60; i++) draw(100 + n*1000 + i*1000/60);
-    };
-    G.netFrames += 30;
-    second(0);
+    const { $, G, second, summary } = frameRateTest(watching);
+    second(30);
     assert.equal($('net-hud').dataset.grade, 'good');
-    second(1);
+    second(0);
     assert.match(summary(), /35 мс · 60 FPS · ↓0\/с/);
     assert.equal($('net-hud').dataset.grade, 'bad');
     assert.equal($('net-grade').textContent, 'Нет кадров боя');
-    G.netFrames += 15;
-    second(2);
+    second(15);
     assert.equal($('net-hud').dataset.grade, 'good');
     G.paused = true;
-    second(3);
+    second(0);
     assert.equal($('net-hud').dataset.grade, 'good', 'пауза не является обрывом');
   }
+});
+
+test('Диагностика замечает редкие обновления у гостя и зрителя при хорошем пинге', () => {
+  for (const watching of [false,true]) {
+    const { $, second, summary } = frameRateTest(watching);
+    assert.equal(second(2), 'Хорошая связь', 'разового провала недостаточно');
+    assert.equal(second(3), 'Мало кадров боя');
+    assert.match(summary(), /60 FPS · ↓3\/с/);
+    assert.equal($('net-hud').dataset.grade, 'bad');
+    assert.match($('net-tip').textContent, watching ? /Трансляция обновляется редко/ : /↑/);
+    assert.equal(second(9), 'Хорошая связь');
+    assert.equal($('net-hud').dataset.grade, 'good');
+    assert.equal(second(0), 'Нет кадров боя');
+    assert.equal(second(2), 'Мало кадров боя');
+    assert.equal(second(30), 'Хорошая связь');
+  }
+});
+
+test('Редкие кадры не смешиваются с паузой, сном, низким FPS и отправкой', () => {
+  const { G, $, events, second } = frameRateTest();
+  second(2);
+  events.visibilitychange();
+  assert.equal(second(2), 'Хорошая связь');
+  second(2);
+  G.paused = true;
+  second(0);
+  assert.equal(second(0), 'Хорошая связь');
+  G.paused = false;
+  assert.equal(second(0), 'Хорошая связь', 'после снятия паузы начинаем новый замер');
+  second(2, 2);
+  assert.equal(second(2, 2), 'Хорошая связь');
+  assert.match($('net-tip').textContent, /Низкий FPS/);
+  G.local = 0;
+  second(2);
+  assert.equal(second(2), 'Хорошая связь');
+  G.local = 1;
+  G.o.vsBot = true;
+  second(2);
+  assert.equal(second(2), 'Хорошая связь');
 });
 
 test('Диагностика поясняет, почему при потерях на быстром канале бой продолжает обновляться', () => {
