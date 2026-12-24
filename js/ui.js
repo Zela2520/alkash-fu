@@ -231,8 +231,9 @@
   $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
   addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey || $('lg-dialog').open) return;
-    if (e.code === 'Escape' && e.repeat) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (cur && e.repeat && e.key === 'Enter') { e.preventDefault(); return; }
+    if ($('lg-dialog').open || (e.code === 'Escape' && e.repeat)) return;
     if (e.target === $('net-toggle') && (e.code === 'Space' || e.code === 'Enter')) return;
     if (e.code === 'Escape' && !$('net-hud').hidden && !details.hidden) { expand(false); return; }
     if (e.code === 'Escape' && (league.active || cur === 'league-setup')) {
