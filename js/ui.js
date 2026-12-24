@@ -9,7 +9,7 @@
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
-  Basics.restore(store.get('basics', null), !fresh() && !store.get('basics', null)); G.basics = Basics;
+  Basics.restore(store.get('basics', null), !fresh() && !store.get('basics', null), store.get('told', null)); G.basics = Basics;
   function greet() { const f = fresh(), first = f ? $('b-solo') : $('b-online'), nav = first.parentNode; document.body.classList.toggle('fresh', f); if (nav.firstElementChild !== first) { nav.prepend(first); if (!f) $('b-league').after($('b-solo')); } }
   greet();
   // --- настройки ---
@@ -101,7 +101,7 @@
     $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || Binds.names(x)}</kbd>`);
   }
   const train = () => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0); };
-  Training.onStep = paintCoach; Training.onDone = () => { if (!Training.skipped) { Basics.restore(null, true); store.set('basics', Basics.done); } honor.note({ mode: 'train', skipped: Training.skipped }); demo(); show('trained'); };
+  Training.onStep = paintCoach; Training.onDone = () => { if (!Training.skipped) { const told = Basics.told; Basics.restore(Object.keys(Basics.STEPS), false, told); store.set('basics', Basics.done); store.set('told', told); } honor.note({ mode: 'train', skipped: Training.skipped }); demo(); show('trained'); };
   $('b-train').onclick = $('b-learn').onclick = $('b-tagain').onclick = go(train);
   $('b-skip').onclick = $('b-tfight').onclick = go(() => { store.set('trained', true); openSelect('solo'); });
   $('b-tmenu').onclick = go(() => show('menu'));
@@ -283,7 +283,7 @@
   }
   const loop = now => {
     requestAnimationFrame(loop); Pads.poll(); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now;
-    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); if (G.solo && G.phase === 'fight' && Basics.see(G.f[0].cur)) store.set('basics', Basics.done); } acc -= DT; } }
+    if (!G.paused && G.phase !== 'over') { acc += dt; while (acc >= DT) { if (G.o.league) league.step(DT); else if (G.o.mode === 'online') online.step(DT); else { G.step(DT); Training.step(DT); Tare.step(DT); if (G.solo && G.phase === 'fight') { if (Basics.see(G.f[0].cur)) store.set('basics', Basics.done); if (Basics.explain(G.f[0], DT)) store.set('told', Basics.told); } } acc -= DT; } }
     Rumble.step(G);
     if (!cur || cur === 'spectate') G.tune((now - last60) / 1000);
     last60 = now;

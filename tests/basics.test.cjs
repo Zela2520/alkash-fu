@@ -26,3 +26,21 @@ test('Освоенное сохраняется, бывалому подсказ
   C.restore(null, true); assert.equal(C.hint(NAMES), '');
   for (const bad of [5, 'x', {}, ['?']]) { C.restore(bad, false); assert.ok(C.hint(NAMES).includes('бить')); }
 });
+
+const body = o => ({ stam: 100, bac: 0, risk: 0, sick: 0, ...o });
+test('Пояснение появляется в момент события, держится несколько секунд и больше не повторяется', () => {
+  const B = load(); B.restore(null, false, null);
+  assert.equal(B.explain(body(), .1), false); assert.equal(B.note, '');
+  assert.equal(B.explain(body({ stam: 5 }), .1), true, 'есть что сохранить'); assert.match(B.note, /сил/i);
+  assert.equal(B.pick('I — поднять', NAMES), B.note, 'важнее остальных подсказок');
+  for (let t = 0; t < B.SHOW + 1; t += .1) B.explain(body({ stam: 5 }), .1);
+  assert.equal(B.note, '');
+});
+
+test('События показываются по очереди, рассказанное сохраняется, бывалому молчим', () => {
+  const B = load(); B.restore(null, false, null); const said = new Set();
+  for (let t = 0; t < 40; t += .1) { B.explain(body({ stam: 5, bac: 2, risk: .3, sick: 3 }), .1); if (B.note) said.add(B.note); }
+  assert.equal(said.size, Object.keys(B.NOTES).length);
+  const C = load(); C.restore(null, false, JSON.parse(JSON.stringify(B.told))); assert.equal(C.explain(body({ bac: 2 }), .1), false); assert.equal(C.note, '');
+  C.restore(null, true, null); assert.equal(C.explain(body({ stam: 0 }), .1), false);
+});
