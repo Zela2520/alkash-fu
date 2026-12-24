@@ -143,9 +143,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   addEventListener('pagehide', e => { if (!e.persisted) net?.close(); });
 
   function invitation(watch) {
-    const url = new URL(location.href);
-    url.hash = (watch ? 'watch=' : 'cup=') + net.code;
-    $('lg-url').value = url.href;
+    $('lg-url').value = PeerRoom.invitation(watch ? 'watch' : 'cup', net.code);
     $('lg-url').hidden = false;
   }
   async function share(watch) {

@@ -106,3 +106,12 @@ test('Движение с клавиатуры не выбирает выход 
   key('ArrowRight');
   assert.equal(selected, true);
 });
+
+test('Версия страницы для приглашений меняется вместе с разметкой и адресами скриптов', () => {
+  const { pageVersion } = require('../scripts/versions.cjs');
+  const id = html.match(/<html [^>]*data-build="([a-f0-9]{12})"/)?.[1];
+  assert.ok(id, 'В приглашениях нужна версия страницы');
+  assert.equal(id, pageVersion(html), 'Запусти node scripts/versions.cjs');
+  assert.notEqual(id, pageVersion(html.replace('js/league.js?', 'js/league.js?new=1&')));
+  assert.notEqual(id, pageVersion(html.replace('<title>', '<title>Новая ')));
+});

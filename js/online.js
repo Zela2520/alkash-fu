@@ -125,6 +125,13 @@ class PeerRoom {
   static random(length) {
     return Array.from(crypto.getRandomValues(new Uint8Array(length)), n => this.alphabet[n % 32]).join('');
   }
+  static invitation(kind, code) {
+    const url = new URL(location.href);
+    const build = document.documentElement.dataset.build;
+    url.search = build ? '?build=' + build : '';
+    url.hash = kind + '=' + code;
+    return url.href;
+  }
   static code(text, mode = 'room') {
     const raw = text.trim(), link = raw.match(/^[^#]*#(room|cup|watch)=([^#]*)$/);
     if (link && (link[1] === 'room' ? 'room' : 'cup') !== mode) return '';
