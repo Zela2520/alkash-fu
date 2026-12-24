@@ -221,7 +221,8 @@ const G = {
     return { tune: this.o.boss ? 'cop' : this.o.place || 'yard', rush: real && this.phase === 'fight' && (this.clock < 11 || this.f.some(f => f.hp < f.ch.hp * .25)) };
   },
   // повтор подключается отдельным файлом; онлайн и показательные бои обходятся без него
-  keys: { u: 'W', d: 'S', L: 'J', H: 'K', E: 'I', Q: 'U' }, // подписи клавиш, меняются на экране «Клавиши»
+  keys: { l: 'A', r: 'D', u: 'W', d: 'S', L: 'J', H: 'K', B: 'Shift', D: 'L', E: 'I', Q: 'U' }, // подписи клавиш, меняются на экране «Клавиши»
+  basics: null, // подсказки первых боёв, тоже отдельным файлом
   replay: null,
   replayable() { return this.replay && !this.soft && (this.solo || this.o.mode === 'duo') && this.f.some(f => f.wins >= (this.o.goal || 2) - 1); },
   finish(w = this.winner) { this.phase = 'over'; this.onEnd && this.onEnd(w); },
@@ -448,12 +449,13 @@ const G = {
     // белочка
     const seer = this.o.mode === 'duo' ? null : this.f[this.local]; if (seer && seer.bac >= 4 && this.phase === 'fight') squirrel(h, vw, this.time);
     // что делать, когда перебрал
-    if ((this.solo || this.o.mode === 'online') && this.phase === 'fight') { const f = this.f[this.local], m = f.st === 'pass' ? (Touch.on ? 'Уснул! Стучи по экрану, чтобы проснуться' : 'Уснул! Жми любые клавиши, чтобы проснуться') : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: ' + (Touch.on ? 'стик вниз + Сильный' : 'S + K') : ''; if (m) txt(m, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7); }
+    if ((this.solo || this.o.mode === 'online') && this.phase === 'fight') { const f = this.f[this.local], m = f.st === 'pass' ? (Touch.on ? 'Уснул! Стучи по экрану, чтобы проснуться' : 'Уснул! Жми любые клавиши, чтобы проснуться') : f.bac >= 4 ? 'Белочка! Выпей рассол или дыхни перегаром: ' + (Touch.on ? 'стик вниз + Сильный' : `${this.keys.d} + ${this.keys.H}`) : ''; if (m) txt(m, vw / 2, Touch.on ? 225 : 640, 24, '#ffcf4a', 'center', 7); }
     // подсказки: в одиночку внизу по центру, вдвоём у каждого с его стороны и только про ранец и мочу
     if (this.phase === 'fight') for (const f of this.o.mode === 'duo' ? this.f : [this.f[this.local]]) {
       const duo = this.o.mode === 'duo', i = f.item, T = i && ITEMS[i.type], n = this.near(f), jetNear = n && n.type === 'jet', full = T && T.drink && !i.empty, wet = full && T.bac > 0 && f.risk > 0, K = Pads.owns(f.side, duo) ? Pads.NAMES : duo && f.side ? { u: '↑', L: '[', H: ']', E: "'", Q: 'Enter' } : Touch.on ? { u: 'Стик вверх,', d: 'Стик вниз', ...Touch.NAMES } : this.keys;
-      const s = f.st === 'fly' ? Touch.on ? `${K.u} держать   ${K.L} — блевать вниз` : `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q}${Touch.on ? '' : ' — выпить'}, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
+      let s = f.st === 'fly' ? Touch.on ? `${K.u} держать   ${K.L} — блевать вниз` : `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q}${Touch.on ? '' : ' — выпить'}, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
         : !i ? (n ? K.E + ' — поднять: ' + ITEMS[n.type].name : f.ch.hook ? K.E + ' — закинуть спиннинг' : f.ch.id === 'lyoha' && f.hp < f.ch.hp * .8 && f.seeds > 0 ? K.d + ' — на корточки, погрызть семки' : '') : full ? `${K.Q}${Touch.on ? '' : ' — выпить'}   ${K.E} — бросить${Touch.on ? '' : `   ${K.L} / ${K.H} — бить`}` : i.empty && T.bottle ? `${K.Q} — сделать розочку   ${K.E} — бросить` : `${K.L} / ${K.H} — бить   ${K.E} — бросить`;
+      if (this.solo && !Touch.on && this.basics) s = this.basics.pick(s, K);
       if (!s) continue;
       h.font = `600 ${duo ? 16 : 18 * fs}px Rubik, sans-serif`; h.textAlign = 'center'; h.textBaseline = 'middle'; let w = h.measureText(s).width + 36, x = duo ? vw * (f.side ? .75 : .25) : vw / 2; const g = !duo && this.gap; if (g) { if (w > g[1] - g[0]) { h.font = `600 ${18 * fs * (g[1] - g[0]) / w}px Rubik, sans-serif`; w = g[1] - g[0]; } x = clamp(x, g[0] + w / 2, g[1] - w / 2); } h.beginPath(); h.roundRect(x - w / 2, 672, w, 34, 17); h.fillStyle = 'rgba(29,17,24,.82)'; h.fill(); h.fillStyle = wet ? '#f2e23a' : '#fff3dc'; h.fillText(s, x, 690);
     }

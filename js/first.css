@@ -1,0 +1,17 @@
+/* Меню новичка: сначала бой с ботом, онлайн обычной кнопкой */
+.fresh #menu #b-solo{grid-column:1/-1}
+.fresh #menu #b-solo{font-size:26px;min-height:70px;padding:10px 20px;gap:14px}
+.fresh #menu #b-solo:not(:hover,:focus-visible){background:#cc3436;box-shadow:0 4px #160f19,inset 0 -5px #ae2536,inset 0 3px #fb6760}
+.fresh #menu #b-solo svg{width:31px;height:31px;color:inherit}
+.fresh #menu #b-online{font-size:19px;min-height:0}
+.fresh #menu #b-online:not(:hover,:focus-visible){background:#713349;box-shadow:0 4px #150f19,inset 0 2px #ffffff18}
+.fresh #menu #b-online::after{display:none}
+body:not(.fresh) .novice{display:none}
+.fresh .novice{font:600 13px Rubik,sans-serif;margin:1px 0;color:inherit}
+@media(orientation:landscape) and (max-height:650px){
+ .fresh #menu #b-solo{font-size:19px;min-height:42px;padding:5px 12px;gap:9px}
+ .fresh #menu #b-solo svg{width:22px;height:22px}
+ .fresh #menu #b-solo small{display:inline;margin:0 0 0 12px}
+ .fresh #menu #b-online{font-size:15px;grid-column:auto}
+ .fresh #menu #b-online small{display:none}
+}
