@@ -51,8 +51,11 @@ class LeagueNet {
     });
     peer.on('error', e => {
       if (!current()) return;
-      if (e.type === 'peer-unavailable' && !this.state) this.fail('Турнир не найден. Проверь код и вкладку организатора.');
-      else if (e.type === 'unavailable-id' || (peer.destroyed && !this.state)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
+      if (e.type === 'peer-unavailable') {
+        if (!this.state) return this.fail('Турнир не найден. Проверь код и вкладку организатора.');
+        // Ошибка прямой пары не должна закрыть работающий канал до организатора.
+        if (this.control && !this.control.open) this.disconnect();
+      } else if (e.type === 'unavailable-id' || (peer.destroyed && !this.state)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
     });
   }
   send(c, m) {
@@ -214,7 +217,7 @@ class LeagueNet {
         else this.probe(p.c);
       }
     } else if (!this.control) this.dial();
-    else if (silent(this.control, this.last)) this.disconnect();
+    else if (silent(this.control, this.last) || (this.state && LinkQuality.unanswered(this.control, now - this.last))) this.disconnect();
     else {
       this.probe(this.control);
       // Старый организатор знает только heartbeat.

@@ -670,3 +670,43 @@ test('При потере регистрации организатора отс
   host.tick(now + 2100);
   assert.equal(bout.winner, b.state.me);
 });
+
+test('Отклонённая попытка вернуться к организатору не задерживает следующую на десять секунд', () => {
+  const { host, clients:[guest], flush } = network(4);
+  const seat = guest.state.me, connect = guest.peer.connect.bind(guest.peer);
+  const pending = Object.assign(new EventEmitter(), { open:false, close() { this.closed = true; } });
+  guest.control.close(); flush();
+  const until = guest.deadline;
+  guest.peer.connect = () => pending;
+  guest.tick();
+  guest.peer.emit('error', {type:'peer-unavailable'});
+  assert.equal(pending.closed, true);
+  assert.equal(guest.deadline, until);
+  guest.peer.connect = connect;
+  guest.tick(); flush();
+  assert.ok(guest.control.open);
+  assert.equal(guest.state.me, seat);
+  assert.equal(host.tree.players[seat].away, false);
+  assert.equal(guest.deadline, 0);
+  pending.emit('close');
+  guest.peer.emit('error', {type:'peer-unavailable'});
+  assert.ok(guest.control.open, 'ошибка прямой пары не прерывает открытый канал сетки');
+  assert.deepEqual(guest.errors, []);
+});
+
+test('При возврате в турнир быстро повторяем только попытку без ответа, а установку WebRTC не прерываем', () => {
+  for (const answered of [false,true]) {
+    const { clients:[guest], flush } = network(4);
+    guest.control.close(); flush();
+    const pending = Object.assign(new EventEmitter(), { open:false, close() { this.closed = true; },
+      peerConnection:{ remoteDescription:answered ? {type:'answer'} : null } });
+    guest.peer.connect = () => pending;
+    guest.tick();
+    const until = guest.deadline;
+    guest.tick(guest.last + 1500);
+    assert.equal(guest.control, pending);
+    guest.tick(guest.last + 3000);
+    assert.equal(guest.control, answered ? pending : null);
+    assert.equal(guest.deadline, until);
+  }
+});

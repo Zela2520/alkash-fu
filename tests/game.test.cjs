@@ -880,3 +880,44 @@ test('Пинг и короткие пробы проходят, но кадры 
   assert.equal(fast.length - before, 30, 'после восстановления снова используем быстрый канал');
   assert.equal(fast.at(-1), seq);
 });
+
+test('В дуэли после отказа PeerJS гость повторяет вход на следующей проверке, только если уже играл', () => {
+  const errors = [];
+  class Peer extends EventEmitter {
+    open = true;
+    connect() {
+      return Object.assign(new EventEmitter(), { open:false, close() { this.closed = true; } });
+    }
+    destroy() {}
+  }
+  const { PeerRoom } = game({Peer, setInterval() {}, clearInterval() {}});
+  const join = () => {
+    const guest = new PeerRoom('ABCDE23456', { fail:e => errors.push(e), wait() {}, ready() {} });
+    guest.open(); guest.peer.emit('open');
+    return guest;
+  };
+  const guest = join();
+  guest.ready(); guest.lost(); guest.check();
+  const deadline = guest.deadline;
+  const waiting = guest.channel;
+  waiting.peerConnection = {remoteDescription:{type:'answer'}};
+  guest.attempt = Date.now() - 3000;
+  guest.check();
+  assert.equal(guest.channel, waiting, 'установку WebRTC после ответа не прерываем');
+  waiting.peerConnection.remoteDescription = null;
+  guest.check();
+  assert.ok(waiting.closed, 'хозяин ещё не ответил на предложение соединиться');
+  guest.check();
+  const first = guest.channel;
+  guest.peer.emit('error', {type:'peer-unavailable'});
+  assert.equal(first.closed, true);
+  guest.check();
+  assert.ok(guest.channel && guest.channel !== first);
+  first.emit('close');
+  assert.equal(guest.deadline, deadline);
+  assert.deepEqual(errors, []);
+  const unknown = join();
+  unknown.peer.emit('error', {type:'peer-unavailable'});
+  assert.ok(unknown.closed);
+  assert.match(errors[0], /не найден/);
+});
