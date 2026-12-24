@@ -10,7 +10,12 @@ function nightUI({ advice, show, begin, demo, face, select }) {
     const before = run.hp; Night.sold(run, mine, foe); save(); demo(); const up = Math.round((run.hp - before) * 100);
     paint(mine > foe ? 'Приёмщица довольна!' : mine === foe ? 'Поровну' : 'Бот оказался шустрее', `Поймано: ${mine}, у бота: ${foe}. ${up ? `Здоровье +${up}%.` : 'Здоровье то же.'}${mine > foe ? '\nПобедителю налили водки: с ней и начнёшь бой.' : ''}`, [button('Дальше', open), menu()]);
   };
-  const fight = () => begin(Night.fight(run)), enter = fresh => { if (run?.wins) remember(); run = fresh; save(); fight(); }, start = me => enter(Night.fresh(me));
+  let outcome;
+  const fight = () => {
+    outcome = null;
+    begin({ ...Night.fight(run), onDecided: decide });
+  };
+  const enter = fresh => { if (run?.wins) remember(); run = fresh; save(); fight(); }, start = me => enter(Night.fresh(me));
   const date = day => day.split('-').reverse().slice(0, 2).join('.'), dayBest = day => { const b = store.get('nightDay', null); return b?.day === day && Number.isInteger(b.wins) ? b.wins : null; };
   const remember = () => {
     const { day, wins } = run;
@@ -53,12 +58,21 @@ function nightUI({ advice, show, begin, demo, face, select }) {
     if (Night.due(run)) return paint('Сдача тары', 'Двадцать секунд с балконов летит пустая посуда. Поймал бутылку — здоровье +3%. Поймал больше бота — начнёшь бой с водкой. Кого сбили с ног, тот одну роняет.', [button('Ловить', tare), button('Пропустить', () => { Night.sold(run, 0, 0); save(); fight(); }), menu()]);
     paint('Бой ' + (run.wins + 1), next, [button('В бой', fight), button('Начать заново', hub), menu()]);
   };
+  // Итог уже известен при нокауте. До конца повтора игрок может закрыть вкладку.
+  const decide = (won, a) => {
+    if (won) Night.won(run, a.hp / a.ch.hp);
+    outcome = { finished: run, record: remember() };
+    if (!won) run = null;
+    save();
+  };
   const ended = (won, a) => {
-    if (won) { Night.won(run, a.hp / a.ch.hp); remember(); save(); demo(); return open(); }
-    const { day, wins } = run, record = remember(), result = `${CHARS[run.me].name}: ${wins} ${plural(wins)} за ночь.`, tip = advice(a);
+    if (!outcome) decide(won, a); // в кеше ещё может быть прежний game.js
+    if (won) { demo(); return open(); }
+    const { finished, record } = outcome, { day, wins, me } = finished;
+    const result = `${CHARS[me].name}: ${wins} ${plural(wins)} за ночь.`, tip = advice(a);
     demo(); paint(record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result + (tip && '\n' + tip), [button('Ещё раз', day ? () => enter(Night.daily(Night.today())) : () => select('night')),
-      ...(day ? [copy(`Алкаш-фу, смена дня ${date(day)}. ${result} ${location.origin + location.pathname}`)] : []), menu()], true);
-    if (record) Snd.play('cheer'); run = null; save();
+      ...(day ? [copy(`Алкаш-фу, смена дня ${date(day)}. ${result} ${location.origin + location.pathname}`)] : []), menu()], true, finished);
+    if (record) Snd.play('cheer');
   };
   return { open, start, ended };
 }

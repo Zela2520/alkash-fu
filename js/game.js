@@ -193,6 +193,7 @@ const G = {
   end(w) { if (this.phase !== 'fight') return;
     for (const f of this.f) if (['drink', 'pickup', 'attack'].includes(f.st)) f.set('idle');
     this.phase = 'ko'; this.pt = 0; this.winner = w; this.slow = 1; if (w) w.wins++; Snd.play('gong');
+    if (w && w.wins >= (this.o.goal || 2)) this.o.onDecided?.(w === this.f[0], this.f[0]);
     this.onRound?.(w);
   },
   dress(place) { Stage.build(Season.pick(store.get('season', 'auto'), new Date()), place); },
