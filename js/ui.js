@@ -4,7 +4,7 @@
   const $ = i => document.getElementById(i);
   // новичок: ещё ни одного законченного боя с ботом, турнира и «Ночи»
   const fresh = () => !['streak', 'cup', 'night', 'nightBest', 'titles'].some(k => store.get(k, null));
-  let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
+  let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : store.get('streak', null)?.level ?? 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
   const show = id => { const from = cur; if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') greet(); $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
