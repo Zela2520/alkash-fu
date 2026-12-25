@@ -19,9 +19,16 @@ const Snd = {
     this.lfo = a.createOscillator(); this.lfo.frequency.value = .45; this.lfoG = a.createGain(); this.lfoG.gain.value = 0; this.lfo.connect(this.lfoG);
     const n = a.sampleRate; this.nb = a.createBuffer(1, n, n); const d = this.nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   },
+  // Браузер свёрнут или открыта другая вкладка: останавливаем музыку и звуки, при возврате продолжаем с того же места.
+  hide(away) {
+    this.away = away;
+    if (!this.live) return;
+    const done = away ? this.ctx.suspend() : this.ctx.resume();
+    done?.catch?.(() => { /* телефон вернёт звук по первому нажатию */ });
+  },
   init() {
     this.warm(); if (!this.ctx) return;
-    this.ctx.resume(); if (this.live) return;
+    if (!this.away) this.ctx.resume(); if (this.live) return;
     this.live = true; this.lfo.start(); this.next = this.ctx.currentTime + .1;
     setInterval(() => this.tick(), 40);
   },
@@ -126,3 +133,4 @@ const Snd = {
     }
   }
 };
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => Snd.hide(document.hidden));
