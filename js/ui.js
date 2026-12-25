@@ -27,7 +27,7 @@
     // начатый обход двора: следующий соперник прямо из меню
     const ids = CHARS.map(c => c.id), { me, foe } = store.get('walk', null) || {}, step = Walk.state(store.get('beaten', null), me, ids, foe), b = $('b-next'); b.hidden = !step; if (!step) return;
     const p2 = ids.indexOf(step.next);
-    $('next-t').textContent = `Дальше — ${CHARS[p2].name}`; $('next-n').textContent = `Побито ${step.done} из ${step.of}`;
+    $('next-t').textContent = `Дальше — ${CHARS[p2].name}`; $('next-n').textContent = `Ты — ${CHARS[ids.indexOf(me)].name} · побито ${step.done} из ${step.of}`;
     b.onclick = () => go(() => begin({ mode: 'solo', p1: ids.indexOf(me), p2, diff, level: Walk.climb(diff, step.done, step.of), place: pick(Stage.PLACES) }))();
   }
   greet();

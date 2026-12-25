@@ -93,7 +93,8 @@
  #menu nav svg,#menu #b-online svg{width:19px;height:19px}
  #menu #b-online,.touch #menu #b-league{grid-column:span 2}
  #menu #b-next{grid-column:1/-1}
- #b-online small,#b-next small{display:inline;margin-left:10px;font-size:12px}
+ #b-online small{display:inline;margin-left:10px;font-size:12px}
+ #menu #b-next small{font-size:12px;margin:0}
  #b-online:after{font-size:24px}
  #menu .tools{margin-top:6px;gap:12px}#menu .tools button{font-size:13px;min-height:38px}
  #menu .credit{font-size:11px;margin:0}
