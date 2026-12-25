@@ -16,6 +16,14 @@ const Basics = {
   // кого взять первым и с кем драться: живучий и тот, кого чаще всех побеждает новичок без защиты
   FIRST: ['tolik', 'vovan'],
   advise(ids, picks) { return ids.indexOf(this.FIRST.slice(picks.length).concat(this.FIRST).find(id => !picks.includes(ids.indexOf(id)))); },
+  // Учим своего бойца в бою с ботом и с другом. Нажатия берём с этого устройства: у гостя бой считает хозяин.
+  teaches(g) { return (g.solo || g.o.mode === 'online') && !g.o.watching; },
+  // true — появилось новое, пора сохранить
+  step(g, keys, dt, key) {
+    if (!this.teaches(g) || g.phase !== 'fight') return false;
+    const tried = this.see(keys);
+    return this.explain(g.f[g.local], dt, g.f[1 - g.local], key) || tried;
+  },
   SHOW: 4.5, done: [], told: [], note: '', timer: 0,
   // true — рассказали новое, пора сохранить
   explain(f, dt, foe, key = k => k) {
@@ -25,12 +33,14 @@ const Basics = {
     this.told.push(id); this.note = this.NOTES[id][0].replace(/\{(\w)\}/, (_, k) => key(k)); this.timer = this.SHOW; return true;
   },
   // подряд: промахи издалека и пропущенные удары
-  fresh() { this.seen = { far: 0, hurt: 0, mv: null, t: 0, did: false, hurtT: 0 }; },
+  fresh() { this.seen = { far: 0, hurt: 0, mv: null, t: 0, hits: Infinity, landed: false, flash: 0 }; },
   watch(f, foe) {
     const n = this.seen, over = n.mv && (f.mv !== n.mv || f.t < n.t);
-    if (over && n.mv.hit[0] < 9) { if (n.did) n.far = n.hurt = 0; else if (foe && Math.abs(foe.x - f.x) > 170) n.far++; }
-    if (f.hurtT > n.hurtT) n.hurt++; if (f.st === 'block') n.hurt = 0;
-    n.mv = f.mv; n.t = f.t; n.did = f.did; n.hurtT = f.hurtT;
+    // Попадания берём из счётчика: он есть и в кадрах сети. Удар в блок тоже достал.
+    if (f.stats.hits > n.hits) { n.landed = true; n.far = n.hurt = 0; }
+    if (over) { if (n.mv.hit[0] < 9 && !n.landed && foe && foe.st !== 'block' && Math.abs(foe.x - f.x) > 170) n.far++; n.landed = false; }
+    if (f.flash > n.flash) n.hurt++; if (f.st === 'block') n.hurt = 0;
+    n.mv = f.mv; n.t = f.t; n.hits = f.stats.hits; n.flash = f.flash;
   },
   restore(saved, veteran, told = this.told) {
     this.fresh();
