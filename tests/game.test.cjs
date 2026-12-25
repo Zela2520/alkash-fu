@@ -1088,6 +1088,23 @@ test('В дуэли после отказа PeerJS гость повторяет
   assert.match(errors[0], /не найден/);
 });
 
+test('Подпись под таймером не закрывает крышки побед ни в одном этапе турнира', () => {
+  const { G } = game({ Touch:{ on:false }, Pads:{ on:false, owns:() => false } });
+  const labels = [];
+  // Ширина буквы около 0,6 кегля. От центра до края ближней крышки 48.
+  G.h = new Proxy({ font:'', fillText(s, x, y) { if (y === 80) labels.push({ s, half:s.length * parseFloat(this.font) * .3 }); } },
+    { get:(obj,key)=>obj[key] ?? (()=>{}) });
+  G.hud = {}; G.hs = 1;
+  for (const [vw, fs] of [[1280,1], [900,1.4]]) for (const stage of ['1/16 финала','1/8 финала','Четвертьфинал','Полуфинал','Финал']) {
+    G.vw = vw; G.fs = fs;
+    G.start({ mode:'cup', stage, p1:0, p2:1 });
+    G.phase = 'fight'; G.pt = 3; labels.length = 0;
+    G.paintHud(DT);
+    assert.equal(labels.length, 1);
+    assert.ok(labels[0].half < 48, `${labels[0].s}: половина ${labels[0].half}, до крышки 48`);
+  }
+});
+
 test('Подсказки о пробуждении и перегаре показывают действующие кнопки местного игрока', () => {
   const Touch = { on:false, NAMES:{L:'Удар', H:'Сильный', E:'Предмет', Q:'Выпить'} };
   const Pads = { on:false, owns:()=>Pads.on, NAMES:{L:'X', H:'Y', d:'↓', E:'LB', Q:'RB'} };
