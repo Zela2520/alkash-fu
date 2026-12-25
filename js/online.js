@@ -308,7 +308,10 @@ class PeerRoom {
     if (this.connected) {
       const idle = LinkQuality.idleMs?.(this.channel, this.last, now, slept) ?? now - this.last;
       if (idle > 6500) this.lost();
-      else this.send(this.channel.quality.ping());
+      else {
+        const ping = this.channel.quality.probe(this.channel.pingInterval);
+        if (ping) this.send(ping);
+      }
     } else if (this.channel && (now - this.attempt > opening ||
         (!this.host && this.ever && LinkQuality.unanswered(this.channel, now - this.attempt)))) this.lost();
     else if (!this.host && !this.channel) this.connect();

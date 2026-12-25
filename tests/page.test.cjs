@@ -147,7 +147,7 @@ function diagnostics(extra = {}) {
   const $ = id => elements[id] ||= { dataset:{}, setAttribute() {} };
   const G = { o:{}, local:1, netFrames:0 };
   const document = { hidden:false, addEventListener(type, fn) { events[type] = fn; } };
-  const online = { connection: () => ({ quality:{ stats: () => ({grade:'good',rtt:35,...extra}) } }) };
+  const online = { connection: () => ({ label:'До соперника', quality:{ stats: () => ({grade:'good',rtt:35,...extra}) } }) };
   const draw = vm.runInNewContext(panel + '\nshowRates', { G, $, document, online, league:online });
   const summary = () => $('net-summary').textContent;
   return { draw, summary, $, G, document, events };
@@ -402,4 +402,13 @@ test('При обрыве и восстановлении связи в турн
   assert.equal(dialog.open, true);
   hooks.state(state);
   assert.equal(dialog.open, false, 'вернулась пауза, прежнее окно выхода больше не нужно');
+});
+
+test('В диагностике отличим запасной узел от обычного соединения', () => {
+  const panel = diagnostics({ relay:true });
+  panel.draw(100);
+  assert.equal(panel.$('net-route').textContent, 'До соперника через узел');
+  const direct = diagnostics();
+  direct.draw(100);
+  assert.equal(direct.$('net-route').textContent, 'До соперника');
 });
