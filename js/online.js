@@ -60,7 +60,7 @@ const NetFrame = (() => {
     g.parts = packet.parts.map(p => unpack(partFields, p));
     g.pops = packet.pops;
     Stage.granny = packet.granny;
-    (g.netView ||= new NetView()).receive(g,packet.ack);
+    (g.netView ||= new NetView()).receive(g,packet.ack,undefined,packet.motion);
     for (const name of packet.sounds.slice(0, 12)) Snd.play(name);
   }
   return { capture, apply };
