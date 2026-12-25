@@ -70,7 +70,7 @@ function game(mode, net) {
   const timers = new Set(), track = (set, clear) => [(f, ms) => { const t = set(f, ms); timers.add(t); return t; }, clear];
   const [st, ct] = track(setTimeout, clearTimeout), [si, ci] = track(setInterval, clearInterval);
   const box = { Peer:direct(mode), WebSocket:net.WebSocket, crypto:globalThis.crypto };
-  const src = 'const FrameCodec = { encode:f => [f], decode:([f]) => f };\n' + 'const PeerRoom = { random:n => Math.random().toString(36).slice(2, 12).padEnd(n, "x") };\n' + read('relay-flow.js') + '\n' + read('relay.js') + '\nreturn { Peer:globalThis.Peer, Relay };';
+  const src = 'const FrameCodec = { encode:f => [f], decode:([f]) => f, motion:f => [f.seq] };\n' + 'const PeerRoom = { random:n => Math.random().toString(36).slice(2, 12).padEnd(n, "x") };\n' + read('relay-flow.js') + '\n' + read('relay.js') + '\nreturn { Peer:globalThis.Peer, Relay };';
   const out = new Function('globalThis', 'Peer', 'WebSocket', 'crypto', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', src)(
     box, box.Peer, box.WebSocket, box.crypto, st, ct, si, ci);
   return { ...out, stop() { for (const t of timers) { clearTimeout(t); clearInterval(t); } } };

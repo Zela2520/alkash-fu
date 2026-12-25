@@ -122,7 +122,7 @@ const Relay = (() => {
   class Channel extends Emitter {
     constructor(post, id, box, peer, metadata) {
       super();
-      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[] });
+      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[], motion:[] });
       this.frames = new RelayFrames();
       this.routes = new RelayRoutes();
       this.timer = setInterval(() => this.repeat(), 700);
@@ -153,11 +153,17 @@ const Relay = (() => {
     }
     frame(m) {
       const now = performance.now();
-      if (this.bout !== m.id || now-this.lastFrame > 500) this.sounds = [];
+      if (this.bout !== m.id || now-this.lastFrame > 500) { this.sounds = []; this.motion = []; }
       this.bout = m.id;
-      if (this.relay && now - this.lastFrame < (this.node?.gap ?? 60) - 8) { this.sounds = this.sounds.concat(m.sounds || []).slice(-12); return null; }
+      if (this.relay && now - this.lastFrame < (this.node?.gap ?? 60) - 8) {
+        this.sounds = this.sounds.concat(m.sounds || []).slice(-12);
+        // Узел берёт мало сообщений, поэтому движение между снимками уедет вместе со следующим.
+        if (this.odd = !this.odd) this.motion = [...this.motion, FrameCodec.motion(m)].slice(-4);
+        return null;
+      }
       this.lastFrame = now;
       if (this.sounds.length) { m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) }; this.sounds = []; }
+      if (this.motion.length) { m = { ...m, motion:this.motion }; this.motion = []; }
       const d = FrameCodec.encode(m);
       const frame = this.v2 ? this.frames.pack(d,now,this.active ? this.fast : this.node) : {d};
       this.raw({ k:'f', ...frame });
@@ -319,7 +325,7 @@ const Relay = (() => {
     c.on('end', () => { clearInterval(timer); clearTimeout(limit); post.close(); });
     return c;
   }
-  return { Emitter, listen, dial, NODES };
+  return { Emitter, Channel, listen, dial, NODES };
 })();
 
 // Peer с запасным путём: те же вызовы и события, что у библиотеки PeerJS
