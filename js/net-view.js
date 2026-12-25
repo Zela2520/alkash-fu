@@ -9,7 +9,8 @@ class NetView {
   }
   reset() {
     this.input = this.action = this.drawn = this.from = this.target = null;
-    this.lead = 0;
+    this.lead = this.motion = 0;
+    this.delay = null;
   }
   receive(g, ack, now = performance.now()) {
     const gap = now - this.at;
@@ -22,11 +23,17 @@ class NetView {
       // ограничиваем сглаживание сильнее, чтобы не задерживать реакцию.
       this.interval = clamp(.8 * this.interval + .2 * gap, 16, g.o.watching ? 112 : 55);
     }
+    if (this.target && g.local === 1 && gap > 0) {
+      const speed = (g.f[1].x - this.target[1].x) / gap;
+      this.motion = Math.abs(speed) < .6 ? speed : 0;
+    }
     this.target = g.f.map(({x,y,dir,pose}) => ({x,y,dir,pose}));
     this.at = now;
     this.round = g.round;
     if (!Number.isSafeInteger(ack)) return;
     if (this.input && this.input.seq <= ack && !this.input.confirmed) {
+      const delay = clamp(now-this.input.at,0,240);
+      this.delay = this.delay == null ? delay : .7*this.delay + .3*delay;
       this.input.confirmed = true;
       this.input.correctUntil = now + 90;
     }
@@ -80,11 +87,17 @@ class NetView {
       else if (keys.d && !dx) view.pose = POSE.crouch;
       else if (!dx && !keys.B) view.pose = POSE.guard;
     }
-    if (pending && dx && !keys.B && !start) {
+    // При удержании кнопки подтверждение не должно отбрасывать бойца назад.
+    // Продолжаем только движение, уже видимое в снимках хозяина.
+    if (dx && dx*this.lead < 0) this.lead = 0;
+    const moving = input.confirmed && this.motion*dx > 0 && now-this.at < 100;
+    if ((pending || moving) && dx && !keys.B && !start) {
       const opponent = g.f[1-f.side];
       const room = (opponent.x-f.x)*dx;
       const limit = room > 0 ? clamp(room-BODY,0,32) : 32;
-      this.lead = clamp(this.lead + dx*285*f.ch.spd*dt,-limit,limit);
+      const target = moving ? this.motion * (this.delay/2 + now-this.at) : dx*limit;
+      const step = 285*f.ch.spd*dt;
+      this.lead = clamp(this.lead + clamp(target-this.lead,-step,step),-limit,limit);
     } else this.lead *= Math.exp(-dt*20);
     view.x = clamp(view.x + this.lead,-ARENA,ARENA);
   }

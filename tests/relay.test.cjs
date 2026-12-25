@@ -56,7 +56,7 @@ function direct(mode) {
     connect(id, o) {
       const c = new Conn(id, o.metadata), host = rooms.get(id);
       if (!host) { setTimeout(() => this.emit('error', { type:'peer-unavailable' })); return c; }
-      if (mode === 'ok') setTimeout(() => {
+      if (mode === 'ok' || (mode === 'recover' && o.metadata.kind === 'upgrade')) setTimeout(() => {
         const h = new Conn(this.id, o.metadata); c.other = h; h.other = c;
         host.emit('connection', h); h.open = c.open = true; h.emit('open'); c.emit('open');
       });
@@ -70,7 +70,7 @@ function game(mode, net) {
   const timers = new Set(), track = (set, clear) => [(f, ms) => { const t = set(f, ms); timers.add(t); return t; }, clear];
   const [st, ct] = track(setTimeout, clearTimeout), [si, ci] = track(setInterval, clearInterval);
   const box = { Peer:direct(mode), WebSocket:net.WebSocket, crypto:globalThis.crypto };
-  const src = 'const FrameCodec = { encode:f => [f], decode:([f]) => f };\n' + 'const PeerRoom = { random:n => Math.random().toString(36).slice(2, 12).padEnd(n, "x") };\n' + read('relay.js') + '\nreturn { Peer:globalThis.Peer, Relay };';
+  const src = 'const FrameCodec = { encode:f => [f], decode:([f]) => f };\n' + 'const PeerRoom = { random:n => Math.random().toString(36).slice(2, 12).padEnd(n, "x") };\n' + read('relay-flow.js') + '\n' + read('relay.js') + '\nreturn { Peer:globalThis.Peer, Relay };';
   const out = new Function('globalThis', 'Peer', 'WebSocket', 'crypto', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', src)(
     box, box.Peer, box.WebSocket, box.crypto, st, ct, si, ci);
   return { ...out, stop() { for (const t of timers) { clearTimeout(t); clearInterval(t); } } };
@@ -200,4 +200,50 @@ test('На медленном узле обе стороны сообщают о
       assert.equal(c.send({ t:'frame', seq:2 }),null);
     }
   } finally { m.end(); }
+});
+
+test('Быстрый узел принимает 30 снимков за секунду, медленный пропускает итог без ожидания',async()=>{
+  const m=await meet('blocked');
+  try {
+    await until(()=>nodeName(m.h)==='быстрый');
+    for(let i=0;i<30;i++) {
+      m.h.lastFrame=performance.now()-1000/30;
+      assert.notEqual(m.h.send({t:'frame',seq:i}),null);
+    }
+    await until(()=>m.log.guest.length===30);
+    m.h.node=m.host.post.nodes[1];
+    assert.notEqual(m.h.send({t:'frame',seq:31,game:[0,0,'over']}),null);
+  } finally {m.end()}
+});
+
+test('Возврат WebRTC и обрыв прямого пути не создают новую игровую сессию',async()=>{
+  const m=await meet('recover');
+  try {
+    m.c.send({t:'pick'});
+    await until(()=>m.log.host.length===1);
+    m.c.real.nextTry=0;
+    await until(()=>!m.h.relay && !m.c.relay);
+    m.c.send({t:'step'});
+    await until(()=>m.log.host.length===2);
+    m.c.real.fast.close();
+    assert.ok(m.h.relay && m.c.relay && m.c.open && m.h.open);
+    m.c.send({t:'hit'});
+    await until(()=>m.log.host.length===3);
+    assert.deepEqual(m.log.host.map(x=>x.t),['pick','step','hit']);
+    assert.equal(m.log.links.length,1);
+  } finally {m.end()}
+});
+
+test('Если WebRTC молчит без close, итог доходит через узел ровно один раз',async()=>{
+  const m=await meet('recover');
+  try {
+    m.c.real.nextTry=0;
+    await until(()=>!m.h.relay && !m.c.relay);
+    m.h.fast.send=m.c.real.fast.send=()=>{};
+    m.h.send({t:'frame',game:[0,0,'over'],seq:50,win:1});
+    await until(()=>m.log.guest.length,6000);
+    assert.deepEqual(m.log.guest.map(x=>x.win),[1]);
+    assert.ok(m.h.relay && m.c.relay && m.c.open && m.h.open);
+    assert.equal(m.log.links.length,1);
+  } finally {m.end()}
 });

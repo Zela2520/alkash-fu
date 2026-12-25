@@ -5,7 +5,7 @@
 
 const Relay = (() => {
   // gap — пауза между снимками боя: второй узел пропускает не больше десяти сообщений в секунду
-  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:60 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:170, pingInterval:1800 }];
+  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:0 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:170, pingInterval:1800 }];
   const text = new TextEncoder(), untext = new TextDecoder();
 
   class Emitter {
@@ -122,47 +122,150 @@ const Relay = (() => {
   class Channel extends Emitter {
     constructor(post, id, box, peer, metadata) {
       super();
-      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', relay:true, open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[] });
+      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[] });
+      this.frames = new RelayFrames();
+      this.routes = new RelayRoutes();
       this.timer = setInterval(() => this.repeat(), 700);
     }
-    get pingInterval() { return this.node?.pingInterval; }
-    get dataChannel() { return { bufferedAmount:this.node?.ws?.bufferedAmount || 0 }; }
+    get relay() { return !this.active; }
+    get pingInterval() { return this.relay ? this.node?.pingInterval : undefined; }
+    get dataChannel() { return this.relay ? this.node?.ws : this.fast.dataChannel; }
     // Каждое сообщение заодно подтверждает принятые: медленный узел ограничивает их число
     raw(m) {
       if (m.k !== 'x') { m = { ...m, g:this.got }; clearTimeout(this.ack); this.ack = 0; }
+      if (this.active && this.sendDirect(m) && m.k !== 'x') return;
       this.post.post(this.box, { c:this.id, ...m }, this.node?.ready ? this.node : null);
     }
     confirmed(n) { if (Number.isSafeInteger(n)) this.unsent = this.unsent.filter(r => r.n > n); }
     start() { if (this.open || this.closed) return; this.open = true; this.emit('open'); }
     send(m) {
       if (!this.open) throw Error('closed');
-      if (m.t === 'frame') return this.frame(m);
+      if (m.t === 'frame') {
+        // У итога и снимка на паузе может не быть следующего кадра.
+        // Подтверждаем их в общей очереди, даже если путь пропал без close.
+        if (!m.still && m.game?.[2] !== 'over') return this.frame(m);
+        this.frames.base = null;
+        if (this.sounds.length) m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) };
+        this.sounds = [];
+      }
       const row = { k:'d', n:this.next++, d:m, at:Date.now() };
-      this.unsent.push(row); this.raw({ k:'d', n:row.n, d:m });
+      this.unsent.push(row); this.raw({ k:'d', n:row.n, d:m, v:2 });
     }
     frame(m) {
       const now = performance.now();
-      if (!m.still && now - this.lastFrame < (this.node?.gap || 60) - 8) { this.sounds = this.sounds.concat(m.sounds || []).slice(-12); return null; }
+      if (this.bout !== m.id || now-this.lastFrame > 500) this.sounds = [];
+      this.bout = m.id;
+      if (this.relay && now - this.lastFrame < (this.node?.gap ?? 60) - 8) { this.sounds = this.sounds.concat(m.sounds || []).slice(-12); return null; }
       this.lastFrame = now;
       if (this.sounds.length) { m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) }; this.sounds = []; }
-      this.raw({ k:'f', d:FrameCodec.encode(m) });
+      const d = FrameCodec.encode(m);
+      const frame = this.v2 ? this.frames.pack(d,now,this.active ? this.fast : this.node) : {d};
+      this.raw({ k:'f', ...frame });
     }
     repeat() {
       const now = Date.now();
-      // Быстрый узел мог ответить позже медленного: пробуем его, собеседник перейдёт следом
-      if (this.open && this.node) for (const n of this.post.nodes) if (n.ready && n.index < this.node.index) this.post.post(this.box, { c:this.id, k:'p' }, n);
+      if (this.open) {
+        this.checkDirect(now);
+        this.checkNodes(performance.now());
+      }
       for (const row of this.unsent.slice(0, 12)) if (now - row.at > 650) { row.at = now; this.raw({ k:'d', n:row.n, d:row.d }); }
+    }
+    checkNodes(now) {
+      for (const n of this.post.nodes) {
+        if (!n.ready) continue;
+        if (!this.v2) {
+          if (n.index < this.node?.index) this.post.post(this.box, { c:this.id,k:'p' }, n);
+          continue;
+        }
+        const path = this.routes.paths.get(n);
+        const interval = !path || path.count < 2 ? 700 : (n.gap || this.active) ? 2800 : 1400;
+        if (path && now-path.sent < interval-50) continue;
+        this.routes.probe(n,now);
+        this.post.post(this.box,{c:this.id,k:'p',at:now},n);
+      }
+      this.node = this.routes.best(this.post.nodes,this.node,now);
+    }
+    // Прямой путь остаётся частью той же сессии. Номера команд и очередь
+    // подтверждений общие, повторного входа в комнату нет.
+    attach(c) {
+      if (!this.open || this.fast || !this.v2 || c.serialization !== 'json') return c.close();
+      this.fast = c;
+      this.lastEcho = Date.now();
+      this.probe = null;
+      this.slow = this.success = 0;
+      const failed = () => { if (this.fast === c) this.dropDirect(); };
+      c.on('close',failed);
+      c.on('error',failed);
+      c.on('data',m => {
+        if (this.fast !== c || !c.open || !m) return;
+        if (m.k === 'test') return this.sendDirect({k:'echo',at:m.at});
+        if (m.k !== 'echo') return this.take(m,null);
+        if (m.at !== this.probe || !Number.isFinite(this.probe)) return;
+        const ms = performance.now()-this.probe;
+        this.probe = null;
+        this.lastEcho = Date.now();
+        const limit = this.routes.paths.get(this.node)?.rtt ?? 250;
+        if (ms > limit+30) {
+          if (++this.slow >= 3) this.dropDirect();
+          this.success = 0;
+        } else {
+          this.slow = 0;
+          if (++this.success >= 3) this.active = true;
+        }
+      });
+    }
+    sendDirect(m) {
+      try {
+        if (this.fast?.open) { this.fast.send(m); return true; }
+      } catch { /* повторим через узел */ }
+      this.dropDirect();
+      return false;
+    }
+    dropDirect() {
+      const c = this.fast;
+      if (this.active) for (const row of this.unsent) row.at = 0;
+      this.fast = null; this.active = false;
+      this.nextTry = Date.now()+30000;
+      c?.close();
+    }
+    checkDirect(now) {
+      if (this.fast) {
+        if (now-this.lastEcho > (this.active ? 2100 : 8000)) return this.dropDirect();
+        if (this.fast.open) {
+          if (this.probe != null) this.success = 0;
+          this.probe = performance.now();
+          this.sendDirect({k:'test',at:this.probe});
+        }
+      } else if (this.v2 && this.tryDirect && now >= this.nextTry) {
+        this.nextTry = now+30000;
+        try {
+          const c = this.tryDirect();
+          if (c) this.attach(c);
+        } catch { /* узел продолжает работать */ }
+      }
     }
     take(m, node) {
       if (this.closed) return;
       const now = Date.now();
-      if (!this.node?.ready || node.index < this.node.index || (node !== this.node && now - this.heard > 2000)) this.node = node;
-      if (node === this.node) this.heard = now;
+      if (m.v === 2) this.v2 = true;
+      if (node && this.v2 && m.k === 'p') return this.post.post(this.box,{c:this.id,k:'a',echo:m.at,n:this.got},node);
+      if (node && m.echo != null) {
+        this.routes.reply(node,m.echo,performance.now());
+        return this.confirmed(m.n);
+      }
+      if (node && (!this.node?.ready || (!this.v2 && node.index < this.node.index) || now-this.heard > 2000)) this.node = node;
+      if (node && node === this.node) this.heard = now;
       this.confirmed(m.g);
       if (m.k === 'x') return this.finish();
       if (m.k === 'a') return this.confirmed(m.n);
       if (m.k === 'p') return this.raw({ k:'a', n:this.got });
-      if (m.k === 'f') { if (this.open) try { this.emit('data', FrameCodec.decode(m.d)); } catch { /* пропускаем снимок */ } return; }
+      if (m.k === 'f') {
+        if (this.open) try {
+          const d = m.f == null ? m.d : this.frames.unpack(m);
+          if (d) this.emit('data', FrameCodec.decode(d));
+        } catch { /* пропускаем снимок */ }
+        return;
+      }
       if (m.k !== 'd' || !Number.isSafeInteger(m.n)) return;
       this.start();
       if (m.n > this.got && m.n < this.got + 500) this.early.set(m.n, m.d);
@@ -172,7 +275,7 @@ const Relay = (() => {
     finish() {
       if (this.closed) return;
       this.closed = true; this.open = false;
-      clearInterval(this.timer); clearTimeout(this.ack);
+      clearInterval(this.timer); clearTimeout(this.ack); this.dropDirect();
       this.emit('end'); this.emit('close');
     }
     close() { if (!this.closed) { this.raw({ k:'x' }); this.finish(); } }
@@ -190,8 +293,14 @@ const Relay = (() => {
         c = new Channel(post, m.c, m.c, m.c, m.m); channels.set(m.c, c); c.node = node;
         post.emit('connection', c);
       }
-      c.take({ k:'open' }, node); post.post(m.c, { c:m.c, k:'ok' }, node); c.start();
+      c.take(m, node); post.post(m.c, { c:m.c, k:'ok', v:2 }, node); c.start();
     });
+    post.upgrade = c => {
+      const {channel,token} = c.metadata;
+      const link = channels.get(channel);
+      if (!link?.open || typeof token !== 'string' || token !== link.metadata?.token) return c.close();
+      link.attach(c);
+    };
     // Уход хозяина должен дойти до гостей раньше, чем закроются узлы
     const close = post.close;
     post.close = () => { for (const c of channels.values()) c.close(); close.call(post); };
@@ -202,7 +311,7 @@ const Relay = (() => {
   function dial(address, metadata, patience = 6000) {
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => (x % 36).toString(36)).join('');
     const post = new Post(address, id), c = new Channel(post, id, 'host', address, metadata);
-    const knock = () => { if (!c.open && !c.closed && post.ready) post.post('host', { c:id, k:'open', m:metadata }); };
+    const knock = () => { if (!c.open && !c.closed && post.ready) post.post('host', { c:id, k:'open', v:2, m:metadata }); };
     const timer = setInterval(knock, 900), limit = setTimeout(() => { if (!c.open) c.close(); }, patience);
     post.on('change', () => { if (post.broken) c.finish(); else knock(); });
     post.on('message', (m, node) => { if (m.c !== id) return; if (m.k === 'ok') { c.take(m, node); c.start(); } else c.take(m, node); });
@@ -280,7 +389,10 @@ function withRelay(Direct, relay = Relay) {
       this.direct = d;
       const mine = f => (...a) => { if (this.direct === d && !this.destroyed) f(...a); };
       d.on('open', mine(() => { this.opened = true; this.update(); }));
-      d.on('connection', mine(c => { this.watch(c); this.emit('connection', c); }));
+      d.on('connection', mine(c => {
+        if (c.metadata?.kind === 'upgrade') return this.post ? this.post.upgrade(c) : c.close();
+        this.watch(c); this.emit('connection', c);
+      }));
       d.on('disconnected', mine(() => this.update()));
       d.on('close', mine(() => this.update()));
       d.on('error', mine(e => {
@@ -317,7 +429,7 @@ function withRelay(Direct, relay = Relay) {
     heal() {
       const d = this.direct;
       if (this.destroyed || !d) return;
-      if (d.destroyed) { if (this.address) { this.healed = true; this.join(); } } else if (d.disconnected) try { d.reconnect(); } catch { /* повторим */ }
+      if (d.destroyed) { if (this.address || this.links.size) { this.healed = true; this.join(); } } else if (d.disconnected) try { d.reconnect(); } catch { /* повторим */ }
     }
     reconnect() { this.heal(); }
     connect(id, options) {
@@ -327,7 +439,16 @@ function withRelay(Direct, relay = Relay) {
       // Канал пары в турнире и без узла идёт через организатора.
       if (id.startsWith('alkashfu')) l.fallback = () => {
         if (l.relayed || l.closed || l.real) return;
-        l.relayed = true; clearTimeout(timer); l.add(relay.dial(id, options.metadata));
+        l.relayed = true; clearTimeout(timer);
+        const channel = relay.dial(id, options.metadata);
+        l.add(channel);
+        channel.nextTry = Date.now() + (this.shaky ? 30000 : 7000);
+        channel.tryDirect = () => {
+          const peer = this.direct;
+          if (l.real !== channel || !peer?.open || peer.disconnected || peer.destroyed) return;
+          const metadata = { kind:'upgrade',channel:channel.id,token:options.metadata.token };
+          return peer.connect(id,{...options,metadata});
+        };
       };
       l.stop = () => {
         clearTimeout(timer); this.links.delete(l);

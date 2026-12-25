@@ -1216,3 +1216,39 @@ test('Смена бойца переживает потерю отмены ст�
   assert.equal(host.G.o.p2,2);
   assert.equal(guest.match.fighting,true);
 });
+
+test('Гость продолжает шаг после подтверждения, разворот и удар гасят прогноз', () => {
+  const {G,NetView}=game();
+  G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
+  const view=new NetView(), f=G.f[1];
+  view.receive(G,0,0);
+  view.press(G,{l:true,r:false},1,1);
+  for(let i=1;i<=9;i++) view.fighters(G,DT,i*16);
+  f.x-=5;
+  view.receive(G,1,150);
+  for(let i=1;i<=8;i++) {
+    f.x-=4;
+    view.receive(G,1,150+i*17);
+    view.fighters(G,DT,150+i*17);
+  }
+  assert.ok(view.lead < -14 && view.lead >= -32);
+  assert.equal(f.x,163);
+  view.press(G,{l:false,r:true},2,290);
+  view.fighters(G,DT,300);
+  assert.ok(view.lead>0);
+  f.st='hit'; view.receive(G,2,310);
+  assert.equal(view.fighters(G,DT,311)[1].x,f.x);
+  assert.equal(view.lead,0);
+});
+
+test('Через узел растущая задержка без потерь снижает частоту, стабильная связь её возвращает',()=>{
+  const {openLink}=game(), c={relay:true};
+  openLink(c,()=>{});
+  const q=c.quality;
+  [110,260,400].forEach((rtt,i)=>q.sample({...q.ping(i*500),loss:0},i*500+rtt));
+  assert.equal(q.mode,2);
+  for(let i=3;i<18;i++)q.sample({...q.ping(i*500),loss:0},i*500+110);
+  assert.equal(q.mode,0);
+  c.relay=false;
+  assert.equal(q.stats().relay,false);
+});
