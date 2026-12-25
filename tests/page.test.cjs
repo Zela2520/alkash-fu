@@ -68,7 +68,7 @@ function keyboard() {
   const app = {
     cur: 'select', document: { activeElement: {} }, $: () => ({ hidden:true }), league: {},
     addEventListener(type, handler) { app.keydown = handler; },
-    back() { app.cur = 'room'; }, online: { leave() { app.cur = 'menu'; } },
+    back() { app.cur = 'room'; }, online: { escape() { app.cur = 'menu'; } },
     pause() { app.cur = 'pause'; }, resume() { app.cur = null; }
   };
   vm.runInNewContext(handlers, app);

@@ -240,12 +240,30 @@ for (const when of ['лобби', 'бой']) test('Гость обновил с�
   assert.equal(host.elements['room-url'].value, link);
   assert.equal(host.elements.choice1.textContent, 'Ждём друга…');
   assert.match(host.elements['room-msg'].textContent, /Соперник вышел/);
+  assert.equal(host.focus(), when === 'бой' ? 'room-title' : 'room-action', 'прыжок посреди боя ничего не нажимает');
   const second = browser(hash);
   second.match.pick(2); flush();
   for (const client of [host, second]) {
     assert.equal(client.match.fighting, true);
     assert.deepEqual([client.G.o.p1, client.G.o.p2], [0, 2]);
   }
+});
+
+test('Уворот или прыжок, начатые в бою, не закрывают комнату после ухода гостя', () => {
+  const net = duelNetwork(), { browser, flush } = net;
+  const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+  host.match.pick(0); guest.match.pick(1); flush();
+  net.advance(5000);
+  guest.match.leave(); flush();
+  net.advance(900);
+  host.match.escape(); host.elements.leave.onclick(); host.elements['room-action'].onclick(); flush();
+  assert.equal(host.match.active, true);
+  assert.equal(host.screen(), 'room');
+  net.advance(200);
+  host.elements['room-action'].onclick();
+  assert.equal(host.screen(), 'select');
+  host.match.back(); host.match.escape();
+  assert.equal(host.match.active, false);
 });
 
 test('Гость вышел, пока хозяин выбирает бойца: карточки остаются открытыми', () => {
