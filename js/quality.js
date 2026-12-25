@@ -56,6 +56,12 @@ class LinkQuality {
     for (const i of this.received) if (i <= end) missing--;
     return Math.round(100 * missing / count);
   }
+  // На узле с лимитом оставляем больше сообщений для ввода и кадров.
+  probe(interval = 0, now = performance.now()) {
+    if (now - (this.lastProbe ?? -Infinity) < interval) return null;
+    this.lastProbe = now;
+    return this.ping(now);
+  }
   ping(now = performance.now()) {
     if (this.pending.size >= 8) this.pending.delete(this.pending.values().next().value);
     this.pending.add(now);
@@ -140,12 +146,13 @@ class LinkQuality {
       busy || severity === 2 || rtt >= 180 ? 'bad' :
       severity || rtt >= 90 ? 'fair' : 'good';
     const fallback = !stale && !!(this.remoteFallback || (this.fallback && now - this.lastSend < 2000));
-    return { grade, rtt, peak, jitter, loss, mode, busy, fallback };
+    return { grade, rtt, peak, jitter, loss, mode, busy, fallback, relay:this.relay };
   }
 }
 
 function openLink(c, receive) {
   c.quality = new LinkQuality();
+  c.quality.relay = !!c.relay;
   c.sendFrame = frameChannel(c, receive);
 }
 
@@ -160,6 +167,5 @@ function sendSnapshot(c, frame) {
     c.quality.congested();
     return null;
   }
-  c.send(data);
-  return true;
+  return c.send(data) === null ? null : true;
 }

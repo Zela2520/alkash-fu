@@ -5,7 +5,7 @@
 
 const Relay = (() => {
   // gap — пауза между снимками боя: второй узел пропускает не больше десяти сообщений в секунду
-  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:60 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:220 }];
+  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:60 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:170, pingInterval:1800 }];
   const text = new TextEncoder(), untext = new TextDecoder();
 
   class Emitter {
@@ -125,6 +125,7 @@ const Relay = (() => {
       Object.assign(this, { post, id, box, peer, metadata, serialization:'json', relay:true, open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[] });
       this.timer = setInterval(() => this.repeat(), 700);
     }
+    get pingInterval() { return this.node?.pingInterval; }
     get dataChannel() { return { bufferedAmount:this.node?.ws?.bufferedAmount || 0 }; }
     // Каждое сообщение заодно подтверждает принятые: медленный узел ограничивает их число
     raw(m) {
@@ -141,7 +142,7 @@ const Relay = (() => {
     }
     frame(m) {
       const now = performance.now();
-      if (!m.still && now - this.lastFrame < (this.node?.gap || 60) - 8) { this.sounds = this.sounds.concat(m.sounds || []).slice(-12); return; }
+      if (!m.still && now - this.lastFrame < (this.node?.gap || 60) - 8) { this.sounds = this.sounds.concat(m.sounds || []).slice(-12); return null; }
       this.lastFrame = now;
       if (this.sounds.length) { m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) }; this.sounds = []; }
       this.raw({ k:'f', d:FrameCodec.encode(m) });
@@ -220,9 +221,15 @@ function withRelay(Direct, relay = Relay) {
     constructor(peer, metadata) { super(); Object.assign(this, { peer, metadata, serialization:'json', real:null, tries:new Set(), closed:false }); }
     get open() { return !!this.real?.open; }
     get relay() { return !!this.real?.relay; }
+    get pingInterval() { return this.real?.pingInterval; }
     get dataChannel() { return this.real?.dataChannel; }
-    // пока пробуем узел, молчание PeerJS не повод начинать заново
-    get peerConnection() { return this.real ? this.real.peerConnection : this.relayed ? undefined : this.direct?.peerConnection; }
+    // Пока пробуем узел, молчание PeerJS не повод начинать заново.
+    // Если ответ уже есть, PeerStart должен дать ICE время согласовать маршрут.
+    get peerConnection() {
+      if (this.real) return this.real.peerConnection;
+      const pc = this.direct?.peerConnection;
+      return this.relayed && !pc?.remoteDescription ? undefined : pc;
+    }
     add(c) {
       this.tries.add(c);
       c.on('open', () => {
@@ -241,7 +248,7 @@ function withRelay(Direct, relay = Relay) {
     }
     missed(c) { if (!c.relay && this.fallback) this.fallback(); if (!this.tries.size) this.fail(); }
     fail() { if (this.closed) return; this.closed = true; this.stop?.(); this.emit('close'); }
-    send(m) { this.real.send(m); }
+    send(m) { return this.real.send(m); }
     close() { if (this.closed) return; this.closed = true; this.stop?.(); for (const c of [...this.tries]) c.close(); }
   }
 

@@ -1106,3 +1106,21 @@ test('После неудачного входа по приглашению м�
   assert.match(guest.elements['room-msg'].textContent, /не найден/);
   assert.equal(guest.elements.code?.value, 'ABCDE23456');
 });
+
+test('Счётчик отправки не включает отсеянные узлом кадры', () => {
+  const { openLink, sendSnapshot } = game({performance});
+  const c = { relay:true, send:() => null };
+  openLink(c,()=>{});
+  assert.equal(sendSnapshot(c,{t:'frame'}),null);
+  assert.equal(c.quality.stats().relay,true);
+});
+
+test('На медленном узле не создаём лишние проверки связи, при смене маршрута частота восстанавливается', () => {
+  const { LinkQuality } = game();
+  const q = new LinkQuality();
+  assert.ok(q.probe(1800,0));
+  for (const ms of [500,1000,1500]) assert.equal(q.probe(1800,ms),null);
+  assert.equal(q.pending.size,1);
+  assert.ok(q.probe(1800,2000));
+  assert.ok(q.probe(undefined,2500));
+});

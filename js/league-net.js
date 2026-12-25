@@ -72,7 +72,9 @@ class LeagueNet {
     } catch { return false; }
   }
   probe(c) {
-    if (c?.open && c.quality) this.send(c, c.quality.ping());
+    if (!c?.open || !c.quality) return;
+    const ping = c.quality.probe(c.pingInterval);
+    if (ping) this.send(c, ping);
   }
   telemetry(c, m) {
     if (m.t === 'ping') this.send(c, c.quality.pong(m));

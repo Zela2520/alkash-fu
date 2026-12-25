@@ -363,7 +363,7 @@
     const spoken = [status, ...metrics.filter(value => value !== status)].join(' · ');
     toggle.setAttribute('aria-label', 'Диагностика соединения. ' + spoken);
     $('net-grade').textContent = status;
-    $('net-route').textContent = label;
+    $('net-route').textContent = q.relay ? label + ' через узел' : label;
     $('net-rtt').textContent = ms(q.rtt);
     $('net-peak').textContent = ms(q.peak);
     $('net-jitter').textContent = ms(q.jitter);

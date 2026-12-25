@@ -176,3 +176,28 @@ test('Быстрый узел пропал только у одного: оба 
     } finally { clearInterval(talk); }
   } finally { m.end(); }
 });
+
+test('Запасной путь не скрывает уже полученный ответ WebRTC от таймера входа', async () => {
+  const net = broker({ down:() => true }), g = game('nopath', net);
+  const guest = new g.Peer({});
+  try {
+    await until(() => guest.open);
+    const link = guest.connect('alkashfu-v2-ABCDE23456', { metadata:{} });
+    const pc = link.direct.peerConnection = { remoteDescription:null, iceConnectionState:'checking' };
+    link.fallback();
+    assert.equal(link.peerConnection, undefined, 'молчание PeerJS не мешает дождаться узла');
+    pc.remoteDescription = { type:'answer' };
+    assert.equal(link.peerConnection, pc);
+  } finally { guest.destroy(); g.stop(); }
+});
+
+test('На медленном узле обе стороны сообщают об ограничениях кадров и частоты проверки связи', async () => {
+  const m = await meet('blocked', { down:url => url.includes('hivemq') });
+  try {
+    for (const c of [m.h,m.c]) {
+      assert.equal(c.pingInterval,1800);
+      assert.notEqual(c.send({ t:'frame', seq:1 }),null);
+      assert.equal(c.send({ t:'frame', seq:2 }),null);
+    }
+  } finally { m.end(); }
+});
