@@ -1,0 +1,151 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const EventEmitter = require('node:events');
+const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(f, ms = 5000) { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw Error('не дождались: ' + f); await wait(10); } }
+
+// Поддельный узел MQTT: понимает вход, подписку и рассылку, может терять сообщения
+function broker({ down = () => false, lose = () => false } = {}) {
+  const all = new Set(), seen = [];
+  class WebSocket {
+    constructor(url) {
+      this.url = url; this.bufferedAmount = 0; all.add(this);
+      setTimeout(() => { if (down(url)) { all.delete(this); this.onerror?.(); } else this.onopen?.(); });
+    }
+    close() { all.delete(this); }
+    push(bytes) { const b = Uint8Array.from(bytes); setTimeout(() => { if (all.has(this)) this.onmessage?.({ data:b.buffer }); }); }
+    send(b) {
+      const type = b[0] >> 4; let p = 1; while (b[p++] & 128);
+      const body = b.subarray(p);
+      if (type === 1) this.push([0x20, 2, 0, 0]);
+      if (type === 8) { this.topic = Buffer.from(body.subarray(4, 4 + (body[2] << 8 | body[3]))).toString(); this.push([0x90, 3, 0, 1, 0]); }
+      if (type === 12) this.push([0xd0, 0]);
+      if (type === 3) {
+        const topic = Buffer.from(body.subarray(2, 2 + (body[0] << 8 | body[1]))).toString();
+        seen.push(Buffer.from(b).toString('latin1'));
+        if (lose(seen.length)) return;
+        for (const s of all) if (s.url === this.url && s.topic === topic) s.push(b);
+      }
+    }
+  }
+  return { WebSocket, seen, all };
+}
+
+// Поддельный PeerJS: режим blocked — сервер недоступен, nopath — знакомит, но прямого пути нет
+function direct(mode) {
+  const rooms = new Map(); let n = 0;
+  class Conn extends EventEmitter {
+    constructor(peer, metadata) { super(); Object.assign(this, { peer, metadata, serialization:'json', open:false }); this.on('error', () => {}); }
+    send(m) { const d = structuredClone(m); setTimeout(() => this.other?.emit('data', d)); }
+    close() { if (this.shut) return; this.shut = true; this.open = false; this.emit('close'); this.other?.close(); }
+  }
+  return class Peer extends EventEmitter {
+    constructor(id) {
+      super(); this.on('error', () => {});
+      this.id = typeof id === 'string' ? id : 'guest' + ++n; this.open = this.destroyed = this.disconnected = false;
+      setTimeout(() => {
+        if (this.destroyed) return;
+        if (mode === 'blocked') { this.destroyed = true; this.emit('error', { type:'network' }); return; }
+        this.open = true; rooms.set(this.id, this); this.emit('open');
+      });
+    }
+    connect(id, o) {
+      const c = new Conn(id, o.metadata), host = rooms.get(id);
+      if (!host) { setTimeout(() => this.emit('error', { type:'peer-unavailable' })); return c; }
+      if (mode === 'ok') setTimeout(() => {
+        const h = new Conn(this.id, o.metadata); c.other = h; h.other = c;
+        host.emit('connection', h); h.open = c.open = true; h.emit('open'); c.emit('open');
+      });
+      return c;
+    }
+    reconnect() {} destroy() { this.destroyed = true; this.open = false; rooms.delete(this.id); }
+  };
+}
+
+function game(mode, net) {
+  const timers = new Set(), track = (set, clear) => [(f, ms) => { const t = set(f, ms); timers.add(t); return t; }, clear];
+  const [st, ct] = track(setTimeout, clearTimeout), [si, ci] = track(setInterval, clearInterval);
+  const box = { Peer:direct(mode), WebSocket:net.WebSocket, crypto:globalThis.crypto };
+  const src = 'const FrameCodec = { encode:f => [f], decode:([f]) => f };\n' + read('relay.js') + '\nreturn { Peer:globalThis.Peer, Relay };';
+  const out = new Function('globalThis', 'Peer', 'WebSocket', 'crypto', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', src)(
+    box, box.Peer, box.WebSocket, box.crypto, st, ct, si, ci);
+  return { ...out, stop() { for (const t of timers) { clearTimeout(t); clearInterval(t); } } };
+}
+
+async function meet(mode, options) {
+  const net = broker(options), g = game(mode, net), room = 'alkashfu-v2-ABCDEFGHIJ';
+  const host = new g.Peer(room, {}), log = { host:[], guest:[], errors:[], links:[] };
+  host.on('error', e => log.errors.push(e.type));
+  host.on('connection', c => { log.links.push(c); c.on('data', m => log.host.push(m)); });
+  await until(() => host.open);
+  const guest = new g.Peer({});
+  await until(() => guest.open);
+  const c = guest.connect(room, { metadata:{ token:'t'.repeat(24) }, serialization:'json' });
+  c.on('data', m => log.guest.push(m));
+  await until(() => c.open && log.links.some(l => l.open), 8000);
+  const h = log.links.find(l => l.open);
+  return { net, g, host, guest, c, h, log, end() { guest.destroy(); host.destroy(); g.stop(); } };
+}
+
+test('Сервер PeerJS недоступен: комната создаётся и гость входит через запасной узел', async () => {
+  const m = await meet('blocked');
+  try {
+    assert.equal(m.c.relay, true);
+    assert.deepEqual(m.h.metadata, { token:'t'.repeat(24) });
+    m.c.send({ t:'a' }); m.h.send({ t:'b' });
+    await until(() => m.log.host.length && m.log.guest.length);
+    assert.deepEqual([m.log.host, m.log.guest], [[{ t:'a' }], [{ t:'b' }]]);
+  } finally { m.end(); }
+});
+
+test('Прямого пути между сетями нет: соединение переходит на запасной узел', async () => {
+  const m = await meet('nopath');
+  try { assert.equal(m.c.relay, true); assert.deepEqual(m.log.errors, []); } finally { m.end(); }
+});
+
+test('Когда прямой путь есть, узел не используется', async () => {
+  const m = await meet('ok');
+  try {
+    m.c.send({ t:'a' }); await until(() => m.log.host.length);
+    assert.equal(m.c.relay, false); assert.equal(m.net.seen.length, 0);
+  } finally { m.end(); }
+});
+
+test('Первый узел недоступен: работает второй', async () => {
+  const m = await meet('blocked', { down:url => url.includes('hivemq') });
+  try { assert.equal(m.c.relay, true); } finally { m.end(); }
+});
+
+test('Команды доходят все и по порядку, даже если узел теряет треть сообщений', async () => {
+  let seed = 7;
+  const lose = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 < .33;
+  const m = await meet('blocked', { lose });
+  try {
+    for (let i = 0; i < 30; i++) m.c.send({ t:'keys', i });
+    await until(() => m.log.host.length >= 30, 12000);
+    assert.deepEqual(m.log.host.map(x => x.i), Array.from({ length:30 }, (_, i) => i));
+  } finally { m.end(); }
+});
+
+test('Узел не видит ни кода комнаты, ни содержимого', async () => {
+  const m = await meet('blocked');
+  try {
+    m.c.send({ t:'say', text:'secret-word' }); await until(() => m.log.host.length);
+    const wire = m.net.seen.join('');
+    assert.ok(wire.length); assert.ok(!wire.includes('ABCDEFGHIJ')); assert.ok(!wire.includes('secret-word'));
+  } finally { m.end(); }
+});
+
+test('Выход гостя закрывает соединение у хозяина', async () => {
+  const m = await meet('blocked');
+  try { let closed = false; m.h.on('close', () => { closed = true; }); m.c.close(); await until(() => closed); } finally { m.end(); }
+});
+
+test('Уход хозяина сразу закрывает соединение у гостя', async () => {
+  const m = await meet('blocked');
+  try { let closed = false; m.c.on('close', () => { closed = true; }); m.host.destroy(); await until(() => closed, 2000); } finally { m.end(); }
+});

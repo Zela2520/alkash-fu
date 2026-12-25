@@ -169,7 +169,7 @@ class PeerRoom {
   }
   get waitingForGuest() { return this.host && this.invited && !this.ever; }
   open() {
-    // Без TURN: у соединения нет платного резервного маршрута.
+    // Без TURN: если прямого пути нет, работает запасной узел из relay.js.
     const options = peerOptions();
     let peer;
     try {
@@ -197,7 +197,7 @@ class PeerRoom {
       if (this.closed || peer !== this.peer) return;
       if (!this.connected && !this.deadline) {
         this.deadline = Date.now() + 20000;
-        this.hooks.wait('Восстанавливаем связь с PeerJS…');
+        this.hooks.wait('Восстанавливаем связь с сервером…');
       }
     });
     peer.on('error', e => {
@@ -208,7 +208,7 @@ class PeerRoom {
         if (!this.host && this.channel && !this.channel.open) this.lost();
       }
       if (e.type === 'unavailable-id') return this.fail('Этот код уже занят. Создай комнату ещё раз.');
-      if (peer.destroyed && !this.ever && !this.waitingForGuest) this.fail('Не удалось связаться с PeerJS. Проверь интернет и попробуй снова.');
+      if (peer.destroyed && !this.ever && !this.waitingForGuest) this.fail('Не удалось связаться с сервером. Проверь интернет и попробуй снова.');
     });
   }
   connect() {
@@ -271,6 +271,12 @@ class PeerRoom {
       this.hooks.wait('Связь прервалась. Ждём соперника до 30 секунд…');
     }
   }
+  // Называем шаг, на котором остановились: от этого зависит, что делать игроку.
+  timeout() {
+    if (this.ever) return 'Связь с соперником потеряна. Создайте комнату ещё раз.';
+    if (!this.peer?.open) return 'Эта сеть не пускает к серверам игры. Включи или выключи VPN либо раздай интернет с телефона и попробуй снова.';
+    return 'Комната не отвечает. Пусть друг откроет вкладку с комнатой и не сворачивает её, затем войди снова.';
+  }
   check() {
     if (this.closed) return;
     const now = Date.now();
@@ -289,7 +295,7 @@ class PeerRoom {
       }
     }
     if (this.deadline && now > this.deadline)
-      return this.fail('Соединение не установлено. Попробуйте другую сеть или отключите VPN.');
+      return this.fail(this.timeout());
     if (this.connected) {
       const idle = LinkQuality.idleMs?.(this.channel, this.last, now, slept) ?? now - this.last;
       if (idle > 6500) this.lost();

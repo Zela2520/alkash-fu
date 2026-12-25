@@ -1080,3 +1080,19 @@ for (const rate of [15,9]) {
     assert.equal(holds, 0, 'остановки при ' + rate + ' снимках/с');
   });
 }
+
+test('Сбой соединения называет причину: сеть не пускает к серверам или комната молчит', () => {
+  let now = 0;
+  const run = (code, opened) => {
+    let text = '';
+    class Peer extends EventEmitter { constructor() { super(); this.open = opened; } connect() {} reconnect() {} destroy() {} }
+    const { PeerRoom } = game({ Peer, Date:{ now:() => now }, setInterval() {}, clearInterval() {} });
+    now = 0;
+    const room = new PeerRoom(code, { fail:e => { text = e; }, wait() {}, ready() {}, invite() {} });
+    room.open(); now = 20001; room.check();
+    return text;
+  };
+  assert.match(run('', false), /не пускает к серверам/);
+  assert.match(run('ABCDE23456', false), /не пускает к серверам/);
+  assert.match(run('ABCDE23456', true), /Комната не отвечает/);
+});

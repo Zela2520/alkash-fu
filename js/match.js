@@ -139,7 +139,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       fail(reason) { room = null; leave(reason); },
       ping(ms) { $('ping').textContent = ms + ' мс'; }
     });
-    page(code ? 'Ищем двор…' : 'Создаём комнату…', code ? 'Подключение через PeerJS' : 'Готовим ссылку для друга.');
+    page(code ? 'Ищем двор…' : 'Создаём комнату…', code ? 'Обычно до 10 секунд. Разрешения браузера не нужны.' : 'Готовим ссылку для друга. Обычно до 10 секунд.');
     room.open();
   }
   let previousPick;
