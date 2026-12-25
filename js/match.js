@@ -15,7 +15,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const dialog = $('lg-dialog');
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
-  let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
+  let room, side, stage, choices, votes, holds, score, lastMask, heldMask, frames, sounds;
   let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false;
   const inputs = [];
   const resetInput = () => {
@@ -128,7 +128,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     Snd.init();
     side = code ? 1 : 0;
     sent = received = 0; resuming = false;
-    setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false];
+    setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false]; score = [0,0];
     room = new PeerRoom(code, {
       invite, message,
       progress(msg) { $('room-msg').textContent = msg; },
@@ -152,7 +152,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         const picking = stage === 'lobby' && screen() === 'select', fighting = stage === 'fight';
         resuming = false;
         resetInput();
-        setStage('lobby'); choices[1] = null; votes = [false,false]; holds = [false,false];
+        setStage('lobby'); choices[1] = null; votes = [false,false]; holds = [false,false]; score = [0,0];
         $('ping').textContent = '';
         if (G.o.mode !== 'demo') demo();
         if (picking) { $('sel-t').textContent = 'Выбери бойца'; return; }
@@ -200,7 +200,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         'invite', picked ? 'Сменить бойца' : 'Выбрать бойца', choose);
       return;
     }
-    page('Оба на месте', picked ? 'Ждём выбора соперника. Бой начнётся автоматически.' : 'Выберите бойцов. На каждом устройстве своё управление.',
+    const so = score[0] + score[1] ? `По боям ${score[side]} : ${score[1-side]}. ` : '';
+    page('Оба на месте', so + (picked ? 'Ждём выбора соперника. Бой начнётся автоматически.' : 'Выберите бойцов. На каждом устройстве своё управление.'),
       'lobby', picked ? 'Сменить бойца' : 'Выбрать бойца', choose);
   }
   function start() {
@@ -235,14 +236,14 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   }
   // Менять этап матча может только хозяин. При переподключении повторяем его целиком.
   function publish(keepSelection = false) {
-    room.send({ t:'sync', stage, choices, votes, holds, after:sent });
+    room.send({ t:'sync', stage, choices, votes, holds, score, after:sent });
     if (stage === 'lobby') {
       if (!keepSelection || screen() !== 'select') lobby();
     }
     else {
       snapshot();
       if (stage === 'fight') syncPause();
-      else { results(G.winner); syncVotes(); }
+      else { results(G.winner, score); syncVotes(); }
     }
   }
   function command(m, from = side) {
@@ -289,6 +290,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
           !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
       if (Number.isSafeInteger(m.after)) received = Math.max(received, m.after);
       setStage(m.stage); choices = m.choices; votes = m.votes; holds = m.holds;
+      // Старая версия счёт не присылает.
+      score = Array.isArray(m.score) && m.score.length === 2 && m.score.every(n => Number.isSafeInteger(n) && n >= 0) ? m.score : [0,0];
       // Хозяин мог не получить последний выбор (или его отмену) до обрыва.
       // Сверяемся только с первым состоянием прежнего лобби после возврата.
       const resend = resuming && sameLobby && (choices[1] !== localPick || choices.every(valid));
@@ -313,7 +316,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         received = m.seq;
       }
       NetFrame.apply(G, m);
-      if (G.phase === 'over') { setStage('over'); results(G.winner); syncVotes(); }
+      if (G.phase === 'over') { setStage('over'); results(G.winner, score); syncVotes(); }
     }
   }
   const release = () => {
@@ -347,7 +350,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       if (!room.host) { guestInput(); return; }
       Snd.events = sounds;
       try { G.step(dt); } finally { Snd.events = null; }
-      if (G.phase === 'over') { setStage('over'); publish(); }
+      if (G.phase === 'over') { score[G.f.indexOf(G.winner)]++; setStage('over'); publish(); }
       else if (++frames % 2 === 0) snapshot(true);
     }
   };
