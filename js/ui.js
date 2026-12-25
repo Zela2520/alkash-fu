@@ -23,7 +23,13 @@
   addEventListener('storage', e => {
     if (e.newValue !== null && (e.key === 'alkashfu.basics' || e.key === 'alkashfu.told')) Basics.sync(store);
   });
-  function greet() { const f = fresh(), first = f ? $('b-solo') : $('b-online'), nav = first.parentNode; document.body.classList.toggle('fresh', f); if (nav.firstElementChild !== first) { nav.prepend(first); if (!f) $('b-league').after($('b-solo')); } }
+  function greet() { const f = fresh(), first = f ? $('b-solo') : $('b-online'), nav = first.parentNode; document.body.classList.toggle('fresh', f); if (nav.firstElementChild !== first) { nav.prepend(first); if (!f) $('b-league').after($('b-solo')); }
+    // начатый обход двора: следующий соперник прямо из меню
+    const ids = CHARS.map(c => c.id), { me, foe } = store.get('walk', null) || {}, step = Walk.state(store.get('beaten', null), me, ids, foe), b = $('b-next'); b.hidden = !step; if (!step) return;
+    const p2 = ids.indexOf(step.next);
+    $('next-t').textContent = `Дальше — ${CHARS[p2].name}`; $('next-n').textContent = `Побито ${step.done} из ${step.of}`;
+    b.onclick = () => go(() => begin({ mode: 'solo', p1: ids.indexOf(me), p2, diff, level: Walk.climb(diff, step.done, step.of), place: pick(Stage.PLACES) }))();
+  }
   greet();
   // --- настройки ---
   G.soft = store.get('soft', matchMedia('(prefers-reduced-motion: reduce)').matches); Snd.level = Snd.restore(store.get('sound', null), store.get('mute', false));
@@ -504,7 +510,7 @@ function soloScore(game, honor) {
     if (won) {
       const [a, b] = game.f;
       result.step = Walk.win(store.get('beaten', null), a.ch.id, b.ch.id, CHARS.map(c => c.id));
-      store.set('beaten', result.step.beaten);
+      store.set('beaten', result.step.beaten); store.set('walk', { me:a.ch.id, foe:b.ch.id });
     }
     honor.fight(won);
     return result;
