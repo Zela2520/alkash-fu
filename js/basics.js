@@ -33,12 +33,14 @@ const Basics = {
     this.told.push(id); this.note = this.NOTES[id][0].replace(/\{(\w)\}/, (_, k) => key(k)); this.timer = this.SHOW; return true;
   },
   // подряд: промахи издалека и пропущенные удары
-  fresh() { this.seen = { far: 0, hurt: 0, mv: null, t: 0, did: false, flash: 0 }; },
+  fresh() { this.seen = { far: 0, hurt: 0, mv: null, t: 0, hits: Infinity, landed: false, flash: 0 }; },
   watch(f, foe) {
     const n = this.seen, over = n.mv && (f.mv !== n.mv || f.t < n.t);
-    if (over && n.mv.hit[0] < 9) { if (n.did) n.far = n.hurt = 0; else if (foe && Math.abs(foe.x - f.x) > 170) n.far++; }
+    // Попадания берём из счётчика: он есть и в кадрах сети. Удар в блок тоже достал.
+    if (f.stats.hits > n.hits) { n.landed = true; n.far = n.hurt = 0; }
+    if (over) { if (n.mv.hit[0] < 9 && !n.landed && foe && foe.st !== 'block' && Math.abs(foe.x - f.x) > 170) n.far++; n.landed = false; }
     if (f.flash > n.flash) n.hurt++; if (f.st === 'block') n.hurt = 0;
-    n.mv = f.mv; n.t = f.t; n.did = f.did; n.flash = f.flash;
+    n.mv = f.mv; n.t = f.t; n.hits = f.stats.hits; n.flash = f.flash;
   },
   restore(saved, veteran, told = this.told) {
     this.fresh();
