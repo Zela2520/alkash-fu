@@ -6,7 +6,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { webcrypto } = require('node:crypto');
 
-const code = ['art','world','fighter','game','quality','frame-codec','net-view','online','match'].map(name =>
+const code = ['art','world','fighter','game','peer-start','quality','frame-codec','net-view','online','match'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 function game(extra = {}) {
   const context = vm.createContext({
@@ -101,6 +101,10 @@ function duelNetwork() {
     }
     destroy() { this.open = false; this.destroyed = true; }
     connect(id, {metadata}) {
+      if (!peers.has(id)) {
+        pending.push(() => this.emit('error', {type:'peer-unavailable'}));
+        return;
+      }
       const a = new EventEmitter(), b = new EventEmitter();
       channel = a;
       for (const [from,to] of [[a,b],[b,a]]) {
@@ -1080,3 +1084,10 @@ for (const rate of [15,9]) {
     assert.equal(holds, 0, 'остановки при ' + rate + ' снимках/с');
   });
 }
+
+test('После неудачного входа по приглашению можно повторить попытку без копирования кода', () => {
+  const net = duelNetwork();
+  const guest = net.browser('#room=ABCDE23456');
+  assert.match(guest.elements['room-msg'].textContent, /не найден/);
+  assert.equal(guest.elements.code?.value, 'ABCDE23456');
+});

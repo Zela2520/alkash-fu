@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
-const src = ['quality','bracket','league-net'].map(file =>
+const src = ['peer-start','quality','bracket','league-net'].map(file =>
   fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
 const load = new Function('CHARS','Peer','PeerRoom','peerOptions','setInterval','clearInterval','setTimeout','frameChannel',
   src + '\nreturn {Bracket, LeagueNet};');

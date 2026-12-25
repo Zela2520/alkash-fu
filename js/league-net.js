@@ -27,6 +27,7 @@ class LeagueNet {
     return final ? final.winner === null : this.links.size > 1;
   }
   open() {
+    this.startup = new PeerStart();
     this.lastTick = Date.now();
     this.deadline = this.lastTick + 20000;
     this.timer = setInterval(() => this.tick(), 1000);
@@ -35,11 +36,14 @@ class LeagueNet {
   register() {
     let peer;
     try {
-      peer = this.peer = this.owner ? new Peer(this.address, peerOptions()) : new Peer(peerOptions());
+      this.startup?.begin();
+      peer = this.peer = PeerStart.create(this.owner ? this.address : null, peerOptions());
     } catch { return this.fail('Для участия нужен браузер с WebRTC.'); }
     const current = () => !this.closed && this.peer === peer;
     peer.on('open', () => {
       if (!current()) return;
+      if (this.startup && !this.owner) this.hooks.progress?.('Устанавливаем связь с организатором…');
+      this.startup = null;
       if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; this.publish(); }
       else this.dial();
     });
@@ -51,11 +55,12 @@ class LeagueNet {
     });
     peer.on('error', e => {
       if (!current()) return;
+      if (e.type === 'browser-incompatible') return this.fail('Для участия нужен браузер с WebRTC.');
       if (e.type === 'peer-unavailable') {
         if (!this.state) return this.fail('Турнир не найден. Проверь код и вкладку организатора.');
         // Ошибка прямой пары не должна закрыть работающий канал до организатора.
         if (this.control && !this.control.open) this.disconnect();
-      } else if (e.type === 'unavailable-id' || (peer.destroyed && !this.state)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
+      } else if (e.type === 'unavailable-id' || (!this.startup && peer.destroyed && !this.state)) this.fail('Нет связи с PeerJS. Попробуй подключиться заново.');
     });
   }
   send(c, m) {
@@ -195,7 +200,13 @@ class LeagueNet {
       this.retriedAfterSleep = true;
       this.deadline = now + (this.owner ? 20000 : 30000);
     }
-    if (this.deadline && now > this.deadline) return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
+    const opening = this.state ? 9500 : PeerStart.openingLimit(this, this.control, 9500);
+    if (this.deadline && now > this.deadline) {
+      if (this.startup) return this.fail(PeerStart.failure);
+      if (!this.state && this.answered) return this.fail(PeerStart.noRoute);
+      return this.fail('Не удалось подключиться к турниру. Проверь сеть.');
+    }
+    if (this.startup) return this.startup.retry(this, now, this.register);
     if (this.state && this.peer.destroyed) {
       if (!this.owner) {
         // Закрытие старых каналов может запоздать. Сохраняем токен места и срок возврата.
@@ -222,7 +233,7 @@ class LeagueNet {
         else this.probe(p.c);
       }
     } else if (!this.control) this.dial();
-    else if (silent(this.control, this.last) || (this.state && LinkQuality.unanswered(this.control, now - this.last))) this.disconnect();
+    else if (silent(this.control, this.last, opening) || (this.state && LinkQuality.unanswered(this.control, now - this.last))) this.disconnect();
     else {
       this.probe(this.control);
       // Старый организатор знает только heartbeat.

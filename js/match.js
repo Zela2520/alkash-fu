@@ -130,13 +130,17 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false];
     room = new PeerRoom(code, {
       invite, message,
+      progress(msg) { $('room-msg').textContent = msg; },
       ready() { if (room.host) publish(true); },
       wait(msg) {
         resetInput();
         if (stage === 'fight') G.paused = true;
         page('Восстанавливаем связь', msg);
       },
-      fail(reason) { room = null; leave(reason); },
+      fail(reason) {
+        if (code && !room.ever) $('code').value = code;
+        room = null; leave(reason);
+      },
       ping(ms) { $('ping').textContent = ms + ' мс'; }
     });
     page(code ? 'Ищем двор…' : 'Создаём комнату…', code ? 'Подключение через PeerJS' : 'Готовим ссылку для друга.');
