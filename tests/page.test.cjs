@@ -412,3 +412,15 @@ test('В диагностике отличим запасной узел от о
   direct.draw(100);
   assert.equal(direct.$('net-route').textContent, 'До соперника');
 });
+
+test('Карточка ссылки: название, описание и картинка 1200×630 лежат рядом со страницей', () => {
+  const og = Object.fromEntries([...html.matchAll(/<meta (?:property|name)="((?:og|twitter):[^"]+|description)" content="([^"]+)">/g)].map(m => [m[1], m[2]]));
+  for (const k of ['description', 'og:title', 'og:description', 'og:url', 'og:image:alt', 'og:type']) assert.ok(og[k], k);
+  assert.equal(og['twitter:card'], 'summary_large_image');
+  assert.ok(og['og:image'].startsWith(og['og:url']), 'мессенджеру нужен полный адрес');
+  const jpg = fs.readFileSync(path.join(root, og['og:image'].slice(og['og:url'].length).split('?')[0]));
+  assert.ok(jpg.length < 300e3, 'тяжёлую картинку мессенджеры не берут');
+  let i = 2; while (![0xc0, 0xc2].includes(jpg[i + 1])) i += 2 + jpg.readUInt16BE(i + 2);
+  assert.deepEqual([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)].map(String), [og['og:image:width'], og['og:image:height']]);
+  assert.deepEqual([og['og:image:width'], og['og:image:height']], ['1200', '630']);
+});

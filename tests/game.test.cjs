@@ -6,7 +6,7 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const { webcrypto } = require('node:crypto');
 
-const code = ['art','world','fighter','game','peer-start','quality','frame-codec','net-view','online','match'].map(name =>
+const code = ['art','world','fighter','game','peer-start','quality','frame-codec','net-view','online','share','match'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 function game(extra = {}) {
   const context = vm.createContext({
@@ -1439,4 +1439,20 @@ test('Через узел растущая задержка без потерь 
   assert.equal(q.mode,0);
   c.relay=false;
   assert.equal(q.stats().relay,false);
+});
+
+const shared = async (share, clip, touch = true) => {
+  const calls = [], { sendLink } = vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/share.js'), 'utf8') + ';({ sendLink })', vm.createContext({
+    Touch: { on: touch }, navigator: { ...(share && { share: async x => { calls.push(x); await share(); } }), clipboard: { writeText: async x => { calls.push(x); clip?.(); } } } }));
+  return [await sendLink('https://example.org/#room=1', 'Выходи во двор'), calls.map(x => typeof x === 'string' ? x : { ...x })];
+};
+test('Ссылка уходит через меню телефона, отмена ничего не делает, без меню копируется', async () => {
+  const url = 'https://example.org/#room=1', no = name => () => { throw Object.assign(Error(name), { name }); };
+  assert.deepEqual(await shared(() => {}), ['sent', [{ title: 'Алкаш-фу', text: 'Выходи во двор', url }]]);
+  assert.equal((await shared(no('AbortError')))[0], 'cancel');
+  assert.equal((await shared(no('AbortError')))[1].length, 1, 'после отмены в буфер ничего не попало');
+  assert.equal((await shared(no('NotAllowedError')))[0], 'copied', 'меню не открылось — копируем');
+  assert.deepEqual(await shared(null), ['copied', [url]]);
+  assert.deepEqual(await shared(() => {}, null, false), ['copied', [url]], 'на компьютере как раньше');
+  assert.equal((await shared(null, no('NotAllowedError')))[0], 'manual');
 });
