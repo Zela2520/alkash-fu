@@ -149,3 +149,30 @@ test('Уход хозяина сразу закрывает соединение
   const m = await meet('blocked');
   try { let closed = false; m.c.on('close', () => { closed = true; }); m.host.destroy(); await until(() => closed, 2000); } finally { m.end(); }
 });
+
+const nodeName = c => (c.real || c).node.url.includes('hivemq') ? 'быстрый' : 'медленный';
+test('Пара, начавшая на медленном узле, переходит на быстрый, когда он ответил', async () => {
+  let blocked = true;
+  const m = await meet('blocked', { down:url => blocked && url.includes('hivemq') });
+  try {
+    assert.equal(nodeName(m.c), 'медленный');
+    blocked = false;
+    await until(() => nodeName(m.c) === 'быстрый' && nodeName(m.h) === 'быстрый', 9000);
+    m.c.send({ t:'a' }); await until(() => m.log.host.length);
+  } finally { m.end(); }
+});
+
+test('Быстрый узел пропал только у одного: оба остаются на связи через другой', async () => {
+  let cut = false;
+  const m = await meet('blocked', { down:url => cut && url.includes('hivemq') });
+  try {
+    await until(() => nodeName(m.c) === 'быстрый' && nodeName(m.h) === 'быстрый', 9000);
+    const talk = setInterval(() => { for (const x of [m.c, m.h]) if (x.open) x.send({ t:'ping' }); }, 300);
+    try {
+      cut = true;
+      const mine = m.host.post.nodes[0]; mine.ws.onclose();
+      await until(() => nodeName(m.c) === 'медленный' && nodeName(m.h) === 'медленный', 6000);
+      const n = m.log.host.length; await until(() => m.log.host.length > n + 3, 4000);
+    } finally { clearInterval(talk); }
+  } finally { m.end(); }
+});

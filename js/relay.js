@@ -5,7 +5,7 @@
 
 const Relay = (() => {
   // gap — пауза между снимками боя: второй узел пропускает не больше десяти сообщений в секунду
-  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:60 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:170 }];
+  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:60 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:220 }];
   const text = new TextEncoder(), untext = new TextDecoder();
 
   class Emitter {
@@ -122,11 +122,16 @@ const Relay = (() => {
   class Channel extends Emitter {
     constructor(post, id, box, peer, metadata) {
       super();
-      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', relay:true, open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), lastFrame:-Infinity, sounds:[] });
+      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', relay:true, open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[] });
       this.timer = setInterval(() => this.repeat(), 700);
     }
     get dataChannel() { return { bufferedAmount:this.node?.ws?.bufferedAmount || 0 }; }
-    raw(m) { this.post.post(this.box, { c:this.id, ...m }, this.node?.ready ? this.node : null); }
+    // Каждое сообщение заодно подтверждает принятые: медленный узел ограничивает их число
+    raw(m) {
+      if (m.k !== 'x') { m = { ...m, g:this.got }; clearTimeout(this.ack); this.ack = 0; }
+      this.post.post(this.box, { c:this.id, ...m }, this.node?.ready ? this.node : null);
+    }
+    confirmed(n) { if (Number.isSafeInteger(n)) this.unsent = this.unsent.filter(r => r.n > n); }
     start() { if (this.open || this.closed) return; this.open = true; this.emit('open'); }
     send(m) {
       if (!this.open) throw Error('closed');
@@ -143,19 +148,25 @@ const Relay = (() => {
     }
     repeat() {
       const now = Date.now();
+      // Быстрый узел мог ответить позже медленного: пробуем его, собеседник перейдёт следом
+      if (this.open && this.node) for (const n of this.post.nodes) if (n.ready && n.index < this.node.index) this.post.post(this.box, { c:this.id, k:'p' }, n);
       for (const row of this.unsent.slice(0, 12)) if (now - row.at > 650) { row.at = now; this.raw({ k:'d', n:row.n, d:row.d }); }
     }
     take(m, node) {
       if (this.closed) return;
-      if (!this.node?.ready || node.index < this.node.index) this.node = node;
+      const now = Date.now();
+      if (!this.node?.ready || node.index < this.node.index || (node !== this.node && now - this.heard > 2000)) this.node = node;
+      if (node === this.node) this.heard = now;
+      this.confirmed(m.g);
       if (m.k === 'x') return this.finish();
-      if (m.k === 'a') { this.unsent = this.unsent.filter(r => r.n > m.n); return; }
+      if (m.k === 'a') return this.confirmed(m.n);
+      if (m.k === 'p') return this.raw({ k:'a', n:this.got });
       if (m.k === 'f') { if (this.open) try { this.emit('data', FrameCodec.decode(m.d)); } catch { /* пропускаем снимок */ } return; }
       if (m.k !== 'd' || !Number.isSafeInteger(m.n)) return;
       this.start();
       if (m.n > this.got && m.n < this.got + 500) this.early.set(m.n, m.d);
       while (this.early.has(this.got + 1)) { const d = this.early.get(++this.got); this.early.delete(this.got); this.emit('data', d); if (this.closed) return; }
-      this.ack ||= setTimeout(() => { this.ack = 0; if (!this.closed) this.raw({ k:'a', n:this.got }); }, 80);
+      this.ack ||= setTimeout(() => { this.ack = 0; if (!this.closed) this.raw({ k:'a', n:this.got }); }, 250);
     }
     finish() {
       if (this.closed) return;
