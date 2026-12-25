@@ -30,7 +30,11 @@ const Training = {
   need() {
     const l = this.lesson; if (!l || !this.ready || this.wait > 0) return '';
     const [me, foe] = G.f, side = x => x > me.x ? 'r' : 'l';
-    if (l.beer && !me.item) { if (G.near(me)) return 'E'; const b = G.items.find(i => i.type === 'beer'); return b ? side(b.x) : ''; }
+    if (l.beer && !me.item) {
+      if (G.near(me)?.type === 'beer') return 'E';
+      const b = G.items.filter(i => i.type === 'beer').sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0]; return b ? side(b.x) : '';
+    }
+    if (l.id === 'drink' && (me.item.type !== 'beer' || me.item.empty)) return 'E'; // чужое или пустое сначала бросить
     if (l.near && Math.abs(foe.x - me.x) > 150) return side(foe.x);
     return l.id === 'dodge' ? side(foe.x) + l.need : l.need;
   },

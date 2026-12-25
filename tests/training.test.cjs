@@ -123,6 +123,10 @@ test('Урок показывает, что нажать сейчас: дале�
   to('dodge'); near(); assert.equal(Training.need(), (foe.x > me.x ? 'r' : 'l') + 'D');
   to('drink'); G.items = [{ type: 'beer', x: me.x + 300, y: 0 }]; assert.equal(Training.need(), 'r');
   G.items[0].x = me.x; assert.equal(Training.need(), 'E'); me.item = { type: 'beer' }; assert.equal(Training.need(), 'Q');
+  me.item = null; G.items = [{ type: 'brick', x: me.x, y: 0 }, { type: 'beer', x: me.x - 500, y: 0 }, { type: 'beer', x: me.x + 200, y: 0 }];
+  assert.equal(Training.need(), 'r', 'кирпич не пьют, ведём к ближней бутылке');
+  me.item = { type: 'brick' }; assert.equal(Training.need(), 'E', 'сначала брось кирпич');
+  me.item = { type: 'beer', empty: true }; assert.equal(Training.need(), 'E', 'из пустой не выпьешь');
   to('throw'); assert.equal(Training.need(), 'E');
   Training.stop(); assert.equal(Training.need(), '');
 });
