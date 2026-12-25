@@ -288,3 +288,18 @@ test('Быстрый узел потерял нажатие: его исправ
     assert.deepEqual(m.log.host.filter(x => x.t === 'keys').map(x => x.i), Array.from({ length:25 }, (_, i) => i));
   } finally { m.end(); }
 });
+
+test('Собеседник со старой версией получает каждую команду отдельным сообщением', async () => {
+  const m = await meet('blocked', { down:url => url.includes('hivemq') });
+  try {
+    m.h.batch = m.c.real.batch = false; const seen = [], raw = m.c.real.raw.bind(m.c.real);
+    m.c.real.raw = x => { if (x.k === 'd') seen.push(x); raw(x); };
+    for (let i = 0; i < 6; i++) m.c.send({ t:'keys', i });
+    assert.equal(seen.length, 6); assert.ok(seen.every(x => !x.more));
+    await until(() => m.log.host.filter(x => x.t === 'keys').length === 6, 1000);
+  } finally { m.end(); }
+});
+test('Обе новые версии узнают друг о друге при входе', async () => {
+  const m = await meet('blocked');
+  try { await until(() => m.h.batch && m.c.real.batch, 1000); } finally { m.end(); }
+});

@@ -46,7 +46,7 @@ const FrameCodec = (() => {
       [Math.round(x*10)/10,Math.round(y*10)/10,dir,pack(pose.map((v,i) => Math.round((v-basePose[i])*precision[i])),zeroPose)])];
   }
   function moment([time,...v]) {
-    const one = n => ({ x:v[n],y:v[n+1],dir:v[n+2] === -1 ? -1 : 1,
+    const one = n => ({ x:clamp(v[n],-ARENA,ARENA),y:clamp(v[n+1],-900,0),dir:v[n+2] === -1 ? -1 : 1,
       pose:Object.fromEntries(unpack(v[n+3],zeroPose).map((k,i) => [PK[i],basePose[i]+k/precision[i]])) });
     const f = [one(0),one(4)];
     if (![time,...f.flatMap(o => [o.x,o.y,...Object.values(o.pose)])].every(Number.isFinite)) throw Error('motion');

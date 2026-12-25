@@ -150,7 +150,7 @@ const Relay = (() => {
         this.sounds = [];
       }
       this.unsent.push({ n:this.next++, d:m, at:null });
-      const pause = this.relay && this.node?.gap ? SPACE - (Date.now() - this.lastSent) : 0;
+      const pause = this.relay && this.batch && this.node?.gap ? SPACE - (Date.now() - this.lastSent) : 0;
       if (pause <= 0) this.flush();
       else this.later ||= setTimeout(() => this.flush(), pause);
     }
@@ -159,14 +159,16 @@ const Relay = (() => {
       clearTimeout(this.later); this.later = 0;
       let rows = this.unsent.filter(r => r.at === null || again.includes(r));
       // Повторяем и неподтверждённые: потерю исправит уже следующее нажатие, а не таймер.
-      if (rows.length && this.relay) rows = this.unsent.slice(0, 16);
+      if (rows.length && this.relay && this.batch) rows = this.unsent.slice(0, 16);
       if (!rows.length || this.closed) return;
-      const now = this.lastSent = Date.now(), [first, ...more] = rows;
+      const now = this.lastSent = Date.now(), [first, ...more] = rows, row = ({ n, d }) => ({ k:'d', n, d, v:2, b:1 });
       for (const r of rows) r.at = now;
-      this.raw({ k:'d', n:first.n, d:first.d, v:2, ...(more.length && { more:more.map(r => [r.n, r.d]) }) });
+      // Старая версия берёт из пачки только первую команду, ей шлём по одной.
+      if (this.batch) this.raw({ ...row(first), ...(more.length && { more:more.map(r => [r.n, r.d]) }) });
+      else rows.forEach(r => this.raw(row(r)));
       // Потерянное отпускание кнопки некому исправить: переспрашиваем сами, не дожидаясь общего таймера.
       clearTimeout(this.again);
-      if (this.relay) this.again = setTimeout(() => this.flush(this.unsent.filter(r => r.at === now)), this.node?.gap ? 450 : 300);
+      if (this.relay && this.batch) this.again = setTimeout(() => this.flush(this.unsent.filter(r => r.at === now)), this.node?.gap ? 450 : 300);
     }
     frame(m) {
       const now = performance.now();
@@ -182,7 +184,8 @@ const Relay = (() => {
       if (this.sounds.length) { m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) }; this.sounds = []; }
       if (this.motion.length) { m = { ...m, motion:this.motion }; this.motion = []; }
       const d = FrameCodec.encode(m);
-      const frame = this.v2 ? this.frames.pack(d,now,this.active ? this.fast : this.node) : {d};
+      // Разница бесполезна, если пропал полный снимок. Медленный узел считает сообщения, а не байты: шлём целиком.
+      const frame = this.v2 && !(this.relay && this.node?.gap) ? this.frames.pack(d,now,this.active ? this.fast : this.node) : {d};
       this.raw({ k:'f', ...frame });
     }
     repeat() {
@@ -271,6 +274,7 @@ const Relay = (() => {
       if (this.closed) return;
       const now = Date.now();
       if (m.v === 2) this.v2 = true;
+      if (m.b) this.batch = true;
       if (node && this.v2 && m.k === 'p') return this.post.post(this.box,{c:this.id,k:'a',echo:m.at,n:this.got},node);
       if (node && m.echo != null) {
         this.routes.reply(node,m.echo,performance.now());
@@ -318,7 +322,7 @@ const Relay = (() => {
         c = new Channel(post, m.c, m.c, m.c, m.m); channels.set(m.c, c); c.node = node;
         post.emit('connection', c);
       }
-      c.take(m, node); post.post(m.c, { c:m.c, k:'ok', v:2 }, node); c.start();
+      c.take(m, node); post.post(m.c, { c:m.c, k:'ok', v:2, b:1 }, node); c.start();
     });
     post.upgrade = c => {
       const {channel,token} = c.metadata;
@@ -336,7 +340,7 @@ const Relay = (() => {
   function dial(address, metadata, patience = 6000) {
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => (x % 36).toString(36)).join('');
     const post = new Post(address, id), c = new Channel(post, id, 'host', address, metadata);
-    const knock = () => { if (!c.open && !c.closed && post.ready) post.post('host', { c:id, k:'open', v:2, m:metadata }); };
+    const knock = () => { if (!c.open && !c.closed && post.ready) post.post('host', { c:id, k:'open', v:2, b:1, m:metadata }); };
     const timer = setInterval(knock, 900), limit = setTimeout(() => { if (!c.open) c.close(); }, patience);
     post.on('change', () => { if (post.broken) c.finish(); else knock(); });
     post.on('message', (m, node) => { if (m.c !== id) return; if (m.k === 'ok') { c.take(m, node); c.start(); } else c.take(m, node); });

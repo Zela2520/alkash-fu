@@ -11,7 +11,8 @@ class NetView {
     this.input = this.action = this.drawn = null;
     this.moments = [];   // движение по часам хозяина: { time, f:[боец, боец] }
     this.steps = [];     // куда вели своего бойца и когда
-    this.waits = [];     // сколько ждали продолжения движения, для запаса
+    this.came = [];      // когда пришли снимки и до какого времени в них дошёл бой
+    this.rate = 1;       // ход часов хозяина: слабое устройство ведёт бой медленнее
     this.head = this.buffer = this.delay = null;
     this.lead = this.motion = 0;
   }
@@ -25,16 +26,11 @@ class NetView {
   get silence() { return clamp(this.interval * 2.5, 340, 500); }
   receive(g, ack, now = performance.now(), motion) {
     const gap = now - this.at, last = this.moments.at(-1);
+    if (gap > 0 && gap < 1000 && this.came.length) this.interval = clamp(.8 * this.interval + .2 * gap, 16, 200);
     if (gap > this.silence && g.round === this.round && !g.paused) this.stall();
     else if (g.round !== this.round || !NetView.moving(g) || g.paused || g.time < last?.time) this.reset();
-    if (this.moments.length) {
-      this.interval = clamp(.8 * this.interval + .2 * gap, 16, 200);
-      // Движения хватало до last.time, продолжение пришло только сейчас.
-      this.waits.push(now - last.time * 1000);
-      if (this.waits.length > Math.max(12, 3000 / this.interval)) this.waits.shift();
-    }
     for (const row of Array.isArray(motion) ? motion : []) {
-      try { this.add(FrameCodec.moment(row)); } catch { /* пропускаем испорченное */ }
+      try { const m = FrameCodec.moment(row); if (m.time < g.time) this.add(m); } catch { /* пропускаем испорченное */ }
     }
     this.add({ time:g.time, f:g.f.map(({x,y,dir,pose}) => ({x,y,dir,pose})) });
     const me = g.f[g.local], old = last && last.f[g.local], dt = (g.time - last?.time) * 1000;
@@ -42,9 +38,9 @@ class NetView {
       const speed = (me.x - old.x) / dt;
       this.motion = Math.abs(speed) < .6 ? speed : 0;
     }
-    // Редкую задержку пакета в запас не берём: из-за неё отставал бы весь бой.
-    const waits = this.waits.slice().sort((a,b) => a-b), first = now - g.time * 1000;
-    this.buffer = waits.length ? Math.min(waits[Math.floor((waits.length-1) * .95)], waits[0] + 220) : first + 33;
+    this.came.push({ now, time:g.time * 1000 });
+    while (this.came.length > 12 && now - this.came[0].now > 3000) this.came.shift();
+    this.spare();
     this.at = now;
     this.round = g.round;
     if (!Number.isSafeInteger(ack)) return;
@@ -55,6 +51,15 @@ class NetView {
       this.input.correctUntil = now + 90;
     }
     if (this.action && this.action.seq <= ack) this.action = null;
+  }
+  // Запас: сколько после показанного времени ждать продолжения, чтобы картинка не замирала.
+  spare() {
+    const c = this.came, mean = k => c.reduce((n,x) => n + x[k],0) / c.length, x = mean('now'), y = mean('time');
+    const slope = c.reduce((n,p) => n + (p.now-x)*(p.time-y),0) / c.reduce((n,p) => n + (p.now-x)**2,0);
+    this.rate = c.at(-1).now - c[0].now > 1000 && slope < .95 ? Math.max(.4,slope) : 1;
+    const waits = c.slice(1).map((p,i) => p.now*this.rate - c[i].time).sort((a,b) => a-b);
+    // Редкую задержку пакета в запас не берём: из-за неё отставал бы весь бой.
+    this.buffer = waits.length ? Math.min(waits[Math.floor((waits.length-1) * .95)], waits[0] + 220) : c[0].now - c[0].time + 33;
   }
   static moving(g) { return g.phase === 'intro' || g.phase === 'fight' || g.phase === 'ko'; }
   add(m) {
@@ -141,9 +146,9 @@ class NetView {
   }
   // Часы показа идут ровно. К нужному запасу подводим их скоростью, а не скачком.
   tick(now) {
-    const dt = (now - this.seen)/1000, newest = this.moments.at(-1).time, goal = (now - this.buffer)/1000;
+    const dt = (now - this.seen)/1000, newest = this.moments.at(-1).time, goal = (now*this.rate - this.buffer)/1000;
     if (this.head == null || Math.abs(goal - this.head) > .6) this.head = goal;
-    else this.head += dt * (1 + clamp((goal - this.head - dt)*4, -.12, .3));
+    else this.head += dt * (this.rate + clamp((goal - this.head - dt)*4, -.12, .3));
     this.head = Math.min(this.head, newest);
     this.seen = now;
   }

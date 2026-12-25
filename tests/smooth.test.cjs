@@ -7,28 +7,30 @@ const src = ['art','world','fighter','game','quality','frame-codec','net-view','
 const DT = 1 / 60;
 
 // lag(i) — задержка пакета в одну сторону, мс; gap — предел узла между снимками
-function duel({ lag = () => 60, gap = 0, seconds = 12, host = () => ({}), guest = () => ({}) }) {
+function duel({ lag = () => 60, gap = 0, lose = () => false, speed = 1, seconds = 12, host = () => ({}), guest = () => ({}) }) {
   let now = 0;
   const make = () => vm.runInContext(src + ";Stage.granny = { say: '', t: 0 }; ({ G, NetFrame, Relay, FrameCodec, KEYS })", vm.createContext({
     matchMedia: () => ({}), Snd: { play() {} }, console, crypto: globalThis.crypto, TextEncoder, TextDecoder, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {},
     performance: { now: () => now }, Date: { now: () => now } }));
   const A = make(), B = make(), wire = [], keys = [];
-  let held = {}, sent = 0, seq = 0, mask = '', tcp = 0;
+  let held = {}, sent = 0, seq = 0, mask = '', tcp = 0, clock = 0;
   A.G.start({ mode: 'online', p1: 0, p2: 0, local: 0, remote: () => ({}) }); B.G.start({ mode: 'online', p1: 0, p2: 0, local: 1, remote: () => ({}) });
   A.G.phase = 'fight'; A.G.f[0].x = -500; A.G.f[1].x = 300;
   A.G.f[0].read = () => ({ ...host(now / 1000, A.G) }); A.G.f[1].read = () => held;
   // Настоящая отправка узла: пропуски и сборка пачек живут в нём
   const channel = new A.Relay.Channel({ nodes: [], post() {} }, 'c', 'b', 'p', {});
-  channel.open = true; channel.node = { ready: true, gap };
-  channel.raw = m => { tcp = Math.max(tcp, now + lag(sent++)); wire.push([tcp, JSON.stringify(m)]); };
+  channel.open = channel.v2 = true; channel.node = { ready: true, gap };
+  channel.raw = m => { if (lose(sent++)) return; tcp = Math.max(tcp, now + lag(sent)); wire.push([tcp, JSON.stringify(m)]); };
+  const end = new B.Relay.Channel({ nodes: [], post() {} }, 'c', 'b', 'p', {}); end.open = true;
+  end.on('data', m => B.NetFrame.apply(B.G, m));
   const rows = [];
   for (let i = 0; i < seconds * 60; i++) {
     now = i * 1000 / 60;
     while (keys[0]?.[0] <= now) { const k = keys.shift(); held = k[1]; A.G.inputAck = k[2]; }
     A.G.items = []; A.G.drop = A.G.jetWait = 9; A.G.clock = 80; A.G.f.forEach(f => { f.hp = f.stam = 100; });
-    A.G.step(DT);
+    if ((clock += speed) >= 1) { clock--; A.G.step(DT); } // speed < 1: устройство хозяина не успевает за временем
     if (i % 2 === 0) channel.frame({ ...A.NetFrame.capture(A.G, []), seq: i + 1 });
-    while (wire[0]?.[0] <= now) B.NetFrame.apply(B.G, B.FrameCodec.decode(JSON.parse(wire.shift()[1]).d));
+    while (wire[0]?.[0] <= now) end.take(JSON.parse(wire.shift()[1]), null);
     const want = { l: false, r: false, ...guest(now / 1000) }, m = JSON.stringify(want);
     if (B.G.netView && m !== mask) { mask = m; B.G.netView.press(B.G, want, ++seq, now); keys.push([now + lag(sent), want, seq]); }
     const v = B.G.netView?.fighters(B.G, DT, now) || B.G.f;
@@ -73,5 +75,25 @@ test('Провал связи на полсекунды: гость держит
   const at = t => rows.find(x => x.t >= t), step = at(7.1).me - at(6.95).me; // провал кончился в 6,56 с
   assert.ok(step < -30, 'после провала шаг ' + step);
   assert.ok(Math.abs(at(7.1).me - at(7.1).realMe) < 45, 'расхождение ' + (at(7.1).me - at(7.1).realMe));
+});
+test('Снимки с самого начала реже обычного: сглаживание всё равно включается', () => {
+  const r = view(duel({ gap: 235, host: pace }), 'foe', 'realFoe');
+  assert.ok(r.still <= 8, 'стоит ' + r.still + '%'); assert.ok(r.jump < 9, 'скачок ' + r.jump);
+});
+test('Медленный узел теряет каждый четвёртый снимок: пропадает только он, а не все до полного', () => {
+  const r = view(duel({ gap: 170, lose: i => i % 4 === 1, host: pace }), 'foe', 'realFoe');
+  assert.ok(r.still <= 12, 'стоит ' + r.still + '%');
+});
+for (const speed of [.9, .8, .7])
+  test(`Устройство хозяина ведёт бой на ${speed * 100}% скорости: у гостя соперник не замирает`, () => {
+    const rows = duel({ lag: () => 20, speed, host: pace, seconds: 14 }), r = view(rows, 'foe', 'realFoe');
+    assert.ok(r.still <= 8, 'стоит ' + r.still + '%'); assert.ok(r.jump < 9, 'скачок ' + r.jump); assert.ok(r.far < 45, 'отстаём на ' + r.far);
+  });
+test('Испорченное движение в снимке не уносит бойцов за край и не ломает часы', () => {
+  const { G, NetView, FrameCodec, NetFrame } = vm.runInContext(src + ";Stage.granny = { say: '', t: 0 }; ({ G, NetView, FrameCodec, NetFrame })", vm.createContext({ matchMedia: () => ({}), Snd: { play() {} }, console, performance, TextEncoder, TextDecoder }));
+  G.start({ mode: 'online', p1: 0, p2: 0, local: 1, remote: () => ({}) }); G.phase = 'fight';
+  const row = (time, x) => { const m = FrameCodec.motion(NetFrame.capture(G, [])); m[0] = time; m[1] = x; return m; }, v = new NetView();
+  G.time = 1; v.receive(G, 0, 1000); G.time = 1.2; v.receive(G, 0, 1200, [row(1.1, 1e9), row(50, 0), 'мусор', null, [1.15]]);
+  assert.equal(v.moments.at(-1).time, 1.2); assert.ok(v.moments.every(m => m.f.every(f => Math.abs(f.x) <= 800)));
 });
 module.exports = { duel, view, pace, spiky };
