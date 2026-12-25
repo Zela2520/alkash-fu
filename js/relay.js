@@ -6,6 +6,7 @@
 const Relay = (() => {
   // gap — пауза между снимками боя: второй узел пропускает не больше десяти сообщений в секунду
   const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:0 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:170, pingInterval:1800 }];
+  const SPACE = 140; // пауза между командами на узле с пределом, мс
   const text = new TextEncoder(), untext = new TextDecoder();
 
   class Emitter {
@@ -122,7 +123,7 @@ const Relay = (() => {
   class Channel extends Emitter {
     constructor(post, id, box, peer, metadata) {
       super();
-      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[], motion:[] });
+      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), heard:-Infinity, lastFrame:-Infinity, sounds:[], motion:[], lastSent:-Infinity });
       this.frames = new RelayFrames();
       this.routes = new RelayRoutes();
       this.timer = setInterval(() => this.repeat(), 700);
@@ -148,8 +149,21 @@ const Relay = (() => {
         if (this.sounds.length) m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) };
         this.sounds = [];
       }
-      const row = { k:'d', n:this.next++, d:m, at:Date.now() };
-      this.unsent.push(row); this.raw({ k:'d', n:row.n, d:m, v:2 });
+      this.unsent.push({ n:this.next++, d:m, at:null });
+      const pause = this.relay && this.node?.gap ? SPACE - (Date.now() - this.lastSent) : 0;
+      if (pause <= 0) this.flush();
+      else this.later ||= setTimeout(() => this.flush(), pause);
+    }
+    // Все ждущие команды — одним сообщением: лишние сообщения узел с пределом отбрасывает.
+    flush(again = []) {
+      clearTimeout(this.later); this.later = 0;
+      let rows = this.unsent.filter(r => r.at === null || again.includes(r));
+      // Повторяем и неподтверждённые: потерю исправит уже следующее нажатие, а не таймер.
+      if (rows.length && this.relay && this.node?.gap) rows = this.unsent.slice(0, 16);
+      if (!rows.length || this.closed) return;
+      const now = this.lastSent = Date.now(), [first, ...more] = rows;
+      for (const r of rows) r.at = now;
+      this.raw({ k:'d', n:first.n, d:first.d, v:2, ...(more.length && { more:more.map(r => [r.n, r.d]) }) });
     }
     frame(m) {
       const now = performance.now();
@@ -174,7 +188,7 @@ const Relay = (() => {
         this.checkDirect(now);
         this.checkNodes(performance.now());
       }
-      for (const row of this.unsent.slice(0, 12)) if (now - row.at > 650) { row.at = now; this.raw({ k:'d', n:row.n, d:row.d }); }
+      this.flush(this.unsent.slice(0, 12).filter(r => r.at !== null && now - r.at > 650));
     }
     checkNodes(now) {
       for (const n of this.post.nodes) {
@@ -272,19 +286,21 @@ const Relay = (() => {
         } catch { /* пропускаем снимок */ }
         return;
       }
-      if (m.k !== 'd' || !Number.isSafeInteger(m.n)) return;
+      if (m.k !== 'd') return;
+      const rows = [[m.n, m.d], ...(Array.isArray(m.more) ? m.more : [])].filter(r => Array.isArray(r) && Number.isSafeInteger(r[0]));
+      if (!rows.length) return;
       this.start();
-      if (m.n > this.got && m.n < this.got + 500) this.early.set(m.n, m.d);
+      for (const [n, d] of rows) if (n > this.got && n < this.got + 500) this.early.set(n, d);
       while (this.early.has(this.got + 1)) { const d = this.early.get(++this.got); this.early.delete(this.got); this.emit('data', d); if (this.closed) return; }
       this.ack ||= setTimeout(() => { this.ack = 0; if (!this.closed) this.raw({ k:'a', n:this.got }); }, 250);
     }
     finish() {
       if (this.closed) return;
       this.closed = true; this.open = false;
-      clearInterval(this.timer); clearTimeout(this.ack); this.dropDirect();
+      clearInterval(this.timer); clearTimeout(this.ack); clearTimeout(this.later); this.dropDirect();
       this.emit('end'); this.emit('close');
     }
-    close() { if (!this.closed) { this.raw({ k:'x' }); this.finish(); } }
+    close() { if (!this.closed) { this.flush(); this.raw({ k:'x' }); this.finish(); } }
   }
 
   // Хозяин слушает общий ящик комнаты. busy(metadata) — с этим гостем уже есть живая прямая связь

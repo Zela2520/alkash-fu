@@ -9,7 +9,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function until(f, ms = 5000) { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw Error('не дождались: ' + f); await wait(10); } }
 
 // Поддельный узел MQTT: понимает вход, подписку и рассылку, может терять сообщения
-function broker({ down = () => false, lose = () => false } = {}) {
+function broker({ down = () => false, lose = () => false, limit = Infinity } = {}) {
   const all = new Set(), seen = [];
   class WebSocket {
     constructor(url) {
@@ -28,6 +28,9 @@ function broker({ down = () => false, lose = () => false } = {}) {
         const topic = Buffer.from(body.subarray(2, 2 + (body[0] << 8 | body[1]))).toString();
         seen.push(Buffer.from(b).toString('latin1'));
         if (lose(seen.length)) return;
+        const now = Date.now(); this.sent = (this.sent || []).filter(t => now - t < 1000);
+        if (this.sent.length >= limit) { this.dropped = (this.dropped || 0) + 1; return; }
+        this.sent.push(now);
         for (const s of all) if (s.url === this.url && s.topic === topic) s.push(b);
       }
     }
@@ -246,4 +249,27 @@ test('Если WebRTC молчит без close, итог доходит чер�
     assert.ok(m.h.relay && m.c.relay && m.c.open && m.h.open);
     assert.equal(m.log.links.length,1);
   } finally {m.end()}
+});
+
+test('Частые нажатия на медленном узле доходят сразу: узел отбрасывает всё сверх десяти сообщений в секунду', async () => {
+  const m = await meet('blocked', { down:url => url.includes('hivemq'), limit:10 });
+  try {
+    const late = [], got = new Set();
+    m.h.on('data', x => { if (x.t === 'keys') { late.push(performance.now() - x.at); got.add(x.i); } });
+    const frames = setInterval(() => m.h.send({ t:'frame', seq:1, game:[0,0,'fight'] }), 33);
+    for (let i = 0; i < 40; i++) { m.c.send({ t:'keys', i, at:performance.now() }); await wait(70); }
+    await until(() => got.size === 40, 3000); clearInterval(frames);
+    assert.deepEqual([...got], Array.from({ length:40 }, (_, i) => i), 'по порядку');
+    assert.ok(Math.max(...late) < 350, 'самое долгое ' + Math.round(Math.max(...late)) + ' мс');
+    assert.ok(Math.max(...[...m.net.all].map(s => s.dropped || 0)) <= 2, 'сверх предела почти ничего: только пробы узла в начале');
+  } finally { m.end(); }
+});
+
+test('Прощание доходит, даже если канал закрывают сразу за нажатием', async () => {
+  const m = await meet('blocked', { down:url => url.includes('hivemq'), limit:10 });
+  try {
+    for (let i = 0; i < 3; i++) m.c.send({ t:'keys', i });
+    m.c.send({ t:'bye' }); m.c.close();
+    await until(() => m.log.host.some(x => x.t === 'bye'), 1500);
+  } finally { m.end(); }
 });
