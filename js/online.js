@@ -158,6 +158,8 @@ class PeerRoom {
     this.hooks = hooks;
     this.token = this.host ? null : PeerRoom.random(24);
     this.startup = new PeerStart();
+    this.joinAttempt = 0;
+    this.pending = new Map();
     this.lastCheck = Date.now();
     this.deadline = this.lastCheck + 20000;
     this.visibility = () => {
@@ -190,13 +192,28 @@ class PeerRoom {
     });
     peer.on('connection', c => {
       if (peer !== this.peer || this.closed) return c.close();
-      const token = c.metadata?.token;
-      if (!this.host || c.serialization !== 'json' || typeof token !== 'string' || token.length !== 24 ||
-          (this.token && token !== this.token) || (this.channel && token !== this.channel.metadata?.token)) {
-        c.on('open', () => { c.send({ t: 'busy' }); setTimeout(() => c.close(), 400); });
-        return;
-      }
-      this.bind(c);
+      // Подключение может прийти задолго до открытия канала. До этого
+      // момента продолжаем принимать команды по действующему пути.
+      this.pending.set(c, Date.now() + 14000);
+      const forget = () => this.pending.delete(c);
+      c.on('close', forget);
+      c.on('error', forget);
+      c.on('open', () => {
+        if (!forget() || this.closed || peer !== this.peer) return c.close();
+        const { token, attempt } = c.metadata || {};
+        if (!this.host || c.serialization !== 'json' || typeof token !== 'string' || token.length !== 24 ||
+            (this.token && token !== this.token)) {
+          c.send({ t:'busy' }); setTimeout(() => c.close(), 400);
+          return;
+        }
+        // Одна попытка может открыть и WebRTC, и узел. Запоздалый
+        // дубль не должен закрыть рабочий канал или вернуть старый.
+        if (Number.isSafeInteger(attempt) && attempt > 0) {
+          if (attempt < this.joinAttempt || (attempt === this.joinAttempt && this.connected)) return c.close();
+          this.joinAttempt = attempt;
+        }
+        this.bind(c, true);
+      });
     });
     peer.on('disconnected', () => {
       if (this.closed || peer !== this.peer) return;
@@ -219,17 +236,16 @@ class PeerRoom {
   }
   connect() {
     if (this.channel || !this.peer?.open || this.closed) return;
-    const c = this.peer.connect(this.address, { reliable: true, serialization: 'json', metadata: { token: this.token } });
+    const c = this.peer.connect(this.address, { reliable: true, serialization: 'json', metadata: { token: this.token, attempt: ++this.joinAttempt } });
     if (c) this.bind(c);
   }
-  bind(c) {
-    if (this.connected) this.lost();
+  bind(c, alreadyOpen = false) {
     const old = this.channel;
     this.channel = c;
     old?.close();
     this.attempt = Date.now();
     const active = () => this.channel === c && !this.closed;
-    c.on('open', () => {
+    const opened = () => {
       if (!active()) return;
       openLink(c, receive);
       if (this.host) {
@@ -237,7 +253,7 @@ class PeerRoom {
         c.send({ t: 'hello' });
         this.ready();
       }
-    });
+    };
     const receive = m => {
       if (!active() || !m || typeof m.t !== 'string') return;
       this.last = Date.now();
@@ -258,6 +274,8 @@ class PeerRoom {
     c.on('data', receive);
     c.on('close', () => { if (active()) this.lost(); });
     c.on('error', () => { if (active()) this.lost(); });
+    if (alreadyOpen) opened();
+    else c.on('open', opened);
   }
   ready() {
     this.startup = null;
@@ -288,6 +306,9 @@ class PeerRoom {
   check() {
     if (this.closed) return;
     const now = Date.now();
+    for (const [c, expires] of this.pending) {
+      if (now >= expires) { this.pending.delete(c); c.close(); }
+    }
     // Мобильная ОС может заморозить и таймер, и событие visibilitychange.
     // Возвращаем время на регистрацию прежнего кода только пустой комнате.
     const slept = this.suspended || now - this.lastCheck > 5000;
@@ -337,6 +358,8 @@ class PeerRoom {
     if (this.closed) return;
     this.closed = true;
     clearInterval(this.timer);
+    for (const c of this.pending.keys()) c.close();
+    this.pending.clear();
     if (this.host && typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.visibility);
     if (notify) this.send({ t: 'bye' });
     this.connected = false;
