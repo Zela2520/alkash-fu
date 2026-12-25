@@ -403,6 +403,35 @@ test('После технического поражения проснувша�
   assert.match(a.errors[0], /зрителем/);
 });
 
+test('Свернувший игру участник турнира ставит свой бой на паузу, зритель нет', async () => {
+  for (const [me, watching] of [[0,false],[1,false],[2,true]]) {
+    const elements = {}, commands = [], handlers = [];
+    const get = id => elements[id] ??= { setAttribute() {}, focus() {}, querySelectorAll:() => [], querySelector:() => ({}), classList:{ add() {} } };
+    const doc = { hidden:false, getElementById:get, body:get('body'), addEventListener(type, fn) { if (type === 'visibilitychange') handlers.push(fn); } };
+    let hooks, live, screen = 'league-setup';
+    class LeagueNet { constructor(o, h) { hooks = h; } open() {} command(m) { commands.push(m); } get myMatch() { return watching ? null : live; } play() {} }
+    const bout = { id:7, pair:[0,1], live:true, paused:[false,false], ready:[true,true], winner:null };
+    const G = { netView:null, phase:'fight' }, idle = { clear() {}, reset() {} };
+    const src = ['bracket','online','league'].map(file => fs.readFileSync(path.join(__dirname, '../js', file + '.js'), 'utf8')).join('\n');
+    const ui = new Function('document','addEventListener','removeEventListener','human','SOLO','CHARS','BUFFS','LeagueNet','G','Keys','Touch','Snd','store','location','KEYS',src + '\nreturn leagueUI;')(
+      doc, () => {}, () => {}, () => () => ({}), {}, chars, {}, LeagueNet, G, idle, idle, { init() {}, play() {} }, { set() {}, get() {} }, { protocol:'https:' }, []);
+    ui({ screen:() => screen, show(id) { screen = id; }, face:() => '', demo() {}, begin() {} });
+    get('lg-name').value = 'Боец'; get('lg-code').value = '';
+    get('lg-form').onsubmit({ preventDefault() {} });
+    const state = () => { live = structuredClone(bout); hooks.state({ me, watching:watching ? 7 : null, tree:{ size:4, players:[0,1,2,3].map(i => ({ name:'И' + i, fighter:i })), rounds:[[live]] } }); };
+    const pauses = async () => { await null; return commands.filter(m => m.t === 'pause').map(m => [m.id, m.value]); };
+    state();
+    assert.deepEqual(await pauses(), []);
+    doc.hidden = true; handlers.forEach(fn => fn());
+    assert.deepEqual(await pauses(), watching ? [] : [[7,true]], 'место ' + me);
+    // Пока вкладка скрыта, соперник снял свою паузу или бой только начался.
+    commands.length = 0; state();
+    assert.deepEqual(await pauses(), watching ? [] : [[7,true]]);
+    commands.length = 0; if (!watching) bout.paused[me] = true; state();
+    assert.deepEqual(await pauses(), [], 'своя пауза уже стоит');
+  }
+});
+
 test('Вставленная ссылка показывает роль до входа, короткий код сохраняет ручной выбор', () => {
   const elements = {};
   const get = id => elements[id] ??= { setAttribute() {}, querySelectorAll: () => [], querySelector: () => ({}) };

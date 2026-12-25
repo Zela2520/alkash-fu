@@ -211,6 +211,10 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     $('b-again').textContent = 'Реванш';
     begin({ mode:'online', p1:choices[0], p2:choices[1], local:side, remote });
   }
+  // Свернувший игру не может защищаться: бой ждёт, пока он сам не продолжит.
+  function holdHidden() {
+    if (document.hidden && stage === 'fight' && !holds[side]) command({ t:'pause', value:true });
+  }
   function syncPause() {
     resetInput();
     G.paused = holds.some(Boolean);
@@ -218,6 +222,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (!G.paused) show(null);
     else if (holds[side]) { if (screen() !== 'help') show('pause'); }
     else page('Перекур', 'Соперник поставил бой на паузу. Ждём возвращения.');
+    holdHidden();
   }
   function syncVotes() {
     $('b-again').disabled = votes[side];
@@ -321,7 +326,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     }
   };
   addEventListener('blur', release);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); holdHidden(); } });
   const joinLink = () => {
     if (!location.hash.startsWith('#room=') || room || !['menu','room','league-setup'].includes(screen())) return;
     const code = PeerRoom.code(location.hash);

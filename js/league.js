@@ -345,6 +345,10 @@ function leagueUI({ show, screen, demo, begin, face }) {
       if (screen() || fresh) show(null);
       if (G.phase === 'over' && active.simulate) report();
     }
+    // Свернувший игру не может защищаться: бой ждёт, пока он сам не продолжит.
+    if (!watching && document.hidden && !bout.paused[side]) queueMicrotask(() => {
+      if (active?.id === bout.id && document.hidden) pause();
+    });
   }
   function remoteInput() {
     if (inputs.length) {
@@ -410,7 +414,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   $('lg-return').onclick = () => command('watch', null);
   const release = () => { if (active?.side === 1 && !active.vsBot) { G.netView?.reset(); sendKeys(0); } };
   addEventListener('blur', release);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); pause(); } });
   function connection() {
     const bout = matches().find(b => b.id === active.id);
     return net.connection(bout, active.side < 0);
