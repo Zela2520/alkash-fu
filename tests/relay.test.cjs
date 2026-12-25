@@ -273,3 +273,18 @@ test('Прощание доходит, даже если канал закрыв
     await until(() => m.log.host.some(x => x.t === 'bye'), 1500);
   } finally { m.end(); }
 });
+
+test('Быстрый узел потерял нажатие: его исправляет следующее, а не таймер на секунду', async () => {
+  const m = await meet('blocked');
+  try {
+    await wait(300);
+    const late = [], lost = new Set([5, 14, 24]); let n = 0;
+    const link = m.c.real, post = link.post.post.bind(link.post);
+    link.post.post = (box, x, node) => { if (x.k === 'd' && lost.has(n++)) return; post(box, x, node); };
+    m.h.on('data', x => { if (x.t === 'keys') late.push(performance.now() - x.at); });
+    for (let i = 0; i < 25; i++) { m.c.send({ t:'keys', i, at:performance.now() }); await wait(60); }
+    await until(() => late.length === 25, 3000);
+    assert.ok(Math.max(...late) < 420, 'самое долгое ' + Math.round(Math.max(...late)) + ' мс'); // последнее, 24-е, исправить некому, кроме таймера
+    assert.deepEqual(m.log.host.filter(x => x.t === 'keys').map(x => x.i), Array.from({ length:25 }, (_, i) => i));
+  } finally { m.end(); }
+});

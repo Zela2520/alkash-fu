@@ -159,11 +159,14 @@ const Relay = (() => {
       clearTimeout(this.later); this.later = 0;
       let rows = this.unsent.filter(r => r.at === null || again.includes(r));
       // Повторяем и неподтверждённые: потерю исправит уже следующее нажатие, а не таймер.
-      if (rows.length && this.relay && this.node?.gap) rows = this.unsent.slice(0, 16);
+      if (rows.length && this.relay) rows = this.unsent.slice(0, 16);
       if (!rows.length || this.closed) return;
       const now = this.lastSent = Date.now(), [first, ...more] = rows;
       for (const r of rows) r.at = now;
       this.raw({ k:'d', n:first.n, d:first.d, v:2, ...(more.length && { more:more.map(r => [r.n, r.d]) }) });
+      // Потерянное отпускание кнопки некому исправить: переспрашиваем сами, не дожидаясь общего таймера.
+      clearTimeout(this.again);
+      if (this.relay) this.again = setTimeout(() => this.flush(this.unsent.filter(r => r.at === now)), this.node?.gap ? 450 : 300);
     }
     frame(m) {
       const now = performance.now();
@@ -297,7 +300,7 @@ const Relay = (() => {
     finish() {
       if (this.closed) return;
       this.closed = true; this.open = false;
-      clearInterval(this.timer); clearTimeout(this.ack); clearTimeout(this.later); this.dropDirect();
+      clearInterval(this.timer); clearTimeout(this.ack); clearTimeout(this.later); clearTimeout(this.again); this.dropDirect();
       this.emit('end'); this.emit('close');
     }
     close() { if (!this.closed) { this.flush(); this.raw({ k:'x' }); this.finish(); } }
