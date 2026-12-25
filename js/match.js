@@ -16,7 +16,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
-  let sent = 0, received = 0, inputSeq = 0;
+  let sent = 0, received = 0, inputSeq = 0, resuming = false;
   const inputs = [];
   const resetInput = () => {
     G.netView?.reset();
@@ -126,15 +126,25 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (location.protocol === 'file:') return home('Открой игру по ссылке на GitHub Pages. Из локального файла приглашение работать не будет.');
     Snd.init();
     side = code ? 1 : 0;
-    sent = received = 0;
+    sent = received = 0; resuming = false;
     setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false];
     room = new PeerRoom(code, {
       invite, message,
       progress(msg) { $('room-msg').textContent = msg; },
-      ready() { if (room.host) publish(true); },
+      ready() {
+        if (stage === 'lobby' && screen() === 'select') $('sel-t').textContent = 'Выбери бойца';
+        if (room.host) publish(true);
+      },
       wait(msg) {
         resetInput();
         if (stage === 'fight') G.paused = true;
+        if (stage === 'lobby') {
+          resuming = true;
+          if (screen() === 'select') {
+            $('sel-t').textContent = 'Восстанавливаем связь…';
+            return;
+          }
+        }
         page('Восстанавливаем связь', msg);
       },
       fail(reason) {
@@ -162,6 +172,10 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     select('online');
   }
   function lobby() {
+    if (!room.connected && room.ever) {
+      page('Восстанавливаем связь', valid(choices[side]) ? 'Выбор сохранён. Ждём соперника…' : 'Ждём соперника…');
+      return;
+    }
     for (const i of [0,1]) {
       $('p' + i).textContent = (side === i ? 'Ты' : 'Соперник') + (i ? ' · справа' : ' · слева');
       $('choice' + i).textContent = CHARS[choices[i]]?.name || 'Выбирает бойца…';
@@ -245,14 +259,22 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       return;
     }
     if (m.t === 'sync') {
-      const wasPicking = stage === 'lobby' && screen() === 'select';
+      const sameLobby = stage === 'lobby' && m.stage === 'lobby';
+      const wasPicking = sameLobby && screen() === 'select';
+      const localPick = choices[1];
       if (!['lobby','fight','over'].includes(m.stage) || m.choices.length !== 2 ||
           !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
       if (Number.isSafeInteger(m.after)) received = Math.max(received, m.after);
       setStage(m.stage); choices = m.choices; votes = m.votes; holds = m.holds;
+      // Хозяин мог не получить последний выбор (или его отмену) до обрыва.
+      // Сверяемся только с первым состоянием прежнего лобби после возврата.
+      const resend = resuming && sameLobby && (choices[1] !== localPick || choices.every(valid));
+      resuming = false;
       if (stage === 'lobby') {
+        if (sameLobby) choices[1] = localPick;
         if (G.o.mode !== 'demo') demo();
         if (!wasPicking) lobby();
+        if (resend) command({ t:'pick', id:localPick });
       } else {
         start();
         if (stage === 'fight') syncPause();

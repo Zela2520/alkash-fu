@@ -1124,3 +1124,95 @@ test('На медленном узле не создаём лишние пров
   assert.ok(q.probe(1800,2000));
   assert.ok(q.probe(undefined,2500));
 });
+
+test('При обрыве список бойцов остаётся открыт, оба выбора во время восстановления начинают один бой', () => {
+  const net = duelNetwork(), host = net.browser('');
+  const guest = net.browser(new URL(host.elements['room-url'].value).hash);
+  for (const p of [host,guest]) p.elements['room-action'].onclick();
+  for (let i=0; i<2; i++) {
+    net.channel.close();
+    for (const p of [host,guest]) {
+      assert.equal(p.screen(),'select');
+      assert.match(p.elements['sel-t'].textContent,/связь/i);
+    }
+    net.timers.forEach(fn=>fn()); net.flush();
+    for (const p of [host,guest]) {
+      assert.equal(p.screen(),'select');
+      assert.equal(p.elements['sel-t'].textContent,'Выбери бойца');
+    }
+  }
+  net.channel.close();
+  host.match.pick(2); guest.match.pick(3);
+  assert.equal(host.elements.invite.hidden,true);
+  assert.equal(guest.match.fighting,false);
+  net.timers.forEach(fn=>fn()); net.flush();
+  for (const p of [host,guest]) {
+    assert.equal(p.match.fighting,true);
+    assert.deepEqual([p.G.o.p1,p.G.o.p2],[2,3]);
+  }
+});
+
+test('Выбор гостя повторяется после потери команды, но не попадает в следующую дуэль', () => {
+  const net = duelNetwork(), host = net.browser('');
+  const guest = net.browser(new URL(host.elements['room-url'].value).hash);
+  host.match.pick(4); net.flush();
+  const c = net.channel;
+  c.send = () => c.close();
+  guest.match.pick(0);
+  net.timers.forEach(fn=>fn()); net.flush();
+  for (const p of [host,guest]) {
+    assert.equal(p.match.fighting,true);
+    assert.deepEqual([p.G.o.p1,p.G.o.p2],[4,0]);
+  }
+  host.G.phase = 'over'; host.G.winner = host.G.f[0]; host.match.step(DT); net.flush();
+  guest.match.repick(); net.flush();
+  net.channel.close(); net.timers.forEach(fn=>fn()); net.flush();
+  host.match.pick(5); net.flush();
+  assert.equal(host.match.fighting,false);
+  assert.equal(guest.elements.choice1.textContent,'Выбирает бойца…');
+});
+
+test('Запоздалый канал гостя не вытесняет выбранный, новая попытка принимается только после открытия', () => {
+  const {room,peer} = waitingRoom();
+  peer.disconnected = false; peer.emit('open');
+  const offer = (attempt, open = true) => {
+    const c = Object.assign(new EventEmitter(), {
+      serialization:'json', metadata:{ token:'A'.repeat(24), attempt }, open:true, send() {},
+      close() { if (this.open) { this.open = false; this.emit('close'); } }
+    });
+    peer.emit('connection',c); if (open) c.emit('open'); return c;
+  };
+  const first = offer(1);
+  assert.equal(room.channel,first);
+  const late = offer(1);
+  assert.equal(late.open,false);
+  assert.equal(room.channel,first);
+  assert.equal(room.connected,true);
+  const next = offer(2,false);
+  assert.equal(first.open,true);
+  next.emit('open');
+  assert.equal(room.channel,next);
+  assert.equal(first.open,false);
+  assert.equal(room.connected,true);
+  const stale = offer(1);
+  assert.equal(stale.open,false);
+  assert.equal(room.channel,next);
+  assert.equal(room.deadline,0);
+});
+
+test('Смена бойца переживает потерю отмены старого выбора и позволяет вернуться назад', () => {
+  const net = duelNetwork(), host = net.browser('');
+  const guest = net.browser(new URL(host.elements['room-url'].value).hash);
+  guest.match.pick(2); net.flush();
+  const c = net.channel;
+  c.send = () => c.close();
+  guest.elements['room-action'].onclick();
+  net.timers.forEach(fn=>fn()); net.flush();
+  assert.equal(guest.screen(),'select');
+  assert.equal(host.elements.choice1.textContent,'Выбирает бойца…');
+  host.match.pick(0); net.flush();
+  assert.equal(host.match.fighting,false);
+  guest.match.back(); net.flush();
+  assert.equal(host.G.o.p2,2);
+  assert.equal(guest.match.fighting,true);
+});
