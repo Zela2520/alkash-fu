@@ -249,6 +249,27 @@ for (const when of ['лобби', 'бой']) test('Гость обновил с�
   }
 });
 
+test('«Реванш» гостя, нажатый при молчаливом обрыве, доходит после возврата', () => {
+  const net = duelNetwork(), { browser, flush } = net;
+  const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+  host.match.pick(0); guest.match.pick(1); flush();
+  host.G.phase = 'over'; host.G.winner = host.G.f[0]; host.match.step(DT); flush();
+  net.channel.send = () => {}; // канал умер, но игра ещё не заметила
+  guest.match.again(); flush();
+  assert.equal(guest.elements['b-again'].disabled, true, 'нажатие видно сразу');
+  net.channel.close();
+  net.timers.forEach(fn => fn()); flush();
+  assert.equal(guest.elements['b-again'].disabled, true);
+  assert.equal(host.elements['b-again'].textContent, 'Принять реванш');
+  host.match.again(); flush();
+  for (const client of [host, guest]) assert.equal(client.match.fighting, true);
+  // Старый голос не начинает следующий реванш.
+  host.G.phase = 'over'; host.G.winner = host.G.f[0]; host.match.step(DT); flush();
+  net.channel.close();
+  net.timers.forEach(fn => fn()); flush();
+  assert.equal(host.elements['b-again'].textContent, 'Реванш');
+});
+
 test('Уворот или прыжок, начатые в бою, не закрывают комнату после ухода гостя', () => {
   const net = duelNetwork(), { browser, flush } = net;
   const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
