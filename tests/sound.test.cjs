@@ -11,7 +11,8 @@ function load() {
   const node = () => ({ gain: param(), frequency: param(), detune: param(), Q: param(), connect() {}, stop() {}, start(t) { seen.started++; seen.at.push(t); if (this.frequency.f0) seen.tones.push(this.frequency.f0); } });
   class AudioContext {
     constructor() { seen.contexts++; seen.ctx = this; this.state = 'running'; this.currentTime = 1; this.sampleRate = 8; }
-    resume() { seen.resumed++; }
+    resume() { seen.resumed++; this.state = 'running'; }
+    suspend() { this.state = 'suspended'; }
     createBuffer() { return { getChannelData: () => new Float32Array(8) }; }
   }
   for (const n of ['Gain','DynamicsCompressor','BiquadFilter','Oscillator','BufferSource']) AudioContext.prototype['create' + n] = node;
@@ -66,4 +67,18 @@ test('У двора, платформы и участкового разная �
   assert.equal(new Set(Object.values(tunes)).size, 3);
   for (const t of Object.values(Snd.TUNES)) { assert.equal(t.root.length, 8); assert.equal(t.minor.length, 8); assert.equal(t.mel.length, 8); assert.ok(t.mel.every(b => b.length === 16)); }
   const calm = listen(s, 10).steps; Snd.rush = true; assert.ok(listen(s, 10).steps > calm * 1.12);
+});
+
+test('Свёрнутый браузер молчит, при возврате музыка продолжается', () => {
+  const { seen, Snd } = load();
+  Snd.warm(); Snd.hide(true); Snd.hide(false);
+  assert.equal(seen.resumed, 0, 'до первого нажатия звук не включаем');
+  Snd.init(); Snd.hide(true);
+  assert.equal(seen.ctx.state, 'suspended');
+  const quiet = seen.started;
+  Snd.init(); Snd.play('hit'); seen.timers[0]();
+  assert.deepEqual([seen.ctx.state, seen.started], ['suspended', quiet]);
+  Snd.hide(false); seen.timers[0]();
+  assert.equal(seen.ctx.state, 'running');
+  assert.ok(seen.started > quiet);
 });

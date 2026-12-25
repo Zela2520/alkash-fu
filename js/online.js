@@ -170,7 +170,7 @@ class PeerRoom {
   }
   get waitingForGuest() { return this.host && this.invited && !this.ever; }
   open() {
-    // Без TURN: у соединения нет платного резервного маршрута.
+    // Без TURN: если прямого пути нет, работает запасной узел из relay.js.
     const options = peerOptions();
     let peer;
     try {
@@ -202,7 +202,7 @@ class PeerRoom {
       if (this.closed || peer !== this.peer) return;
       if (!this.connected && !this.deadline) {
         this.deadline = Date.now() + 20000;
-        this.hooks.wait('Восстанавливаем связь с PeerJS…');
+        this.hooks.wait('Восстанавливаем связь с сервером…');
       }
     });
     peer.on('error', e => {

@@ -1,0 +1,316 @@
+// Запасной путь для игры по сети. PeerJS знакомит браузеры и соединяет их напрямую. Если его сервер
+// недоступен или прямого пути между сетями нет, те же сообщения идут через открытый узел MQTT
+// по обычному защищённому WebSocket. Содержимое шифруется ключом из кода комнаты.
+'use strict';
+
+const Relay = (() => {
+  // gap — пауза между снимками боя: второй узел пропускает не больше десяти сообщений в секунду
+  const NODES = [{ url:'wss://broker.hivemq.com:8884/mqtt', gap:60 }, { url:'wss://broker.emqx.io:8084/mqtt', gap:170 }];
+  const text = new TextEncoder(), untext = new TextDecoder();
+
+  class Emitter {
+    on(name, f) { ((this.hooks ||= {})[name] ||= []).push(f); return this; }
+    emit(name, ...args) { for (const f of [...(this.hooks?.[name] || [])]) f(...args); }
+  }
+
+  const str = s => { const b = text.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  function packet(head, ...parts) {
+    const size = parts.reduce((n, p) => n + p.length, 0), start = [head];
+    let n = size;
+    do { const x = n % 128; n = Math.floor(n / 128); start.push(n ? x | 128 : x); } while (n);
+    const out = new Uint8Array(start.length + size);
+    out.set(start); let at = start.length;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+
+  // Один узел: подписка на свой адрес, повторный вход при обрыве
+  class Node {
+    constructor(index, topic, receive, change) {
+      Object.assign(this, { index, topic, receive, change, ...NODES[index], ready:false, closed:false, tries:0 });
+      this.connect();
+    }
+    connect() {
+      if (this.closed) return;
+      this.rest = new Uint8Array(0);
+      let ws;
+      try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch { return this.retry(); }
+      ws.binaryType = 'arraybuffer';
+      this.guard = setTimeout(() => this.drop(ws), 8000);
+      ws.onopen = () => ws.send(packet(0x10, [...str('MQTT'), 4, 2, 0, 40], str('afu' + Math.random().toString(36).slice(2, 14))));
+      ws.onmessage = ({ data }) => { if (ws === this.ws) this.read(new Uint8Array(data)); };
+      ws.onclose = ws.onerror = () => this.drop(ws);
+    }
+    drop(ws) {
+      if (ws !== this.ws) return;
+      this.ws = null;
+      clearTimeout(this.guard); clearInterval(this.beat);
+      const was = this.ready; this.ready = false;
+      try { ws.close(); } catch { /* уже закрыт */ }
+      if (was && !this.closed) this.change();
+      this.retry();
+    }
+    retry() { if (!this.closed) this.again = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.tries++)); }
+    read(chunk) {
+      const all = new Uint8Array(this.rest.length + chunk.length);
+      all.set(this.rest); all.set(chunk, this.rest.length);
+      let i = 0;
+      while (i + 1 < all.length) {
+        let p = i + 1, size = 0, mul = 1, x;
+        do { x = all[p++]; size += (x & 127) * mul; mul *= 128; } while (x & 128 && p < all.length);
+        if (x & 128 || p + size > all.length) break;
+        this.handle(all[i] >> 4, all.subarray(p, p + size));
+        i = p + size;
+      }
+      this.rest = all.slice(i);
+    }
+    handle(type, body) {
+      const ws = this.ws;
+      if (!ws) return;
+      if (type === 2) { if (body[1]) this.drop(ws); else ws.send(packet(0x82, [0, 1], str(this.topic), [0])); }
+      else if (type === 9 && body[2] !== 128) {
+        clearTimeout(this.guard); this.tries = 0; this.ready = this.alive = true;
+        this.beat = setInterval(() => { if (!this.alive) return this.drop(ws); this.alive = false; ws.send(packet(0xc0)); }, 15000);
+        this.change();
+      }
+      else if (type === 13) this.alive = true;
+      else if (type === 3) this.receive(body.slice(2 + (body[0] << 8 | body[1])), this);
+    }
+    publish(topic, data) { if (this.ready) try { this.ws.send(packet(0x30, str(topic), data)); } catch { this.drop(this.ws); } }
+    close() { this.closed = true; clearTimeout(this.again); const ws = this.ws; if (ws) this.drop(ws); }
+  }
+
+  // Ключ и адрес на узле получаем из адреса комнаты: сам код на узел не попадает
+  async function secret(address) {
+    const hash = s => crypto.subtle.digest('SHA-256', text.encode(s));
+    const key = await crypto.subtle.importKey('raw', await hash('alkashfu-key|' + address), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const name = [...new Uint8Array(await hash('alkashfu-topic|' + address))].slice(0, 16).map(x => x.toString(16).padStart(2, '0')).join('');
+    return { key, base:'alkashfu/' + name + '/' };
+  }
+
+  // Общая часть хозяина и гостя: узлы, шифрование, порядок сообщений
+  class Post extends Emitter {
+    constructor(address, box) {
+      super();
+      this.nodes = []; this.sending = this.reading = Promise.resolve();
+      this.started = secret(address).then(s => {
+        if (this.closed) return;
+        Object.assign(this, s);
+        this.nodes = NODES.map((_, i) => new Node(i, this.base + box, (data, node) => this.open(data, node), () => this.emit('change')));
+      }).catch(() => { this.broken = true; this.emit('change'); });
+    }
+    get ready() { return this.nodes.some(n => n.ready); }
+    post(box, message, node) {
+      const body = text.encode(JSON.stringify(message)), iv = crypto.getRandomValues(new Uint8Array(12));
+      this.sending = this.sending.then(async () => {
+        const sealed = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, this.key, body)), data = new Uint8Array(12 + sealed.length);
+        data.set(iv); data.set(sealed, 12);
+        for (const n of node ? [node] : this.nodes) n.publish(this.base + box, data);
+      }).catch(() => {});
+    }
+    open(data, node) {
+      this.reading = this.reading.then(async () => {
+        const plain = await crypto.subtle.decrypt({ name:'AES-GCM', iv:data.subarray(0, 12) }, this.key, data.subarray(12));
+        const m = JSON.parse(untext.decode(plain));
+        if (!this.closed && m && typeof m.c === 'string') this.emit('message', m, node);
+      }).catch(() => {}); // чужое или испорченное
+    }
+    close() { this.closed = true; setTimeout(() => this.nodes.forEach(n => n.close()), 400); }
+  }
+
+  // Соединение с теми же событиями, что у PeerJS. Команды доходят все и по порядку, снимки боя — как получится.
+  class Channel extends Emitter {
+    constructor(post, id, box, peer, metadata) {
+      super();
+      Object.assign(this, { post, id, box, peer, metadata, serialization:'json', relay:true, open:false, closed:false, node:null, next:1, got:0, unsent:[], early:new Map(), lastFrame:-Infinity, sounds:[] });
+      this.timer = setInterval(() => this.repeat(), 700);
+    }
+    get dataChannel() { return { bufferedAmount:this.node?.ws?.bufferedAmount || 0 }; }
+    raw(m) { this.post.post(this.box, { c:this.id, ...m }, this.node?.ready ? this.node : null); }
+    start() { if (this.open || this.closed) return; this.open = true; this.emit('open'); }
+    send(m) {
+      if (!this.open) throw Error('closed');
+      if (m.t === 'frame') return this.frame(m);
+      const row = { k:'d', n:this.next++, d:m, at:Date.now() };
+      this.unsent.push(row); this.raw({ k:'d', n:row.n, d:m });
+    }
+    frame(m) {
+      const now = performance.now();
+      if (!m.still && now - this.lastFrame < (this.node?.gap || 60) - 8) { this.sounds = this.sounds.concat(m.sounds || []).slice(-12); return; }
+      this.lastFrame = now;
+      if (this.sounds.length) { m = { ...m, sounds:this.sounds.concat(m.sounds || []).slice(-12) }; this.sounds = []; }
+      this.raw({ k:'f', d:FrameCodec.encode(m) });
+    }
+    repeat() {
+      const now = Date.now();
+      for (const row of this.unsent.slice(0, 12)) if (now - row.at > 650) { row.at = now; this.raw({ k:'d', n:row.n, d:row.d }); }
+    }
+    take(m, node) {
+      if (this.closed) return;
+      if (!this.node?.ready || node.index < this.node.index) this.node = node;
+      if (m.k === 'x') return this.finish();
+      if (m.k === 'a') { this.unsent = this.unsent.filter(r => r.n > m.n); return; }
+      if (m.k === 'f') { if (this.open) try { this.emit('data', FrameCodec.decode(m.d)); } catch { /* пропускаем снимок */ } return; }
+      if (m.k !== 'd' || !Number.isSafeInteger(m.n)) return;
+      this.start();
+      if (m.n > this.got && m.n < this.got + 500) this.early.set(m.n, m.d);
+      while (this.early.has(this.got + 1)) { const d = this.early.get(++this.got); this.early.delete(this.got); this.emit('data', d); if (this.closed) return; }
+      this.ack ||= setTimeout(() => { this.ack = 0; if (!this.closed) this.raw({ k:'a', n:this.got }); }, 80);
+    }
+    finish() {
+      if (this.closed) return;
+      this.closed = true; this.open = false;
+      clearInterval(this.timer); clearTimeout(this.ack);
+      this.emit('end'); this.emit('close');
+    }
+    close() { if (!this.closed) { this.raw({ k:'x' }); this.finish(); } }
+  }
+
+  // Хозяин слушает общий ящик комнаты
+  function listen(address) {
+    const post = new Post(address, 'host'), channels = new Map();
+    post.on('message', (m, node) => {
+      let c = channels.get(m.c);
+      if (m.k !== 'open') return c?.take(m, node);
+      if (c?.closed || !/^[a-z0-9]{8,20}$/.test(m.c)) return;
+      if (!c) {
+        c = new Channel(post, m.c, m.c, m.c, m.m); channels.set(m.c, c); c.node = node;
+        post.emit('connection', c);
+      }
+      c.take({ k:'open' }, node); post.post(m.c, { c:m.c, k:'ok' }, node); c.start();
+    });
+    // Уход хозяина должен дойти до гостей раньше, чем закроются узлы
+    const close = post.close;
+    post.close = () => { for (const c of channels.values()) c.close(); close.call(post); };
+    return post;
+  }
+
+  // Гость стучится, пока хозяин не ответит; молчание — событие close
+  function dial(address, metadata, patience = 6000) {
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => (x % 36).toString(36)).join('');
+    const post = new Post(address, id), c = new Channel(post, id, 'host', address, metadata);
+    const knock = () => { if (!c.open && post.ready) post.post('host', { c:id, k:'open', m:metadata }); };
+    const timer = setInterval(knock, 900), limit = setTimeout(() => { if (!c.open) c.close(); }, patience);
+    post.on('change', () => { if (post.broken) c.finish(); else knock(); });
+    post.on('message', (m, node) => { if (m.c !== id) return; if (m.k === 'ok') { c.take(m, node); c.start(); } else c.take(m, node); });
+    c.on('open', () => { clearInterval(timer); clearTimeout(limit); });
+    c.on('end', () => { clearInterval(timer); clearTimeout(limit); post.close(); });
+    return c;
+  }
+  return { Emitter, listen, dial, NODES };
+})();
+
+// Peer с запасным путём: те же вызовы и события, что у библиотеки PeerJS
+function withRelay(Direct, relay = Relay) {
+  const SERVER = 2200, PATH = 3500; // столько ждём сервер PeerJS и прямой путь, прежде чем пробовать узел
+
+  // Одно соединение гостя: побеждает путь, который открылся первым
+  class Link extends relay.Emitter {
+    constructor(peer, metadata) { super(); Object.assign(this, { peer, metadata, serialization:'json', real:null, tries:new Set(), closed:false }); }
+    get open() { return !!this.real?.open; }
+    get relay() { return !!this.real?.relay; }
+    get dataChannel() { return this.real?.dataChannel; }
+    // пока пробуем узел, молчание PeerJS не повод начинать заново
+    get peerConnection() { return this.real ? this.real.peerConnection : this.relayed ? undefined : this.direct?.peerConnection; }
+    add(c) {
+      this.tries.add(c);
+      c.on('open', () => {
+        if (this.closed || (this.real && this.real !== c)) return c.close();
+        this.real = c;
+        for (const other of this.tries) if (other !== c) other.close();
+        this.emit('open');
+      });
+      c.on('data', m => { if (this.real === c && !this.closed) this.emit('data', m); });
+      const gone = () => {
+        if (!this.tries.delete(c) || this.closed) return;
+        if (this.real === c) { this.closed = true; this.emit('close'); }
+        else if (!this.real) this.missed(c);
+      };
+      c.on('close', gone); c.on('error', gone);
+    }
+    missed(c) { if (!c.relay && this.fallback) this.fallback(); if (!this.tries.size) this.fail(); }
+    fail() { if (this.closed) return; this.closed = true; this.stop?.(); this.emit('close'); }
+    send(m) { this.real.send(m); }
+    close() { if (this.closed) return; this.closed = true; this.stop?.(); for (const c of [...this.tries]) c.close(); }
+  }
+
+  return class extends relay.Emitter {
+    constructor(id, options) {
+      super();
+      this.address = typeof id === 'string' ? id : null; this.options = this.address ? options : id;
+      this.destroyed = this.up = this.was = false; this.links = new Set();
+      if (this.address) {
+        this.post = relay.listen(this.address);
+        this.post.on('change', () => this.update());
+        this.post.on('connection', c => { if (!this.destroyed) this.emit('connection', c); });
+      } else this.patience = setTimeout(() => { this.alone = true; this.update(); }, SERVER);
+      this.join();
+      this.timer = setInterval(() => this.heal(), 5000);
+    }
+    get id() { return this.address || this.direct?.id; }
+    get open() { return this.up; }
+    get disconnected() { return !this.destroyed && this.was && !this.up; }
+    // Адрес гостя придумываем сами: иначе PeerJS сначала просит его отдельным запросом.
+    join() {
+      let d;
+      try { d = this.address ? new Direct(this.address, this.options) : new Direct('player-' + PeerRoom.random(20), this.options); } catch { this.direct = null; this.alone = true; setTimeout(() => this.update()); return; }
+      this.direct = d;
+      const mine = f => (...a) => { if (this.direct === d && !this.destroyed) f(...a); };
+      d.on('open', mine(() => { this.opened = true; this.update(); }));
+      d.on('connection', mine(c => this.emit('connection', c)));
+      d.on('disconnected', mine(() => this.update()));
+      d.on('close', mine(() => this.update()));
+      d.on('error', mine(e => {
+        if (d.destroyed && !this.address) this.alone = true;
+        this.update();
+        if (e.type === 'peer-unavailable') {
+          const waiting = [...this.links].filter(l => l.fallback && !l.real && !l.closed);
+          if (!waiting.length) return this.emit('error', e);
+          for (const l of waiting) { l.missing = e; l.fallback(); }
+          return;
+        }
+        // Свой адрес после повторного входа может ещё числиться занятым: узел продолжает работать.
+        if (e.type === 'unavailable-id' && (this.opened || this.healed)) return;
+        this.emit('error', e);
+      }));
+    }
+    update() {
+      if (this.destroyed) return;
+      const d = this.direct, up = !!(d?.open && !d.disconnected && !d.destroyed) || !!(this.address ? this.post.ready : this.alone);
+      if (up === this.up) return;
+      this.up = up;
+      if (up) { this.was = true; this.emit('open'); } else this.emit('disconnected');
+    }
+    heal() {
+      const d = this.direct;
+      if (this.destroyed || !d) return;
+      if (d.destroyed) { if (this.address) { this.healed = true; this.join(); } } else if (d.disconnected) try { d.reconnect(); } catch { /* повторим */ }
+    }
+    reconnect() { this.heal(); }
+    connect(id, options) {
+      const l = new Link(id, options.metadata), d = this.direct;
+      this.links.add(l);
+      let timer;
+      // Канал пары в турнире и без узла идёт через организатора.
+      if (id.startsWith('alkashfu')) l.fallback = () => {
+        if (l.relayed || l.closed || l.real) return;
+        l.relayed = true; clearTimeout(timer); l.add(relay.dial(id, options.metadata));
+      };
+      l.stop = () => { clearTimeout(timer); this.links.delete(l); };
+      l.fail = () => { if (l.closed) return; l.closed = true; l.stop(); if (l.missing && !this.destroyed) this.emit('error', l.missing); l.emit('close'); };
+      const c = d?.open && !d.disconnected && !d.destroyed ? d.connect(id, options) : null;
+      if (c) { l.direct = c; l.add(c); if (l.fallback) timer = setTimeout(l.fallback, PATH); }
+      else if (l.fallback) setTimeout(l.fallback);
+      else return undefined;
+      return l;
+    }
+    destroy() {
+      if (this.destroyed) return;
+      this.destroyed = true; this.up = false;
+      clearInterval(this.timer); clearTimeout(this.patience);
+      for (const l of [...this.links]) l.close();
+      this.direct?.destroy(); this.post?.close();
+    }
+  };
+}
+if (typeof Peer === 'function' && typeof WebSocket === 'function' && globalThis.crypto?.subtle) globalThis.Peer = withRelay(Peer);
