@@ -93,8 +93,8 @@ body[data-cur=fight]:has(#lg-dialog[open]) #pad{pointer-events:none}
 body.in-league #b-info{display:none}
 body.in-league:not(.touch)[data-cur=fight] #b-stop{display:grid;right:14px;bottom:14px}
 .touch #menu #b-online,.touch #menu #b-league{grid-column:1/-1}
-.touch #menu #b-solo,.touch #menu #b-cup{padding-inline:7px;gap:6px;font-size:clamp(12px,3.2vw,15px)}
-.touch #menu #b-solo svg,.touch #menu #b-cup svg{width:18px}
+.touch #menu :is(#b-solo,#b-next,#b-cup){padding-inline:7px;gap:6px;font-size:clamp(12px,3.2vw,15px)}
+.touch #menu :is(#b-solo,#b-next,#b-cup) svg{width:18px}
 #lg-caption,#lg-title,.lg-eyebrow{overflow-wrap:anywhere}
 #lg-leave{flex:none}
 #lg-list{overflow:auto}

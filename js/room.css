@@ -92,6 +92,7 @@
  #menu nav button,#menu #b-online{min-height:42px;font-size:15px;padding:5px 9px;gap:7px}
  #menu nav svg,#menu #b-online svg{width:19px;height:19px}
  #menu #b-online,.touch #menu #b-league{grid-column:span 2}
+ #menu #b-next{grid-column:1/-1}
  #b-online small,#b-next small{display:inline;margin-left:10px;font-size:12px}
  #b-online:after{font-size:24px}
  #menu .tools{margin-top:6px;gap:12px}#menu .tools button{font-size:13px;min-height:38px}
