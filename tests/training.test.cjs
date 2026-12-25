@@ -78,7 +78,7 @@ test('В тренировке нельзя проиграть, выиграть 
 test('Подсказка говорит о клавишах или об экранных кнопках', () => {
   const { Training } = school();
   assert.match(Training.hint(false), /A.*D/);
-  assert.match(Training.hint(true), /[Сс]тик/);
+  assert.match(Training.hint(true), /[Кк]руг слева/);
 });
 
 for (const side of [1, -1]) test(`Уворот сквозь соперника выполним у ${side > 0 ? 'правого' : 'левого'} края двора`, () => {
@@ -110,4 +110,29 @@ test('Итог честный: что пропущено, то названо, �
   const s = Training.summary(); assert.equal(s.strap, `Пройдено ${total - 1} из ${total}`); assert.match(s.text, /серия из трёх/); assert.match(s.again, /пропущенное/);
   Training.start(0, Training.missed); assert.equal(Training.lesson.id, 'combo'); assert.equal(Training.list.length, 1);
   Training.next(); assert.equal(Training.active, false); assert.match(Training.summary().strap, /пройдена/);
+});
+
+test('Урок показывает, что нажать сейчас: далеко — идти, рядом — бить, у бутылки — взять и выпить', () => {
+  const { G, Training, run, near } = school(), [me, foe] = G.f, to = id => { while (Training.lesson.id !== id) Training.skip(); };
+  assert.equal(Training.need(), 'lr');
+  to('combo'); me.x = -300; foe.x = 100; assert.equal(Training.need(), 'r');
+  me.x = 400; assert.equal(Training.need(), 'l'); near(); assert.equal(Training.need(), 'L');
+  to('heavy'); near(); assert.equal(Training.need(), 'H');
+  to('sweep'); near(); assert.equal(Training.need(), 'dL');
+  to('block'); assert.equal(Training.need(), 'B');
+  to('dodge'); near(); assert.equal(Training.need(), (foe.x > me.x ? 'r' : 'l') + 'D');
+  to('drink'); G.items = [{ type: 'beer', x: me.x + 300, y: 0 }]; assert.equal(Training.need(), 'r');
+  G.items[0].x = me.x; assert.equal(Training.need(), 'E'); me.item = { type: 'beer' }; assert.equal(Training.need(), 'Q');
+  to('throw'); assert.equal(Training.need(), 'E');
+  Training.stop(); assert.equal(Training.need(), '');
+});
+
+test('Девять секунд без успеха — урок объясняет подробнее, следующий начинается с обычного названия', () => {
+  const { Training, run } = school(); let painted = 0; Training.onStep = () => painted++;
+  assert.equal(Training.title(), 'Пройдись');
+  run(8); assert.equal(Training.title(), 'Пройдись');
+  run(1.2); assert.equal(Training.title(), Training.lesson.help); assert.equal(painted, 1, 'строка обновилась один раз');
+  run(.6, 'KeyA'); run(.6, 'KeyD'); assert.equal(Training.title(), 'Засчитано!'); assert.equal(Training.need(), '');
+  run(1); assert.equal(Training.lesson.id, 'combo'); assert.equal(Training.title(), Training.lesson.name);
+  for (const l of Training.LESSONS) assert.ok(l.help && l.help.length <= 34, l.id);
 });

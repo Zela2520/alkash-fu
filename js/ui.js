@@ -119,15 +119,15 @@
 
   // --- тренировка ---
   function paintCoach() {
-    const l = Training.lesson; $('coach').hidden = !l || !Training.ready || !!cur; if (!l) return;
+    const l = Training.lesson; Touch.point(cur ? '' : Training.need()); $('coach').hidden = !l || !Training.ready || !!cur; if (!l) return;
     const ok = Training.wait > 0; $('coach').classList.toggle('ok', ok);
     $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.list.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
-    $('coach-t').textContent = ok ? 'Засчитано!' : l.name;
+    $('coach-t').textContent = Training.title();
     const pad = { A: 'l', D: 'r', S: 'd', J: 'L', K: 'H', L: 'D', Shift: 'B', I: 'E', U: 'Q' };
     $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || Binds.names(x)}</kbd>`);
   }
   const train = list => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0, list); };
-  Training.onStep = paintCoach; Training.onDone = () => { if (!Training.skipped) { Basics.restore(Object.keys(Basics.STEPS), false); Basics.sync(store); } honor.note({ mode: 'train', skipped: Training.skipped }); const s = Training.summary(); $('tr-s').textContent = s.strap; $('tr-t').textContent = s.title; $('tr-p').textContent = s.text; $('b-tagain').textContent = s.again; demo(); show('trained'); };
+  Training.onStep = paintCoach; Training.onDone = () => { Touch.point(''); if (!Training.skipped) { Basics.restore(Object.keys(Basics.STEPS), false); Basics.sync(store); } honor.note({ mode: 'train', skipped: Training.skipped }); const s = Training.summary(); $('tr-s').textContent = s.strap; $('tr-t').textContent = s.title; $('tr-p').textContent = s.text; $('b-tagain').textContent = s.again; demo(); show('trained'); };
   $('b-train').onclick = $('b-learn').onclick = go(() => train()); $('b-tagain').onclick = go(() => train(Training.skipped ? Training.missed : undefined));
   $('b-skip').onclick = $('b-tfight').onclick = go(() => { store.set('trained', true); openSelect('solo'); });
   $('b-tmenu').onclick = go(() => show('menu'));

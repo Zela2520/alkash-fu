@@ -2,28 +2,38 @@
 'use strict';
 
 const Training = {
-  active: false, ready: false, i: 0, n: 0, wait: 0, list: [], missed: [], onStep() { }, onDone() { },
-  // n — сколько раз повторить; done вызывается каждый шаг боя и возвращает true за одно выполнение
+  STUCK: 9, active: false, ready: false, late: 0, shown: '', i: 0, n: 0, wait: 0, list: [], missed: [], onStep() { }, onDone() { },
+  // n — сколько раз повторить; done вызывается каждый шаг боя и возвращает true за одно выполнение.
+  // need — кнопки, которые подсветить; near — сначала подойти к деду; help — если долго не выходит
   LESSONS: [
-    { id: 'walk', name: 'Пройдись', n: 1, keys: '<A> влево, <D> вправо', touch: '<Стик> влево и вправо',
+    { id: 'walk', name: 'Пройдись', n: 1, keys: '<A> влево, <D> вправо', touch: '<Круг слева> влево и вправо', need: 'lr', help: 'Пройди сначала туда, потом обратно',
       done(me, foe, s) { if (Math.abs(me.vx) > 60) s[me.cur.l ? 'l' : 'r'] = (s[me.cur.l ? 'l' : 'r'] || 0) + 1; return s.l > 14 && s.r > 14; } },
-    { id: 'combo', name: 'Серия из трёх', n: 1, keys: 'подойди и жми <J> <J> <J>', touch: 'подойди и жми <Удар> три раза',
+    { id: 'combo', name: 'Серия из трёх', n: 1, keys: 'подойди и жми <J> <J> <J>', touch: 'подойди и жми <Удар> три раза', need: 'L', near: true, help: 'Встань вплотную и бей подряд',
       done: me => me.mvName === 'round' && me.did },
-    { id: 'heavy', name: 'Сильный удар', n: 1, keys: '<K>, валит с ног', touch: '<Сильный>, валит с ног',
+    { id: 'heavy', name: 'Сильный удар', n: 1, keys: '<K>, валит с ног', touch: '<Сильный>, валит с ног', need: 'H', near: true, help: 'Встань к деду вплотную',
       done: me => ['tornado', 'palms', 'upper', 'dive'].includes(me.mvName) && me.did },
-    { id: 'sweep', name: 'Подсечка', n: 1, keys: 'держи <S> и жми <J>', touch: '<Стик> вниз и <Удар>',
+    { id: 'sweep', name: 'Подсечка', n: 1, keys: 'держи <S> и жми <J>', touch: '<Круг слева> вниз и <Удар>', need: 'dL', near: true, help: 'Присядь вплотную, потом бей',
       done: me => me.mvName === 'sweep' && me.did },
-    { id: 'block', name: 'Блок', n: 2, attack: true, keys: 'держи <Shift>, пока он бьёт', touch: 'держи <Блок>, пока он бьёт',
+    { id: 'block', name: 'Блок', n: 2, attack: true, keys: 'держи <Shift>, пока он бьёт', touch: 'держи <Блок>, пока он бьёт', need: 'B', help: 'Не отпускай, пока дед не ударит',
       done(me, foe, s) { const hit = foe.st === 'attack' && foe.did && me.st === 'block', fresh = hit && !s.hit; s.hit = hit; return fresh; } },
-    { id: 'dodge', name: 'Уворот сквозь соперника', n: 1, room: true, keys: 'иди на него и жми <L>', touch: '<Стик> в его сторону и <Уворот>',
+    { id: 'dodge', name: 'Уворот сквозь соперника', n: 1, room: true, keys: 'иди на него и жми <L>', touch: '<Круг слева> к нему и <Уворот>', need: 'D', near: true, help: 'Подойди вплотную и ныряй в него',
       done(me, foe, s) { const side = Math.sign(foe.x - me.x); if (me.st !== 'dodge') { s.side = side; return false; } return me.dv && side === -s.side; } },
-    { id: 'drink', name: 'Подними и выпей', n: 1, beer: true, keys: 'у бутылки <I>, потом <U>', touch: 'у бутылки <Предмет>, потом <Выпить>',
+    { id: 'drink', name: 'Подними и выпей', n: 1, beer: true, keys: 'у бутылки <I>, потом <U>', touch: 'у бутылки <Предмет>, потом <Выпить>', need: 'Q', help: 'Встань прямо над бутылкой',
       done(me, foe, s) { s.drunk ??= me.stats.drunk; return me.stats.drunk > s.drunk; } },
-    { id: 'throw', name: 'Брось в него', n: 1, beer: true, keys: '<I> с бутылкой в руке', touch: '<Предмет> с бутылкой в руке',
+    { id: 'throw', name: 'Брось в него', n: 1, beer: true, keys: '<I> с бутылкой в руке', touch: '<Предмет> с бутылкой в руке', need: 'E', help: 'Подними бутылку и нажми ещё раз',
       done: me => me.mvName === 'toss' && !me.item }
   ],
   get lesson() { return this.active ? this.list[this.i] : null; },
   get skipped() { return this.missed.length; },
+  title() { return this.wait > 0 ? 'Засчитано!' : this.lesson[this.late >= this.STUCK ? 'help' : 'name']; },
+  // что нажать прямо сейчас: далеко от деда или бутылки — сначала дойти
+  need() {
+    const l = this.lesson; if (!l || !this.ready || this.wait > 0) return '';
+    const [me, foe] = G.f, side = x => x > me.x ? 'r' : 'l';
+    if (l.beer && !me.item) { if (G.near(me)) return 'E'; const b = G.items.find(i => i.type === 'beer'); return b ? side(b.x) : ''; }
+    if (l.near && Math.abs(foe.x - me.x) > 150) return side(foe.x);
+    return l.id === 'dodge' ? side(foe.x) + l.need : l.need;
+  },
   hint(touch) { return this.lesson[touch ? 'touch' : 'keys']; },
 
   // чем закончить: что пропущено, то и называем
@@ -40,7 +50,7 @@ const Training = {
     foe.read = (f, me) => { const o = nope(); if (G.phase === 'fight') { if (this.lesson?.attack) this.spar(o, f, me); else this.makeRoom(o, f, me); } return o; };
     this.active = true; this.ready = false; this.i = 0; this.list = list; this.missed = []; this.begin();
   },
-  begin() { this.n = 0; this.wait = 0; this.state = {}; this.swing = 1.2; this.onStep(); },
+  begin() { this.n = this.wait = this.late = 0; this.shown = ''; this.state = {}; this.swing = 1.2; this.onStep(); },
   // подходит и раз в полторы секунды бьёт, чтобы было что блокировать
   spar(o, f, me) {
     const dx = me.x - f.x;
@@ -63,11 +73,14 @@ const Training = {
     if (!this.ready) { this.ready = true; this.onStep(); }
     G.clock = 90; G.drop = G.jetWait = 9; // ни гонга, ни посылок с балкона
     for (const f of G.f) if (f.st !== 'hit' && f.st !== 'air') f.hp = Math.max(f.hp, f.ch.hp);
-    if (this.wait > 0) { if ((this.wait -= dt) <= 0) this.next(); return; }
+    if (this.wait > 0) { this.show(); if ((this.wait -= dt) <= 0) this.next(); return; }
     if (l.beer && !me.item?.type && !G.items.some(i => i.type === 'beer')) G.items.push({ type: 'beer', x: clamp(me.x - me.dir * 160, -620, 620), y: -760, vx: 0, vy: 420, rot: Math.PI / 2, bag: true });
-    if (!l.done(me, foe, this.state) || ++this.n < l.n) return;
+    const n = this.n, ok = l.done(me, foe, this.state) && ++this.n >= l.n; this.late = this.n > n ? 0 : this.late + dt;
+    if (!ok) { this.show(); return; }
     this.wait = .7; Snd.play('ok'); G.pop(me.x, me.y - 330, pick(['Красава!', 'Во даёт!', 'Уважаю!', 'Наш человек!']), '#8fe0b0', 36); this.onStep();
   },
+  // строку и подсветку обновляем, только когда они изменились
+  show() { const s = this.title() + this.need() + this.n; if (s !== this.shown) { this.shown = s; this.onStep(); } },
   skip() { if (this.active) { this.missed.push(this.lesson); this.next(); } },
   next() {
     if (this.i + 1 < this.list.length) { this.i++; this.begin(); return; }
