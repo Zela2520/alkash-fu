@@ -80,12 +80,12 @@ async function meet(mode, options) {
   const net = broker(options), g = game(mode, net), room = 'alkashfu-v2-ABCDEFGHIJ';
   const host = new g.Peer(room, {}), log = { host:[], guest:[], errors:[], links:[] };
   host.on('error', e => log.errors.push(e.type));
-  host.on('connection', c => { log.links.push(c); c.on('data', m => log.host.push(m)); });
+  host.on('connection', c => { log.links.push(c); c.on('data', m => log.host.push(m)); c.on('open', () => c.send({ t:'hello' })); }); // первым пишет хозяин, как в игре
   await until(() => host.open);
   const guest = new g.Peer({});
   await until(() => guest.open);
   const c = guest.connect(room, { metadata:{ token:'t'.repeat(24) }, serialization:'json' });
-  c.on('data', m => log.guest.push(m));
+  c.on('data', m => { if (m.t !== 'hello') log.guest.push(m); });
   await until(() => c.open && log.links.some(l => l.open), 8000);
   const h = log.links.find(l => l.open);
   return { net, g, host, guest, c, h, log, end() { guest.destroy(); host.destroy(); g.stop(); } };

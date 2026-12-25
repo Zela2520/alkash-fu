@@ -178,13 +178,14 @@ const Relay = (() => {
     close() { if (!this.closed) { this.raw({ k:'x' }); this.finish(); } }
   }
 
-  // Хозяин слушает общий ящик комнаты
-  function listen(address) {
+  // Хозяин слушает общий ящик комнаты. busy(metadata) — с этим гостем уже есть живая прямая связь
+  function listen(address, busy = () => false) {
     const post = new Post(address, 'host'), channels = new Map();
     post.on('message', (m, node) => {
       let c = channels.get(m.c);
+      if (m.k === 'x' && !c) return void channels.set(m.c, { closed:true, take() {}, close() {} }); // стук может прийти позже отказа
       if (m.k !== 'open') return c?.take(m, node);
-      if (c?.closed || !/^[a-z0-9]{8,20}$/.test(m.c)) return;
+      if (c?.closed || (!c && busy(m.m)) || !/^[a-z0-9]{8,20}$/.test(m.c)) return;
       if (!c) {
         c = new Channel(post, m.c, m.c, m.c, m.m); channels.set(m.c, c); c.node = node;
         post.emit('connection', c);
@@ -201,7 +202,7 @@ const Relay = (() => {
   function dial(address, metadata, patience = 6000) {
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => (x % 36).toString(36)).join('');
     const post = new Post(address, id), c = new Channel(post, id, 'host', address, metadata);
-    const knock = () => { if (!c.open && post.ready) post.post('host', { c:id, k:'open', m:metadata }); };
+    const knock = () => { if (!c.open && !c.closed && post.ready) post.post('host', { c:id, k:'open', m:metadata }); };
     const timer = setInterval(knock, 900), limit = setTimeout(() => { if (!c.open) c.close(); }, patience);
     post.on('change', () => { if (post.broken) c.finish(); else knock(); });
     post.on('message', (m, node) => { if (m.c !== id) return; if (m.k === 'ok') { c.take(m, node); c.start(); } else c.take(m, node); });
@@ -214,9 +215,10 @@ const Relay = (() => {
 
 // Peer с запасным путём: те же вызовы и события, что у библиотеки PeerJS
 function withRelay(Direct, relay = Relay) {
-  const SERVER = 2200, PATH = 3500; // столько ждём сервер PeerJS и прямой путь, прежде чем пробовать узел
+  const SERVER = 2200, PATH = 3500, AGAIN = 1500; // столько ждём сервер PeerJS и прямой путь, прежде чем пробовать узел
 
-  // Одно соединение гостя: побеждает путь, который открылся первым
+  // Одно соединение гостя. Путь выбирает хозяин: побеждает тот, по которому пришло его первое сообщение.
+  // Если каждый решает сам, стороны могут выбрать разные пути и закрыть друг другу оба.
   class Link extends relay.Emitter {
     constructor(peer, metadata) { super(); Object.assign(this, { peer, metadata, serialization:'json', real:null, tries:new Set(), closed:false }); }
     get open() { return !!this.real?.open; }
@@ -232,16 +234,19 @@ function withRelay(Direct, relay = Relay) {
     }
     add(c) {
       this.tries.add(c);
-      c.on('open', () => {
+      const choose = () => {
         if (this.closed || (this.real && this.real !== c)) return c.close();
-        this.real = c;
-        for (const other of this.tries) if (other !== c) other.close();
+        if (this.real) return;
+        this.real = c; this.since = Date.now();
+        for (const other of [...this.tries]) if (other !== c) other.close();
         this.emit('open');
-      });
-      c.on('data', m => { if (this.real === c && !this.closed) this.emit('data', m); });
+      };
+      // Без запасного пути выбирать не из чего
+      c.on('open', () => { if (!this.fallback) choose(); else if (this.closed) c.close(); });
+      c.on('data', m => { choose(); if (this.real === c && !this.closed) this.emit('data', m); });
       const gone = () => {
         if (!this.tries.delete(c) || this.closed) return;
-        if (this.real === c) { this.closed = true; this.emit('close'); }
+        if (this.real === c) { this.closed = true; this.stop?.(); this.emit('close'); }
         else if (!this.real) this.missed(c);
       };
       c.on('close', gone); c.on('error', gone);
@@ -256,9 +261,9 @@ function withRelay(Direct, relay = Relay) {
     constructor(id, options) {
       super();
       this.address = typeof id === 'string' ? id : null; this.options = this.address ? options : id;
-      this.destroyed = this.up = this.was = false; this.links = new Set();
+      this.destroyed = this.up = this.was = false; this.links = new Set(); this.near = new Map();
       if (this.address) {
-        this.post = relay.listen(this.address);
+        this.post = relay.listen(this.address, m => this.alive(m?.token));
         this.post.on('change', () => this.update());
         this.post.on('connection', c => { if (!this.destroyed) this.emit('connection', c); });
       } else this.patience = setTimeout(() => { this.alone = true; this.update(); }, SERVER);
@@ -275,7 +280,7 @@ function withRelay(Direct, relay = Relay) {
       this.direct = d;
       const mine = f => (...a) => { if (this.direct === d && !this.destroyed) f(...a); };
       d.on('open', mine(() => { this.opened = true; this.update(); }));
-      d.on('connection', mine(c => this.emit('connection', c)));
+      d.on('connection', mine(c => { this.watch(c); this.emit('connection', c); }));
       d.on('disconnected', mine(() => this.update()));
       d.on('close', mine(() => this.update()));
       d.on('error', mine(e => {
@@ -292,6 +297,16 @@ function withRelay(Direct, relay = Relay) {
         this.emit('error', e);
       }));
     }
+    // Прямые каналы гостей: пока такой канал отвечает, стук того же гостя через узел не нужен
+    watch(c) {
+      const token = c.metadata?.token, row = { c, heard:0 };
+      if (typeof token !== 'string') return;
+      const mark = () => { row.heard = Date.now(); };
+      c.on('open', () => { mark(); this.near.set(token, row); });
+      c.on('data', mark);
+      c.on('close', () => { if (this.near.get(token) === row) this.near.delete(token); });
+    }
+    alive(token) { const row = this.near.get(token); return !!row?.c.open && Date.now() - row.heard < 3000; }
     update() {
       if (this.destroyed) return;
       const d = this.direct, up = !!(d?.open && !d.disconnected && !d.destroyed) || !!(this.address ? this.post.ready : this.alone);
@@ -314,10 +329,16 @@ function withRelay(Direct, relay = Relay) {
         if (l.relayed || l.closed || l.real) return;
         l.relayed = true; clearTimeout(timer); l.add(relay.dial(id, options.metadata));
       };
-      l.stop = () => { clearTimeout(timer); this.links.delete(l); };
+      l.stop = () => {
+        clearTimeout(timer); this.links.delete(l);
+        if (!l.fallback) return;
+        // Прямой путь открылся и вскоре заглох: дальше держимся узла, а если не отвечает он — снова пробуем оба
+        if (l.real) { this.met = true; if (!l.relay && Date.now() - l.since < 30000) this.shaky = true; }
+        else this.shaky = false;
+      };
       l.fail = () => { if (l.closed) return; l.closed = true; l.stop(); if (l.missing && !this.destroyed) this.emit('error', l.missing); l.emit('close'); };
-      const c = d?.open && !d.disconnected && !d.destroyed ? d.connect(id, options) : null;
-      if (c) { l.direct = c; l.add(c); if (l.fallback) timer = setTimeout(l.fallback, PATH); }
+      const c = d?.open && !d.disconnected && !d.destroyed && !(this.shaky && l.fallback) ? d.connect(id, options) : null;
+      if (c) { l.direct = c; l.add(c); if (l.fallback) timer = setTimeout(l.fallback, this.met ? AGAIN : PATH); }
       else if (l.fallback) setTimeout(l.fallback);
       else return undefined;
       return l;
