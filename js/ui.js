@@ -262,7 +262,7 @@
         else if (cur === 'help') closeHelp();
         else if (cur === 'select') back();
         // Экран комнаты также показывает чужую паузу и восстановление связи.
-        else if (cur === 'room' && !online.fighting) online.leave();
+        else if (cur === 'room' && !online.fighting) online.escape();
         else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu');
         else if (cur === 'binds') show('settings');
         return;
