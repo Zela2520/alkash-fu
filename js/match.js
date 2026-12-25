@@ -16,7 +16,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, lastMask, heldMask, frames, sounds;
-  let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0;
+  let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false;
   const inputs = [];
   const resetInput = () => {
     G.netView?.reset();
@@ -64,7 +64,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   function setStage(next) {
     if (stage === next) return;
     if (stage === 'fight' && dialog.open) dialog.close();
-    stage = next;
+    stage = next; asked = false;
     protectOnlineGame(stage === 'fight');
   }
   function leave(reason) {
@@ -266,6 +266,10 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       demo(); publish();
     }
   }
+  function again() {
+    if (side && stage === 'over') { asked = votes[1] = true; syncVotes(); }
+    command({ t:'again' });
+  }
   function message(m) {
     if (room.host) {
       if (m.t === 'keys' && stage === 'fight' && !G.paused && Number.isInteger(m.mask) && m.mask >= 0 && m.mask < 1024) {
@@ -294,11 +298,12 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       } else {
         start();
         if (stage === 'fight') syncPause();
+        else if (asked && !votes[1]) again(); // голос мог пропасть вместе со связью
       }
     } else if (m.t === 'held' && stage === 'fight') {
       holds = m.holds; syncPause();
     } else if (m.t === 'votes' && stage === 'over') {
-      votes = m.votes; syncVotes();
+      votes = m.votes; votes[1] ||= asked; syncVotes();
     } else if (m.t === 'frame' && G.o.mode === 'online') {
       if (m.seq != null) {
         if (!Number.isSafeInteger(m.seq) || m.seq <= received || (stage === 'over' && m.game[2] !== 'over')) return;
@@ -331,7 +336,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     get active() { return !!room; },
     get fighting() { return stage === 'fight'; },
     connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
-    again() { command({ t:'again' }); },
+    again,
     repick() { command({ t:'repick' }); },
     pause(value) { command({ t:'pause', value }); },
     step(dt) {
