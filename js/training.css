@@ -23,8 +23,8 @@
 .tb.need,#stick:is([data-need*=l],[data-need*=r],[data-need*=d]){border-color:var(--gold);opacity:1;box-shadow:0 0 0 4px #f0b03c88;animation:need 1s ease-in-out infinite alternate}
 .tb.need{color:var(--gold)}.tb.need.on{color:var(--ink)}
 #stick::before,#stick::after{position:absolute;top:50%;transform:translateY(-50%);font:400 calc(22px*var(--k))/1 Rubik,sans-serif;color:var(--gold)}
-#stick[data-need*=l]::before{content:"◀";left:4%}
-#stick[data-need*=r]::after{content:"▶";right:4%}
+#stick[data-need*=l]::before{content:"◀\FE0E";left:4%}
+#stick[data-need*=r]::after{content:"▶\FE0E";right:4%}
 #stick[data-need=d]::after{content:"▼";top:auto;bottom:2%;left:50%;transform:translateX(-50%)}
 @keyframes need{to{box-shadow:0 0 0 9px #f0b03c22}}
 @media(prefers-reduced-motion:reduce){.tb.need,#stick[data-need]{animation:none!important}}

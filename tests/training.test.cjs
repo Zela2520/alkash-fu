@@ -117,6 +117,8 @@ test('Урок показывает, что нажать сейчас: дале�
   assert.equal(Training.need(), 'lr');
   to('combo'); me.x = -300; foe.x = 100; assert.equal(Training.need(), 'r');
   me.x = 400; assert.equal(Training.need(), 'l'); near(); assert.equal(Training.need(), 'L');
+  me.item = { type: 'rebar' }; assert.equal(Training.need(), 'E', 'с предметом в руке серия не засчитывается: сначала бросить'); me.item = null;
+  assert.match(Training.lesson.help, /быстрее/);
   to('heavy'); near(); assert.equal(Training.need(), 'H');
   to('sweep'); near(); assert.equal(Training.need(), 'dL');
   to('block'); assert.equal(Training.need(), 'B');

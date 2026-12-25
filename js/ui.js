@@ -80,7 +80,7 @@
 
   // на телефоне те же правила, но короче и с экранными кнопками вместо клавиш
   const b = s => [...s].map(x => `<kbd>${Touch.icon(x)}${Touch.NAMES[x]}</kbd>`).join(' '), st = s => `<kbd>стик ${s}</kbd>`;
-  const padKeys = () => T('Кнопки на экране', [['Ходить', st('← →')], ['Прыгнуть, присесть', st('↑') + ' ' + st('↓')], ['Лёгкий удар, серия из трёх', b('L')], ['Сильный удар', b('H')], ['Уворот, со стиком — сквозь соперника', b('D')], ['Блок, держать', b('B')], ['Поднять или бросить', b('E')], ['Выпить, из пустой сделать розочку', b('Q')]], true)
+  const padKeys = () => T('Кнопки на экране', [['Стик — круг слева, ходить', st('← →')], ['Прыгнуть, присесть', st('↑') + ' ' + st('↓')], ['Лёгкий удар, серия из трёх', b('L')], ['Сильный удар', b('H')], ['Уворот, со стиком — сквозь соперника', b('D')], ['Блок, держать', b('B')], ['Поднять или бросить', b('E')], ['Выпить, из пустой сделать розочку', b('Q')]], true)
     + T('Стик и удар вместе', [['Прямой ногой', st('→') + ' ' + b('L')], ['Двойная ладонь', st('→') + ' ' + b('H')], ['Подсечка', st('↓') + ' ' + b('L')], ['Перегар, от 0,8‰', st('↓') + ' ' + b('H')], ['Апперкот', st('↑') + ' ' + b('H')], ['Удар ногой в прыжке', st('↑') + ' ' + b('L')], ['Блок точно под удар', 'урона нет совсем']], true)
     + T('Приколы бойцов', [['Лёха Семечка', 'держи ' + st('↓') + ' — лечится'], ['Дед Захар', b('E') + ' — кинуть клюку'], ['Вован Электрик', b('H') + ' — удар током'], ['Кузьмич Рыбак', b('E') + ' — спиннинг']])
     + T('Пердоранец', [['Надеть, когда лежит рядом', b('E')], ['Лететь, пока есть пар', 'держи ' + st('↑')], ['Блевать вниз', b('LH')], ['Защита от рвоты', b('BD')]])
@@ -118,13 +118,16 @@
   for (const i of ['b-stop', 'b-info']) $(i).addEventListener('pointerup', e => { if (e.pointerType === 'touch' && !e.isPrimary) $(i).onclick(); }); // пока другой палец на стике, click не приходит
 
   // --- тренировка ---
+  let painted = '';
   function paintCoach() {
     const l = Training.lesson; Touch.point(cur ? '' : Training.need()); $('coach').hidden = !l || !Training.ready || !!cur; if (!l) return;
     const ok = Training.wait > 0; $('coach').classList.toggle('ok', ok);
-    $('coach-n').textContent = `Урок ${Training.i + 1} из ${Training.list.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
-    $('coach-t').textContent = Training.title();
+    const n = `Урок ${Training.i + 1} из ${Training.list.length}${l.n > 1 ? ` · ${Training.n} из ${l.n}` : ''}`;
     const pad = { A: 'l', D: 'r', S: 'd', J: 'L', K: 'H', L: 'D', Shift: 'B', I: 'E', U: 'Q' };
-    $('coach-k').innerHTML = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || Binds.names(x)}</kbd>`);
+    const t = Training.title(), k = Training.hint(Touch.on).replace(/<(.+?)>/g, (_, x) => `<kbd>${Pads.on && Pads.NAMES[pad[x]] || Binds.names(x)}</kbd>`);
+    // Подсветка меняется чаще текста, незачем читать его вслух снова.
+    if (painted === (painted = n + t + k)) return;
+    $('coach-n').textContent = n; $('coach-t').textContent = t; $('coach-k').innerHTML = k;
   }
   const train = list => { store.set('trained', true); mode = 'train'; Keys.clear(); show(null); Training.start(0, list); };
   Training.onStep = paintCoach; Training.onDone = () => { Touch.point(''); if (!Training.skipped) { Basics.restore(Object.keys(Basics.STEPS), false); Basics.sync(store); } honor.note({ mode: 'train', skipped: Training.skipped }); const s = Training.summary(); $('tr-s').textContent = s.strap; $('tr-t').textContent = s.title; $('tr-p').textContent = s.text; $('b-tagain').textContent = s.again; demo(); show('trained'); };

@@ -8,7 +8,7 @@ const Training = {
   LESSONS: [
     { id: 'walk', name: 'Пройдись', n: 1, keys: '<A> влево, <D> вправо', touch: '<Круг слева> влево и вправо', need: 'lr', help: 'Пройди сначала туда, потом обратно',
       done(me, foe, s) { if (Math.abs(me.vx) > 60) s[me.cur.l ? 'l' : 'r'] = (s[me.cur.l ? 'l' : 'r'] || 0) + 1; return s.l > 14 && s.r > 14; } },
-    { id: 'combo', name: 'Серия из трёх', n: 1, keys: 'подойди и жми <J> <J> <J>', touch: 'подойди и жми <Удар> три раза', need: 'L', near: true, help: 'Встань вплотную и бей подряд',
+    { id: 'combo', name: 'Серия из трёх', n: 1, keys: 'подойди и жми <J> <J> <J>', touch: 'подойди и жми <Удар> три раза', need: 'L', near: true, help: 'Жми быстрее, не жди конца удара',
       done: me => me.mvName === 'round' && me.did },
     { id: 'heavy', name: 'Сильный удар', n: 1, keys: '<K>, валит с ног', touch: '<Сильный>, валит с ног', need: 'H', near: true, help: 'Встань к деду вплотную',
       done: me => ['tornado', 'palms', 'upper', 'dive'].includes(me.mvName) && me.did },
@@ -35,6 +35,7 @@ const Training = {
       const b = G.items.filter(i => i.type === 'beer').sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0]; return b ? side(b.x) : '';
     }
     if (l.id === 'drink' && (me.item.type !== 'beer' || me.item.empty)) return 'E'; // чужое или пустое сначала бросить
+    if (me.item && (l.id === 'combo' || l.id === 'heavy')) return 'E'; // с предметом бьют иначе, урок не засчитать
     if (l.near && Math.abs(foe.x - me.x) > 150) return side(foe.x);
     return l.id === 'dodge' ? side(foe.x) + l.need : l.need;
   },
