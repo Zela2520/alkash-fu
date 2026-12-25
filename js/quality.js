@@ -80,6 +80,7 @@ class LinkQuality {
   sample(m, now = performance.now()) {
     if (!this.pending.delete(m.at) || now < m.at || now - m.at > 5000) return false;
     const rtt = Math.round(now - m.at);
+    const previous = this.rtt;
     const fresh = now - this.lastReply > 3500;
     const delta = fresh ? 0 : Math.abs(rtt - this.rtt);
     if (fresh) this.samples = [];
@@ -95,7 +96,9 @@ class LinkQuality {
     // Сначала уменьшаем размер снимков. Частоту снижаем при переполнении
     // или одновременном росте RTT и устойчивых потерях.
     const floor = Math.min(...this.samples.map(s => s.rtt));
-    const pressure = this.remoteLoss >= 18 && rtt - floor >= 65;
+    // WebSocket доставляет очередь без потерь, но пинг растёт с каждым замером.
+    const growing = this.relay && !fresh && rtt - floor >= 110 && rtt - previous >= 35;
+    const pressure = growing || (this.remoteLoss >= 18 && rtt - floor >= 65);
     this.pressure = pressure ? (this.pressure || 0) + 1 : 0;
     const reduceRate = this.drops >= 3 || this.pressure >= 2;
     const reduceSize = this.drops || rtt >= 150 || LinkQuality.severity(this.remoteLoss, this.jitter);
@@ -152,7 +155,7 @@ class LinkQuality {
 
 function openLink(c, receive) {
   c.quality = new LinkQuality();
-  c.quality.relay = !!c.relay;
+  Object.defineProperty(c.quality,'relay',{get:() => !!c.relay});
   c.sendFrame = frameChannel(c, receive);
 }
 

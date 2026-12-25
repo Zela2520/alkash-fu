@@ -211,6 +211,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   function snapshot(realtime = false) {
     const frame = NetFrame.capture(G, sounds);
     frame.seq = ++sent;
+    if (!realtime) frame.still = true;
     sounds = [];
     if (room.send(frame, realtime)) G.netFrames++;
   }
