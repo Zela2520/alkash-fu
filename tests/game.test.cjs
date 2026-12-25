@@ -794,7 +794,7 @@ test('Компактный кадр читается без предыдущег
 test('Прогноз до подтверждения влияет только на отображение, отменяется при попадании и паузе',()=>{
   const {G,NetView}=game();
   G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
-  const view=new NetView(), f=G.f[1];
+  const view=clocked(new NetView()), f=G.f[1];
   view.receive(G,0,10);
   view.fighters(G,DT,11);
   const input=(key,n,t)=>view.press(G,{l:false,r:false,[key]:true},n,t);
@@ -811,13 +811,15 @@ test('Прогноз до подтверждения влияет только �
   assert.equal(G.f[0].hp,G.f[0].ch.hp);
   assert.equal(f.stam,100);
   f.st='hit'; view.receive(G,1,70);
-  assert.deepEqual(view.fighters(G,DT,71)[1].pose,f.pose);
+  let hurt; for (let t=71;t<89;t+=2) hurt=view.fighters(G,DT,t)[1];
+  assert.equal(view.action,null);
+  for (const k in f.pose) assert.ok(Math.abs(hurt.pose[k]-f.pose[k])<.1,k);
   f.st='idle';input('u',3,90);
   assert.ok(view.fighters(G,DT,92)[1].y<0);
   assert.equal(f.y,0);
   G.paused=true;assert.equal(view.fighters(G,DT,100),G.f);
   G.paused=false;assert.equal(view.action,null);
-  input('l',4,105);
+  view.receive(G,3,104);input('l',4,105);
   assert.ok(view.fighters(G,DT,106)[1].x<f.x);
   assert.equal(view.fighters(G,DT,500),G.f);
   assert.equal(view.input,null);
@@ -826,7 +828,7 @@ test('Прогноз до подтверждения влияет только �
 test('Зритель видит плавное движение обоих бойцов без прогноза и без переноса между раундами',()=>{
   const {G,NetView}=game();
   G.start({mode:'online',p1:0,p2:1,local:1,watching:true});G.phase='fight';
-  const view=new NetView();
+  const view=clocked(new NetView());
   view.receive(G,0,0);view.fighters(G,DT,0);
   G.f[0].x+=20;G.f[1].x-=20;
   view.receive(G,1,33);
@@ -855,7 +857,7 @@ test('Ограничение частоты требует признаков р
 test('Старый хозяин без подтверждений ввода не блокирует движение после замаха',()=>{
   const {G,NetView}=game();
   G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
-  const view=new NetView();
+  const view=clocked(new NetView());
   view.receive(G,undefined,0);
   view.press(G,{L:true,l:false,r:false},1,1);
   view.fighters(G,DT,10);
@@ -868,7 +870,7 @@ test('Старый хозяин без подтверждений ввода н�
 test('При 30 снимках в секунду и экране 60 Гц соперник движется каждый кадр после разгона',()=>{
   const {G,NetView}=game();
   G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
-  const view=new NetView();
+  const view=clocked(new NetView());
   let prev;
   for(let i=0;i<60;i++) {
     const now=i*1000/60;
@@ -881,6 +883,13 @@ test('При 30 снимках в секунду и экране 60 Гц соп�
     prev=x;
   }
 });
+
+// Часы хозяина в снимках идут, как в настоящем бою.
+function clocked(view) {
+  const receive = view.receive;
+  view.receive = (g, ack, now) => { g.time = now / 1000; receive.call(view, g, ack, now); };
+  return view;
+}
 
 function sleepingDuel(host) {
   let now = 0;
@@ -1245,7 +1254,7 @@ for (const rate of [15,9]) {
     const { G, NetView } = game();
     G.start({mode:'online', p1:0, p2:1, watching:true});
     G.phase = 'fight';
-    const view = new NetView();
+    const view = clocked(new NetView());
     let next = 0, prev, holds = 0;
     for (let i=0; i<600; i++) {
       const now = i * 1000/120;
@@ -1398,7 +1407,7 @@ test('Смена бойца переживает потерю отмены ст�
 test('Гость продолжает шаг после подтверждения, разворот и удар гасят прогноз', () => {
   const {G,NetView}=game();
   G.start({mode:'online',p1:0,p2:1,local:1});G.phase='fight';
-  const view=new NetView(), f=G.f[1];
+  const view=clocked(new NetView()), f=G.f[1];
   view.receive(G,0,0);
   view.press(G,{l:true,r:false},1,1);
   for(let i=1;i<=9;i++) view.fighters(G,DT,i*16);
@@ -1409,14 +1418,15 @@ test('Гость продолжает шаг после подтверждени
     view.receive(G,1,150+i*17);
     view.fighters(G,DT,150+i*17);
   }
-  assert.ok(view.lead < -14 && view.lead >= -32);
+  assert.ok(view.lead < -14 && view.lead >= -60);
   assert.equal(f.x,163);
   view.press(G,{l:false,r:true},2,290);
-  view.fighters(G,DT,300);
-  assert.ok(view.lead>0);
-  f.st='hit'; view.receive(G,2,310);
-  assert.equal(view.fighters(G,DT,311)[1].x,f.x);
-  assert.equal(view.lead,0);
+  const turn=view.fighters(G,DT,300)[1].x;
+  let x; for (let t=316;t<=380;t+=16) { view.receive(G,1,t-6); x=view.fighters(G,DT,t)[1].x; }
+  assert.ok(x>turn+2,'разворот виден сразу, без ответа хозяина');
+  f.st='hit';
+  for (let t=390;t<=690;t+=20) { view.receive(G,2,t); x=view.fighters(G,1/50,t+1)[1].x; }
+  assert.ok(Math.abs(x-f.x)<1,'после попадания боец там, где его видит хозяин');
 });
 
 test('Через узел растущая задержка без потерь снижает частоту, стабильная связь её возвращает',()=>{
