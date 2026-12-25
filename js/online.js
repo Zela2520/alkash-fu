@@ -157,6 +157,7 @@ class PeerRoom {
     this.address = 'alkashfu-v2-' + this.code;
     this.hooks = hooks;
     this.token = this.host ? null : PeerRoom.random(24);
+    this.startup = new PeerStart();
     this.lastCheck = Date.now();
     this.deadline = this.lastCheck + 20000;
     this.visibility = () => {
@@ -173,10 +174,13 @@ class PeerRoom {
     const options = peerOptions();
     let peer;
     try {
-      peer = this.peer = this.host ? new Peer(this.address, options) : new Peer(options);
+      this.startup?.begin();
+      peer = this.peer = PeerStart.create(this.host ? this.address : null, options);
     } catch { this.fail('Для онлайн-боя нужен браузер с поддержкой WebRTC.'); return; }
     peer.on('open', () => {
       if (this.closed || this.peer !== peer) return;
+      if (this.startup && !this.host) this.hooks.progress?.('Устанавливаем связь с хозяином комнаты…');
+      this.startup = null;
       if (this.host && !this.token) {
         this.invited = true;
         this.deadline = 0;
@@ -185,8 +189,9 @@ class PeerRoom {
       if (!this.host) this.connect();
     });
     peer.on('connection', c => {
+      if (peer !== this.peer || this.closed) return c.close();
       const token = c.metadata?.token;
-      if (!this.host || this.closed || c.serialization !== 'json' || typeof token !== 'string' || token.length !== 24 ||
+      if (!this.host || c.serialization !== 'json' || typeof token !== 'string' || token.length !== 24 ||
           (this.token && token !== this.token) || (this.channel && token !== this.channel.metadata?.token)) {
         c.on('open', () => { c.send({ t: 'busy' }); setTimeout(() => c.close(), 400); });
         return;
@@ -202,13 +207,14 @@ class PeerRoom {
     });
     peer.on('error', e => {
       if (this.closed || this.peer !== peer || this.connected) return;
+      if (e.type === 'browser-incompatible') return this.fail('Для онлайн-боя нужен браузер с поддержкой WebRTC.');
       if (e.type === 'peer-unavailable') {
         if (!this.ever) return this.fail('Двор не найден. Проверь код и попроси друга оставить комнату открытой.');
         // PeerJS может сообщить об отказе без события close. Повторяем вход по таймеру.
         if (!this.host && this.channel && !this.channel.open) this.lost();
       }
       if (e.type === 'unavailable-id') return this.fail('Этот код уже занят. Создай комнату ещё раз.');
-      if (peer.destroyed && !this.ever && !this.waitingForGuest) this.fail('Не удалось связаться с сервером. Проверь интернет и попробуй снова.');
+      if (!this.startup && peer.destroyed && !this.ever && !this.waitingForGuest) this.fail('Не удалось связаться с PeerJS. Проверь интернет и попробуй снова.');
     });
   }
   connect() {
@@ -254,6 +260,7 @@ class PeerRoom {
     c.on('error', () => { if (active()) this.lost(); });
   }
   ready() {
+    this.startup = null;
     this.deadline = 0;
     this.connected = this.ever = true;
     // Гость мог войти, пока хозяин делился ссылкой в другой вкладке.
@@ -271,11 +278,12 @@ class PeerRoom {
       this.hooks.wait('Связь прервалась. Ждём соперника до 30 секунд…');
     }
   }
-  // Называем шаг, на котором остановились: от этого зависит, что делать игроку.
   timeout() {
     if (this.ever) return 'Связь с соперником потеряна. Создайте комнату ещё раз.';
-    if (!this.peer?.open) return 'Эта сеть не пускает к серверам игры. Включи или выключи VPN либо раздай интернет с телефона и попробуй снова.';
-    return 'Комната не отвечает. Пусть друг откроет вкладку с комнатой и не сворачивает её, затем войди снова.';
+    if (this.startup && !this.peer?.open) return PeerStart.failure;
+    if (this.host) return 'Не удалось восстановить регистрацию комнаты. Создай её ещё раз.';
+    if (this.answered) return PeerStart.noRoute;
+    return 'Комната не отвечает. Проверьте, что вкладка друга открыта, и повторите вход.';
   }
   check() {
     if (this.closed) return;
@@ -294,13 +302,14 @@ class PeerRoom {
         this.deadline = now + 20000;
       }
     }
-    if (this.deadline && now > this.deadline)
-      return this.fail(this.timeout());
+    const opening = this.ever ? 8500 : PeerStart.openingLimit(this, this.channel, 8500);
+    if (this.deadline && now > this.deadline) return this.fail(this.timeout());
+    if (this.startup) return this.startup.retry(this, now, this.open);
     if (this.connected) {
       const idle = LinkQuality.idleMs?.(this.channel, this.last, now, slept) ?? now - this.last;
       if (idle > 6500) this.lost();
       else this.send(this.channel.quality.ping());
-    } else if (this.channel && (now - this.attempt > 8500 ||
+    } else if (this.channel && (now - this.attempt > opening ||
         (!this.host && this.ever && LinkQuality.unanswered(this.channel, now - this.attempt)))) this.lost();
     else if (!this.host && !this.channel) this.connect();
     if (this.peer?.destroyed && !this.connected) this.open();

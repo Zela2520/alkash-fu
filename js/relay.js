@@ -250,9 +250,10 @@ function withRelay(Direct, relay = Relay) {
     get id() { return this.address || this.direct?.id; }
     get open() { return this.up; }
     get disconnected() { return !this.destroyed && this.was && !this.up; }
+    // Адрес гостя придумываем сами: иначе PeerJS сначала просит его отдельным запросом.
     join() {
       let d;
-      try { d = this.address ? new Direct(this.address, this.options) : new Direct(this.options); } catch { this.direct = null; this.alone = true; setTimeout(() => this.update()); return; }
+      try { d = this.address ? new Direct(this.address, this.options) : new Direct('player-' + PeerRoom.random(20), this.options); } catch { this.direct = null; this.alone = true; setTimeout(() => this.update()); return; }
       this.direct = d;
       const mine = f => (...a) => { if (this.direct === d && !this.destroyed) f(...a); };
       d.on('open', mine(() => { this.opened = true; this.update(); }));

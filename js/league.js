@@ -117,6 +117,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     document.body.classList.add('in-league');
     net = new LeagueNet({ code:id, size, name:name.value, fighter:observe.checked ? null : fighter }, {
       state:update, frame:receiveFrame, keys:receiveKeys,
+      progress(msg) { $('lg-hold-text').textContent = msg; },
       fail(msg, full) { if (full) observe.checked = true; leave(msg); },
       wait(msg) { reset(); paused = true; hold('Связь прервалась', msg); }
     });
