@@ -294,6 +294,7 @@
   });
   addEventListener('keyup', e => Keys.delete(Binds.to(e.code)));
   addEventListener('blur', () => { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); });
+  document.addEventListener('visibilitychange', () => Snd.hide(document.hidden));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
   // --- геймпад: в меню ходит как клавиатура ---

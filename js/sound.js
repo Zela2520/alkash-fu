@@ -133,4 +133,3 @@ const Snd = {
     }
   }
 };
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => Snd.hide(document.hidden));
