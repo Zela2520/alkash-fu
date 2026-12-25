@@ -126,7 +126,7 @@ function duelNetwork() {
     }
   }
   function browser(hash) {
-    const elements = {}, warnings = new Set();
+    const elements = {}, warnings = new Set(), watchers = [];
     function guarded() {
       const e = { defaultPrevented:false, preventDefault() { this.defaultPrevented = true; } };
       for (const fn of warnings) fn(e);
@@ -137,8 +137,11 @@ function duelNetwork() {
     const dialog = getElementById('lg-dialog');
     dialog.showModal = () => { dialog.open = true; };
     dialog.close = () => { dialog.open = false; };
+    const page = { hidden:false, getElementById, documentElement:{ dataset:{ build:'1a2b3c4d5e6f' } },
+      addEventListener(type, fn) { if (type === 'visibilitychange') watchers.push(fn); }, removeEventListener() {} };
+    const hide = value => { page.hidden = value; watchers.forEach(fn => fn()); flush(); };
     const { G, Keys, onlineMatch } = game({
-      document: { getElementById, documentElement:{ dataset:{ build:'1a2b3c4d5e6f' } }, addEventListener() {} }, Touch:{ reset() {} },
+      document: page, Touch:{ reset() {} },
       addEventListener(type, fn) { if (type === 'beforeunload') warnings.add(fn); },
       removeEventListener(type, fn) { if (type === 'beforeunload') warnings.delete(fn); },
       history:{ replaceState() {} }, setTimeout(fn) { pending.push(fn); },
@@ -155,7 +158,7 @@ function duelNetwork() {
     });
     if (hash) match.joinLink(); else elements.create.onclick();
     flush();
-    return { G, Keys, match, elements, guarded, screen: () => screen, focus: () => focus };
+    return { G, Keys, match, elements, guarded, hide, screen: () => screen, focus: () => focus };
   }
   return { browser, flush, timers, advance(ms) { now += ms; }, get channel() { return channel; }, get frame() { return previousFrame; } };
 }
@@ -268,6 +271,46 @@ test('«Реванш» гостя, нажатый при молчаливом о
   net.channel.close();
   net.timers.forEach(fn => fn()); flush();
   assert.equal(host.elements['b-again'].textContent, 'Реванш');
+});
+
+test('Игрок свернул дуэль: бой на паузе у обоих, пока он сам не продолжит', () => {
+  for (const side of [0,1]) {
+    const { browser, flush } = duelNetwork();
+    const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+    const me = side ? guest : host, other = side ? host : guest;
+    me.hide(true); me.hide(false);
+    assert.equal(me.screen(), 'room', 'вне боя ничего не меняется');
+    host.match.pick(0); guest.match.pick(1); flush();
+    me.hide(true);
+    assert.equal(host.G.paused, true);
+    assert.equal(guest.G.paused, true);
+    assert.equal(other.screen(), 'room');
+    assert.equal(other.elements['room-title'].textContent, 'Перекур');
+    me.hide(false);
+    assert.equal(me.screen(), 'pause', 'продолжает сам игрок');
+    me.match.pause(false); flush();
+    for (const client of [host, guest]) { assert.equal(client.G.paused, false); assert.equal(client.screen(), null); }
+  }
+});
+
+test('Соперник снял паузу или начал бой, пока игрок свёрнут: бой ждёт его', () => {
+  for (const side of [0,1]) {
+    const { browser, flush } = duelNetwork();
+    const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+    const me = side ? guest : host, other = side ? host : guest;
+    me.match.pick(side); flush();
+    me.hide(true);
+    other.match.pick(1 - side); flush();
+    assert.equal(host.match.fighting, true);
+    assert.equal(host.G.paused, true, 'бой начался без игрока');
+    me.hide(false); me.match.pause(false); flush();
+    assert.equal(host.G.paused, false);
+    other.match.pause(true); flush();
+    me.hide(true);
+    other.match.pause(false); flush();
+    assert.equal(host.G.paused, true, 'чужая пауза снята, а игрок ещё не вернулся');
+    assert.equal(guest.G.paused, true);
+  }
 });
 
 test('Уворот или прыжок, начатые в бою, не закрывают комнату после ухода гостя', () => {
