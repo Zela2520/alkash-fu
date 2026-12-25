@@ -68,4 +68,10 @@ for (const [name, net] of [['через быстрый узел', { lag: () => 7
     assert.ok(rows.slice(turn, turn + 9).some(x => x.me - x0 < -3 || x.me - x0 > 3), 'отклик дольше 150 мс');
     assert.ok(Math.abs(rows.at(-1).me - rows.at(-1).realMe) < 110);
   });
+test('Провал связи на полсекунды: гость держит кнопку, и боец продолжает идти сам', () => {
+  const rows = duel({ lag: i => i === 180 ? 560 : 60, guest: t => t < 5.8 ? {} : { l: true }, seconds: 7.4 });
+  const at = t => rows.find(x => x.t >= t), step = at(7.1).me - at(6.95).me; // провал кончился в 6,56 с
+  assert.ok(step < -30, 'после провала шаг ' + step);
+  assert.ok(Math.abs(at(7.1).me - at(7.1).realMe) < 45, 'расхождение ' + (at(7.1).me - at(7.1).realMe));
+});
 module.exports = { duel, view, pace, spiky };

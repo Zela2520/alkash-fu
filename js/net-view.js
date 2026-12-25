@@ -15,11 +15,18 @@ class NetView {
     this.head = this.buffer = this.delay = null;
     this.lead = this.motion = 0;
   }
+  // Снимки пропали и вернулись: картинку начинаем заново, но кнопку игрок всё ещё держит.
+  stall() {
+    const { steps, delay } = this;
+    this.reset();
+    this.steps = steps.slice(-1); this.delay = delay;
+  }
   // Сколько молчания считать обрывом: медленный узел шлёт снимки реже.
-  get silence() { return clamp(this.interval * 2.5, 220, 500); }
+  get silence() { return clamp(this.interval * 2.5, 340, 500); }
   receive(g, ack, now = performance.now(), motion) {
     const gap = now - this.at, last = this.moments.at(-1);
-    if (gap > this.silence || g.round !== this.round || !NetView.moving(g) || g.paused || g.time < last?.time) this.reset();
+    if (gap > this.silence && g.round === this.round && !g.paused) this.stall();
+    else if (g.round !== this.round || !NetView.moving(g) || g.paused || g.time < last?.time) this.reset();
     if (this.moments.length) {
       this.interval = clamp(.8 * this.interval + .2 * gap, 16, 200);
       // Движения хватало до last.time, продолжение пришло только сейчас.
@@ -141,10 +148,8 @@ class NetView {
     this.seen = now;
   }
   fighters(g,dt,now = performance.now()) {
-    if (g.paused || !NetView.moving(g) || now - this.at > this.silence) {
-      this.reset();
-      return g.f;
-    }
+    if (g.paused || !NetView.moving(g)) { this.reset(); return g.f; }
+    if (now - this.at > this.silence) { this.stall(); return g.f; }
     if (!this.moments.length) return g.f;
     this.tick(now);
     if (this.action && now - this.action.at >= this.patience) this.action = null;
@@ -161,12 +166,12 @@ class NetView {
     return result;
   }
   own(g,f,v,prev,dt,now) {
-    const free = g.phase === 'fight' && this.input && (f.free || f.st === 'block') && f.eff <= 1 && !(f.inverted > 0) && !(g.stop > 0);
+    const free = g.phase === 'fight' && this.steps.length && (f.free || f.st === 'block') && f.eff <= 1 && !(f.inverted > 0) && !(g.stop > 0);
     const past = v.x;
     let step = null;
     if (!free) this.action = null;
     else {
-      this.pose(f,v,now);
+      if (this.input) this.pose(f,v,now);
       if (f.grounded && !this.action) { v.x = this.walk(g,f,now); step = this.speed*dt; }
     }
     if (prev && Math.abs(prev.x-v.x)<160 && Math.abs(prev.y-v.y)<130) {
