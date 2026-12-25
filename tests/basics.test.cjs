@@ -27,7 +27,7 @@ test('Освоенное сохраняется, бывалому подсказ
   for (const bad of [5, 'x', {}, ['?']]) { C.restore(bad, false); assert.ok(C.hint(NAMES).includes('бить')); }
 });
 
-const body = o => ({ stam: 100, bac: 0, risk: 0, sick: 0, st: 'idle', mv: null, t: 0, did: false, hurtT: 0, x: 0, ...o });
+const body = o => ({ stam: 100, bac: 0, risk: 0, sick: 0, st: 'idle', mv: null, t: 0, did: false, flash: 0, x: 0, ...o });
 test('Пояснение появляется в момент события, держится несколько секунд и больше не повторяется', () => {
   const B = load(); B.restore(null, false, null);
   assert.equal(B.explain(body(), .1), false); assert.equal(B.note, '');
@@ -66,7 +66,7 @@ test('Бьёт издалека в воздух — подсказка подо�
 });
 
 test('Пропускает удар за ударом — подсказка про блок с его клавишей; свой удар или блок сбивают счёт', () => {
-  const hurt = B => { B.explain(body({ hurtT: .4 }), .1, { x: 60 }, key); B.explain(body({ hurtT: .1 }), .1, { x: 60 }, key); };
+  const hurt = B => { B.explain(body({ flash: .4 }), .1, { x: 60 }, key); B.explain(body({ flash: .1 }), .1, { x: 60 }, key); };
   const B = load(); B.restore(null, false, null);
   for (let i = 0; i < 3; i++) hurt(B); swing(B, 60, true); for (let i = 0; i < 3; i++) hurt(B); B.explain(body({ st: 'block' }), .1, { x: 60 }, key); for (let i = 0; i < 3; i++) hurt(B);
   assert.equal(B.note, ''); hurt(B); assert.match(B.note, /«B»/);
@@ -109,4 +109,31 @@ test('Пройденная тренировка не возвращает под
   saved.basics = ['L'];
   a.sync(store);
   assert.deepEqual(saved.basics, Object.keys(a.STEPS));
+});
+
+const online = o => ({ solo: false, phase: 'fight', local: 1, o: { mode: 'online' }, f: [body({ x: 0 }), body({ x: 400 })], ...o });
+test('В бою с другом новичок получает те же подсказки, для своего бойца с любой стороны', () => {
+  for (const local of [0, 1]) {
+    const B = load(); B.restore(null, false, null);
+    const g = online({ local });
+    assert.equal(B.step(g, { L: true }, .1), true, 'нажатие засчитано');
+    assert.ok(!B.left.includes('L'));
+    g.f[1 - local].stam = 5; B.step(g, {}, .1);
+    assert.equal(B.note, '', 'про чужие силы молчим');
+    g.f[local].stam = 5;
+    assert.equal(B.step(g, {}, .1), true); assert.match(B.note, /сил/i);
+  }
+});
+
+test('Гость узнаёт про блок, хотя таймера боли в кадрах сети нет', () => {
+  const B = load(); B.restore(null, false, null); const g = online();
+  for (let i = 0; i < 4; i++) { g.f[1].flash = .1; B.step(g, {}, .03); g.f[1].flash = 0; B.step(g, {}, .03, k => k); }
+  assert.match(B.note, /блок|Держи/i);
+});
+
+test('Зрителю, вдвоём за клавиатурой и до гонга подсказок нет', () => {
+  for (const o of [{ o: { mode: 'online', watching: true } }, { o: { mode: 'duo' } }, { phase: 'intro' }]) {
+    const B = load(); B.restore(null, false, null);
+    assert.equal(B.step(online(o), { L: true }, .1), false); assert.ok(B.left.includes('L'));
+  }
 });

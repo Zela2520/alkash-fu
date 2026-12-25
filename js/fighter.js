@@ -324,6 +324,8 @@ const Keys = new class extends Set {
     for (const code of codes) if (this.pending.delete(code) || this.has(code)) pressed = true;
     return pressed;
   }
+  // Посмотреть, не забирая нажатие у бойца
+  held(codes) { return codes.some(code => this.has(code) || this.pending.has(code)); }
   clear() {
     this.pending.clear();
     super.clear();

@@ -496,7 +496,7 @@ const G = {
       }
       let s = f.st === 'fly' ? Touch.on ? `${K.u} держать   ${K.L} — блевать вниз` : `${K.u} держать — лететь   ${K.L} / ${K.H} — блевать вниз` : jetNear ? `${K.E} — надеть пердоранец` : wet ? `${K.Q}${Touch.on ? '' : ' — выпить'}, риск мочи ${Math.round(f.risk * 100)}%   ${K.E} — бросить` : f.jet && !full ? `${K.u} держать — взлететь` : duo ? ''
         : !i ? (n ? K.E + ' — поднять: ' + ITEMS[n.type].name : f.ch.hook ? K.E + ' — закинуть спиннинг' : f.ch.id === 'lyoha' && f.hp < f.ch.hp * .8 && f.seeds > 0 ? K.d + ' — на корточки, погрызть семки' : '') : full ? `${K.Q}${Touch.on ? '' : ' — выпить'}   ${K.E} — бросить${Touch.on ? '' : `   ${K.L} / ${K.H} — бить`}` : i.empty && T.bottle ? `${K.Q} — сделать розочку   ${K.E} — бросить` : `${K.L} / ${K.H} — бить   ${K.E} — бросить`;
-      if (this.solo && this.basics) s = Touch.on ? this.basics.note || s : this.basics.pick(s, K);
+      if (this.basics?.teaches(this)) s = Touch.on ? this.basics.note || s : this.basics.pick(s, K);
       if (!s) continue;
       h.font = `600 ${duo ? 16 : 18 * fs}px Rubik, sans-serif`; h.textAlign = 'center'; h.textBaseline = 'middle'; let w = h.measureText(s).width + 36, x = duo ? vw * (f.side ? .75 : .25) : vw / 2; const g = !duo && this.gap; if (g) { if (w > g[1] - g[0]) { h.font = `600 ${18 * fs * (g[1] - g[0]) / w}px Rubik, sans-serif`; w = g[1] - g[0]; } x = clamp(x, g[0] + w / 2, g[1] - w / 2); } h.beginPath(); h.roundRect(x - w / 2, 672, w, 34, 17); h.fillStyle = 'rgba(29,17,24,.82)'; h.fill(); h.fillStyle = wet ? '#f2e23a' : '#fff3dc'; h.fillText(s, x, 690);
     }

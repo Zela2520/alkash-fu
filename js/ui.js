@@ -48,7 +48,7 @@
     p.hy += Math.sin(t * 2.4 + i) * 3; p.hFy += Math.sin(t * 2 + i) * 6; p.hBy += Math.cos(t * 2 + i) * 6; drawFighter(c, picks.length === 1 && picks[0] === i ? twin(CHARS[i]) : CHARS[i], p, { t: t + i, bac: hot ? 2 : .8, face: hot ? 'w' : 'n', openF: true, openB: true }); c.restore();
   });
   const tag = (i, text, cls = '') => { const e = document.createElement('em'); e.textContent = text; e.className = cls; $('c' + i).append(e); };
-  const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (mode === 'solo' && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
+  const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (['solo','online'].includes(mode) && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
   const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
     if (mode === 'online') { online.pick(i); return; }
@@ -386,16 +386,13 @@
     if (!G.paused && G.phase !== 'over') {
       acc += dt;
       while (acc >= DT) {
+        const held = Object.fromEntries(KEYS.map(k => [k, Keys.held(SOLO[k])]));
         if (G.o.league) league.step(DT);
         else if (G.o.mode === 'online') online.step(DT);
         else {
           G.step(DT); Training.step(DT); Tare.step(DT);
-          if (G.solo && G.phase === 'fight') {
-            const tried = Basics.see(G.f[0].cur);
-            const told = Basics.explain(G.f[0], DT, G.f[1], keyName);
-            if (tried || told) Basics.sync(store);
-          }
         }
+        if (Basics.step(G, held, DT, keyName)) Basics.sync(store);
         acc -= DT;
       }
     }
