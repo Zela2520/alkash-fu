@@ -34,6 +34,12 @@ const Touch = {
   },
   set(v, force) { if (v === this.on && !force) return; this.on = v; document.body.classList.toggle('touch', v); this.reset(); this.onMode(v); },
 
+  // урок показывает, что нажать: кнопки пульсируют, на круге стрелки
+  point(keys) {
+    for (const b of this.btn) b.el.classList.toggle('need', keys.includes(b.k));
+    if (this.stick) this.stick.dataset.need = [...keys].filter(k => 'lrd'.includes(k)).join('');
+  },
+
   // какая кнопка под пальцем: ближайшая, с запасом по краям
   hit(x, y) {
     let r = null, m = 1;
