@@ -223,6 +223,45 @@ test('Перезагрузка дуэли требует подтвержден�
   check(false);
 });
 
+for (const when of ['лобби', 'бой']) test('Гость обновил страницу и вернулся по той же ссылке, ' + when, () => {
+  const { browser, flush } = duelNetwork();
+  const host = browser(''), link = host.elements['room-url'].value, hash = new URL(link).hash;
+  const first = browser(hash);
+  host.match.pick(0);
+  if (when === 'бой') first.match.pick(6);
+  flush();
+  assert.equal(host.match.fighting, when === 'бой');
+  first.match.leave(); flush();
+  assert.equal(host.match.active, true, 'комната открыта');
+  assert.equal(host.match.fighting, false);
+  assert.equal(host.guarded(), false);
+  assert.equal(host.screen(), 'room');
+  assert.equal(host.elements.invite.hidden, false);
+  assert.equal(host.elements['room-url'].value, link);
+  assert.equal(host.elements.choice1.textContent, 'Ждём друга…');
+  assert.match(host.elements['room-msg'].textContent, /Соперник вышел/);
+  const second = browser(hash);
+  second.match.pick(2); flush();
+  for (const client of [host, second]) {
+    assert.equal(client.match.fighting, true);
+    assert.deepEqual([client.G.o.p1, client.G.o.p2], [0, 2]);
+  }
+});
+
+test('Гость вышел, пока хозяин выбирает бойца: карточки остаются открытыми', () => {
+  const { browser, flush } = duelNetwork();
+  const host = browser(''), hash = new URL(host.elements['room-url'].value).hash;
+  const first = browser(hash);
+  host.elements['room-action'].onclick(); flush();
+  first.match.leave(); flush();
+  assert.equal(host.screen(), 'select');
+  host.match.pick(3); flush();
+  assert.equal(host.elements.choice1.textContent, 'Ждём друга…');
+  const second = browser(hash);
+  second.match.pick(1); flush();
+  assert.deepEqual([second.G.o.p1, second.G.o.p2], [3, 1]);
+});
+
 test('Вход по приглашению, ввод гостя, пауза, разрыв, восстановление, реванш и смена бойцов', () => {
   const net = duelNetwork(), { browser, flush, timers } = net;
   const host = browser('');
@@ -353,7 +392,7 @@ function waitingRoom() {
     addEventListener(name, fn) { if (name === 'visibilitychange') onVisibility = fn; },
     removeEventListener(name, fn) { if (fn === onVisibility) onVisibility = null; }
   };
-  const { PeerRoom } = game({Peer, document:doc, Date:{now:()=>now}, setInterval(){},clearInterval(){}});
+  const { PeerRoom } = game({Peer, document:doc, Date:{now:()=>now}, setInterval(){},clearInterval(){},setTimeout(){}});
   const room = new PeerRoom('',{ invite:code=>codes.push(code), ready(){}, wait(){}, fail:msg=>failures.push(msg) });
   room.open();
   const peer = room.peer;
@@ -424,6 +463,44 @@ test('Обычный тайм-аут и срок восстановления н
   match.room.deadline = 30000;
   match.advance(31000);
   assert.equal(match.failures.length,1);
+});
+
+function seatedRoom() {
+  const net = waitingRoom(), left = [];
+  net.room.hooks.left = msg => left.push(msg);
+  net.peer.open = true; net.peer.disconnected = false; net.peer.emit('open');
+  const join = (letter, attempt = 1) => {
+    const sent = [], c = Object.assign(new EventEmitter(), {
+      open:true, serialization:'json', metadata:{ token:letter.repeat(24), attempt },
+      send: m => sent.push(m.t), close() { this.open = false; }
+    });
+    net.peer.emit('connection', c); c.emit('open');
+    return { c, sent };
+  };
+  return { ...net, left, join };
+}
+
+test('Гость пропал без прощания: через 30 секунд место свободно, ссылка прежняя', () => {
+  const { room, codes, failures, left, join, advance } = seatedRoom();
+  join('A').c.emit('close');
+  assert.deepEqual(join('B').sent, ['busy'], 'пока ждём возвращения, место занято');
+  for (let i = 0; i < 61; i++) advance(500);
+  assert.equal(left.length, 1);
+  assert.deepEqual(failures, []);
+  assert.deepEqual(join('B').sent, ['hello']);
+  assert.equal(room.connected, true);
+  assert.ok(codes.every(code => code === room.code));
+});
+
+test('Запоздалый канал ушедшего гостя не занимает место', () => {
+  const { room, left, join } = seatedRoom();
+  const gone = join('A', 3).c;
+  gone.emit('data', { t:'bye' });
+  assert.equal(left.length, 1);
+  assert.equal(gone.open, false);
+  assert.deepEqual(join('A', 4).sent, ['busy']);
+  assert.equal(room.connected, false);
+  assert.deepEqual(join('B').sent, ['hello']);
 });
 
 test('В каждом раунде предметы и расстояния до зеркальных стартов совпадают', () => {
@@ -1003,7 +1080,9 @@ test('На чужой паузе в дуэли выход требует под�
     ui.leave.onclick(); ui['lg-confirm'].onclick(); flush();
     assert.equal(dialog.open, false);
     assert.equal(me.match.active, false);
-    assert.equal(other.match.active, false);
+    // Уход гостя оставляет хозяину комнату, уход хозяина закрывает её.
+    assert.equal(other.match.active, !!side);
+    assert.equal(other.match.fighting, false);
   }
 });
 

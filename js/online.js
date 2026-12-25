@@ -202,7 +202,7 @@ class PeerRoom {
         if (!forget() || this.closed || peer !== this.peer) return c.close();
         const { token, attempt } = c.metadata || {};
         if (!this.host || c.serialization !== 'json' || typeof token !== 'string' || token.length !== 24 ||
-            (this.token && token !== this.token)) {
+            token === this.departed || (this.token && token !== this.token)) {
           c.send({ t:'busy' }); setTimeout(() => c.close(), 400);
           return;
         }
@@ -257,7 +257,7 @@ class PeerRoom {
     const receive = m => {
       if (!active() || !m || typeof m.t !== 'string') return;
       this.last = Date.now();
-      if (m.t === 'bye') return this.fail('Соперник вышел из комнаты.');
+      if (m.t === 'bye') return this.host ? this.release('Соперник вышел.') : this.fail('Соперник вышел из комнаты.');
       if (!this.host && m.t === 'busy') return this.fail('В этом дворе уже двое. Создай свою комнату.');
       if (!this.host && m.t === 'hello' && !this.connected) return this.ready();
       if (!this.connected) return;
@@ -296,8 +296,20 @@ class PeerRoom {
       this.hooks.wait('Связь прервалась. Ждём соперника до 30 секунд…');
     }
   }
+  // Гость ушёл или не вернулся вовремя. Комната и ссылка остаются, место свободно.
+  // Запоздалый канал ушедшего не должен занять его снова.
+  release(reason) {
+    const c = this.channel;
+    this.departed = this.token;
+    this.token = this.channel = null;
+    this.connected = this.ever = false;
+    this.deadline = this.joinAttempt = 0;
+    c?.close();
+    this.hooks.left(reason);
+  }
   timeout() {
-    if (this.ever) return 'Связь с соперником потеряна. Создайте комнату ещё раз.';
+    if (this.ever) return this.host ? 'Связь с соперником потеряна. Создай комнату ещё раз.'
+      : 'Связь с соперником потеряна. Попробуй войти ещё раз.';
     if (this.startup && !this.peer?.open) return PeerStart.failure;
     if (this.host) return 'Не удалось восстановить регистрацию комнаты. Создай её ещё раз.';
     if (this.answered) return PeerStart.noRoute;
@@ -324,7 +336,10 @@ class PeerRoom {
       }
     }
     const opening = this.ever ? 8500 : PeerStart.openingLimit(this, this.channel, 8500);
-    if (this.deadline && now > this.deadline) return this.fail(this.timeout());
+    if (this.deadline && now > this.deadline) {
+      if (this.host && this.ever && this.peer?.open && !this.peer.disconnected) return this.release('Соперник не вернулся.');
+      return this.fail(this.timeout(), true);
+    }
     if (this.startup) return this.startup.retry(this, now, this.open);
     if (this.connected) {
       const idle = LinkQuality.idleMs?.(this.channel, this.last, now, slept) ?? now - this.last;
@@ -350,9 +365,9 @@ class PeerRoom {
     }
     catch { if (!this.closed) this.lost(); return false; }
   }
-  fail(reason) {
+  fail(reason, retry = false) {
     this.close(false);
-    this.hooks.fail(reason);
+    this.hooks.fail(reason, retry);
   }
   close(notify = true) {
     if (this.closed) return;

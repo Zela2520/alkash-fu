@@ -147,8 +147,19 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         }
         page('Восстанавливаем связь', msg);
       },
-      fail(reason) {
-        if (code && !room.ever) $('code').value = code;
+      left(reason) {
+        const picking = stage === 'lobby' && screen() === 'select';
+        resuming = false;
+        resetInput();
+        setStage('lobby'); choices[1] = null; votes = [false,false]; holds = [false,false];
+        $('ping').textContent = '';
+        if (G.o.mode !== 'demo') demo();
+        if (picking) { $('sel-t').textContent = 'Выбери бойца'; return; }
+        lobby();
+        $('room-msg').textContent = reason + ' Комната открыта: можно войти по той же ссылке.';
+      },
+      fail(reason, retry) {
+        if (code && (retry || !room.ever)) $('code').value = code;
         room = null; leave(reason);
       },
       ping(ms) { $('ping').textContent = ms + ' мс'; }
