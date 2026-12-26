@@ -413,6 +413,20 @@ test('В диагностике отличим запасной узел от о
   assert.equal(direct.$('net-route').textContent, 'До соперника');
 });
 
+test('Карточка ссылки: название, описание и картинка 1200×630 лежат рядом со страницей', () => {
+  const og = Object.fromEntries([...html.matchAll(/<meta (?:property|name)="((?:og|twitter):[^"]+|description)" content="([^"]+)">/g)].map(m => [m[1], m[2]]));
+  for (const k of ['description', 'og:title', 'og:description', 'og:image:alt', 'og:type']) assert.ok(og[k], k);
+  assert.equal(og['twitter:card'], 'summary_large_image');
+  const site = 'https://zela2520.github.io/alkash-fu/';
+  assert.equal(og['og:url'], undefined, 'главный адрес без кода комнаты увёл бы из приглашения в меню');
+  assert.ok(og['og:image'].startsWith(site), 'мессенджеру нужен полный адрес');
+  const jpg = fs.readFileSync(path.join(root, og['og:image'].slice(site.length).split('?')[0]));
+  assert.ok(jpg.length < 300e3, 'тяжёлую картинку мессенджеры не берут');
+  let i = 2; while (![0xc0, 0xc2].includes(jpg[i + 1])) i += 2 + jpg.readUInt16BE(i + 2);
+  assert.deepEqual([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)].map(String), [og['og:image:width'], og['og:image:height']]);
+  assert.deepEqual([og['og:image:width'], og['og:image:height']], ['1200', '630']);
+});
+
 test('Зависший сервер шрифтов не держит пустой экран', () => {
   for (const page of ['index.html', 'studio.html']) {
     const source = fs.readFileSync(path.join(root, page), 'utf8');

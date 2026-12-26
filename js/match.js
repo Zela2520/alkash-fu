@@ -84,7 +84,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     const url = PeerRoom.invitation('room', code);
     $('room-url').value = url;
     $('room-code').textContent = code.slice(0,5) + ' ' + code.slice(5);
-    $('copy').textContent = 'Копировать ссылку';
+    $('copy').textContent = canShare() ? 'Отправить ссылку' : 'Копировать ссылку';
     const qr = qrcode(0, 'M');
     qr.addData(url);
     qr.make();
@@ -98,11 +98,9 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (screen() !== 'select') lobby();
   }
   $('copy').onclick = async () => {
-    const field = $('room-url');
-    try {
-      await navigator.clipboard.writeText(field.value);
-      $('copy').textContent = 'Ссылка скопирована!';
-    } catch {
+    const field = $('room-url'), how = await sendLink(field.value, 'Выходи во двор! Бой один на один:');
+    if (how === 'copied') $('copy').textContent = 'Ссылка скопирована!';
+    if (how === 'manual') {
       field.focus(); field.select();
       $('room-msg').textContent = 'Скопируй выделенную ссылку вручную.';
     }

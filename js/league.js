@@ -152,11 +152,9 @@ function leagueUI({ show, screen, demo, begin, face }) {
   }
   async function share(watch) {
     invitation(watch);
-    const field = $('lg-url');
-    try {
-      await navigator.clipboard.writeText(field.value);
-      $('lg-notice').textContent = watch ? 'Ссылка для зрителей скопирована.' : 'Приглашение скопировано.';
-    } catch { field.focus(); field.select(); $('lg-notice').textContent = 'Скопируй выделенную ссылку.'; }
+    const field = $('lg-url'), how = await sendLink(field.value, watch ? 'Двор дерётся, приходи смотреть турнир:' : 'Во дворе турнир, выходи драться:');
+    if (how === 'copied') $('lg-notice').textContent = watch ? 'Ссылка для зрителей скопирована.' : 'Приглашение скопировано.';
+    if (how === 'manual') { field.focus(); field.select(); $('lg-notice').textContent = 'Скопируй выделенную ссылку.'; }
   }
   $('lg-url').onclick = e => e.target.select();
   $('lg-link').onclick = () => share(false);
@@ -224,7 +222,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     $('lg-leave').textContent = net.owner ? 'Закрыть турнир' : 'Выйти';
     $('lg-number').textContent = 'Код ' + net.code;
     $('lg-link').hidden = started;
-    $('lg-link').textContent = net.owner ? 'Копировать ссылку игрока' : 'Пригласить игроков';
+    $('lg-link').textContent = net.owner ? (canShare() ? 'Отправить ссылку игроку' : 'Копировать ссылку игрока') : 'Пригласить игроков';
     $('lg-list').hidden = started;
     $('lg-tree').hidden = !started;
     $('lg-notice').textContent = notice;
