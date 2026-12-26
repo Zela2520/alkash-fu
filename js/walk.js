@@ -8,8 +8,17 @@ const Walk = {
   ease: (level, diff) => Math.max(diff, level - .2),
   // saved — id побитых раньше; двойник и сам боец в счёт не идут
   win(saved, me, foe, ids) {
-    const others = ids.filter(i => i !== me), all = [...(Array.isArray(saved) ? saved : []), ...(foe === me ? [] : [foe])], beaten = ids.filter(i => all.includes(i));
-    const left = others.filter(i => !beaten.includes(i)), at = ids.indexOf(foe);
-    return { beaten: left.length ? beaten : [], done: others.length - left.length, of: others.length, next: left.find(i => ids.indexOf(i) > at) ?? left[0] ?? null };
+    const all = [...(Array.isArray(saved) ? saved : []), ...(foe === me ? [] : [foe])], beaten = ids.filter(i => all.includes(i)), step = this.count(beaten, me, ids, foe);
+    return { beaten: step.next ? beaten : [], ...step };
+  },
+  count(beaten, me, ids, foe) {
+    const others = ids.filter(i => i !== me), left = others.filter(i => !beaten.includes(i)), at = ids.indexOf(foe);
+    return { done: others.length - left.length, of: others.length, next: left.find(i => ids.indexOf(i) > at) ?? left[0] ?? null };
+  },
+  // Незаконченный обход для меню или null
+  state(saved, me, ids, foe) {
+    if (!Array.isArray(saved) || !ids.includes(me)) return null;
+    const step = this.count(saved, me, ids, foe);
+    return step.done && step.next ? step : null;
   }
 };

@@ -34,6 +34,13 @@ test('Лестница: соперники крепчают понемногу, 
   assert.ok(W.ease(.5, 0) < .5, 'проиграл — реванш чуть легче'); assert.equal(W.ease(.1, 0), 0); assert.equal(W.ease(1.1, 1), 1, 'но не ниже выбранной сложности');
 });
 
+test('Меню помнит обход: кто дальше и сколько побито, без побед и с испорченной записью молчит', () => {
+  const W = load(), r = W.win([], 'b', 'c', IDS);
+  assert.deepEqual({ ...W.state(r.beaten, 'b', IDS, 'c') }, { done: 1, of: 3, next: 'd' });
+  assert.equal(W.state(r.beaten, 'b', IDS).next, 'a', 'без последнего соперника — первый непобитый');
+  for (const [saved, me] of [[null, 'a'], [[], 'a'], [['b'], null], [['b'], 'нет такого'], ['x', 'a'], [['a'], 'a']]) assert.equal(W.state(saved, me, IDS), null);
+});
+
 function solo() {
   const values = {}, awards = [];
   const read = name => fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8');
@@ -60,6 +67,7 @@ test('Прогресс против бота записан до повтора,
   assert.equal(G.phase, 'ko');
   assert.deepEqual(read('streak'), { level:1, run:1 });
   assert.deepEqual(read('beaten'), [CHARS[1].id]);
+  assert.deepEqual(read('walk'), { me:CHARS[0].id, foe:CHARS[1].id });
   G.finish();
   assert.equal(G.o.onDecided(true).step.next, CHARS[2].id);
   assert.deepEqual(awards, [true]);

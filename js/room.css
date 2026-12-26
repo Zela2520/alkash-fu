@@ -12,7 +12,7 @@
 #menu nav svg,.tools svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #menu nav svg{color:var(--gold)}
 #menu #b-online{background:#cc3436;font-size:26px;min-height:70px;box-shadow:0 4px #160f19,inset 0 -5px #ae2536,inset 0 3px #fb6760}
-#b-online small{font:600 13px Rubik,sans-serif;margin:1px 0;color:inherit}
+#b-online small,#b-next small{font:600 13px Rubik,sans-serif;margin:1px 0;color:inherit}
 #b-online:after{content:'›';font:38px/1 "Russo One",sans-serif;margin-left:auto}
 #menu #b-online svg{width:31px;height:31px;color:inherit}
 #menu nav button:is(:hover,:focus-visible),#menu #b-online:is(:hover,:focus-visible),.ticket button:is(:hover,:focus-visible){color:var(--ink);background:var(--gold);box-shadow:0 4px #160f19,inset 0 -4px #da862e}
@@ -92,7 +92,9 @@
  #menu nav button,#menu #b-online{min-height:42px;font-size:15px;padding:5px 9px;gap:7px}
  #menu nav svg,#menu #b-online svg{width:19px;height:19px}
  #menu #b-online,.touch #menu #b-league{grid-column:span 2}
+ #menu #b-next{grid-column:1/-1}
  #b-online small{display:inline;margin-left:10px;font-size:12px}
+ #menu #b-next small{font-size:12px;margin:0}
  #b-online:after{font-size:24px}
  #menu .tools{margin-top:6px;gap:12px}#menu .tools button{font-size:13px;min-height:38px}
  #menu .credit{font-size:11px;margin:0}
