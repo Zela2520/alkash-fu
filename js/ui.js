@@ -102,7 +102,7 @@
   $('b-online').onclick = go(() => online.home());
   $('b-settings').onclick = go(() => { shiver(); show('settings'); });
   $('settings-back').onclick = go(() => show('menu'));
-  $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => cupGo()); $('b-duo').onclick = go(() => openSelect('duo'));
+  $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => cupGo()); $('b-duo').onclick = go(() => { evening = [0, 0]; openSelect('duo'); });
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
   $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.back() : show('menu');
   $('b-back').onclick = go(back);
@@ -164,10 +164,12 @@
     $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
     onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
   };
+  let evening = [0, 0]; // победы за одной клавиатурой, пока не вышли в меню
   const results = (w, score) => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
     const solo = G.o.mode === 'solo', { step, level } = solo ? G.o.onDecided(w === a) : { level: null };
+    if (G.o.mode === 'duo') { evening[w.side]++; score = evening; }
     onward = null; if (G.o.mode !== 'online') $('b-again').textContent = 'Реванш';
     if (step) walkOn(step); else if (solo && last.level) last = { ...last, level: Walk.ease(last.level, last.diff) };
     $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff, level: diff }); }); }

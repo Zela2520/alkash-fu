@@ -445,3 +445,21 @@ test('Вывески перерисовываются, когда шрифты �
     if (late) { link.load(); assert.equal(asked.length, 2); }
   }
 });
+
+test('За одной клавиатурой счёт встреч копится через реванш и смену бойцов, с новым входом из меню с нуля', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+  const elements = {}, $ = id => elements[id] ||= {};
+  const stats = { drunk: 0, piss: 0, hits: 0, dmg: 0, combo: 0, smashed: 0 }, f = [0, 1].map(side => ({ side, wins: side, stats, ch: { name: 'Боец ' + side } }));
+  const context = vm.createContext({ $, G: { f, o: { mode: 'duo' } }, go: x => x, openSelect() {}, show() {}, onward: null, Math });
+  const entry = ui.match(/\$\('b-duo'\)\.onclick = [^\n]*/)[0], body = ui.match(/  let evening[\s\S]*?\n  const results = [\s\S]*?\n  };/)?.[0];
+  assert.ok(body, 'счёт вечера рядом с итогом');
+  const results = vm.runInContext(body + entry + '\nresults', context);
+  const row = () => $('sum').innerHTML.match(/Победы в боях<\/span><b>(\d+)<\/b><b>(\d+)/)?.slice(1).map(Number);
+  results(f[0]); assert.equal(row(), undefined, 'после первого боя строка лишняя');
+  results(f[1]); assert.deepEqual(row(), [1, 1]);
+  results(f[1]); assert.deepEqual(row(), [1, 2]);
+  $('b-duo').onclick(); results(f[1]); assert.equal(row(), undefined);
+  results(f[1]); assert.deepEqual(row(), [0, 2]);
+  context.G.o.mode = 'solo'; context.G.o.onDecided = () => ({ level: null }); context.last = {}; context.advice = () => ''; context.habit = () => '';
+  results(f[0]); assert.equal(row(), undefined, 'с ботом счёта нет');
+});
