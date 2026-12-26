@@ -4,7 +4,7 @@ const canShare = () => Touch.on && !!navigator.share;
 async function sendLink(url, text) {
   if (canShare()) {
     try { await navigator.share({ title: 'Алкаш-фу', text, url }); return 'sent'; }
-    catch (e) { if (e.name === 'AbortError') return 'cancel'; }
+    catch (e) { if (['AbortError', 'InvalidStateError'].includes(e.name)) return 'cancel'; }
   }
   try { await navigator.clipboard.writeText(url); return 'copied'; } catch { return 'manual'; }
 }

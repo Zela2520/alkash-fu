@@ -1455,6 +1455,7 @@ test('Ссылка уходит через меню телефона, отмен
   assert.deepEqual(await shared(null), ['copied', [url]]);
   assert.deepEqual(await shared(() => {}, null, false), ['copied', [url]], 'на компьютере как раньше');
   assert.equal((await shared(null, no('NotAllowedError')))[0], 'manual');
+  assert.equal((await shared(no('InvalidStateError')))[0], 'cancel', 'второе нажатие, пока меню открывается');
 });
 
 test('Счёт встреч одинаков у обоих, переживает реванш, смену бойцов и повтор состояния, с новым соперником с нуля', () => {
