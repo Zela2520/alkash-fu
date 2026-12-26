@@ -151,14 +151,14 @@ function duelNetwork() {
     });
     let screen = 'menu';
     G.start({mode:'demo',p1:0,p2:1});
-    const show = id => { screen = id; };
+    const show = id => { screen = id; }, scores = [];
     const match = onlineMatch({
       show, screen: () => screen, select: () => show('select'), demo: () => G.start({mode:'demo',p1:0,p2:1}),
-      begin(o) { show(null); G.start(o); }, results: () => show('over')
+      begin(o) { show(null); G.start(o); }, results: (w, score) => { scores.push(score && [...score]); show('over'); }
     });
     if (hash) match.joinLink(); else elements.create.onclick();
     flush();
-    return { G, Keys, match, elements, guarded, hide, screen: () => screen, focus: () => focus };
+    return { G, Keys, match, elements, guarded, hide, scores, screen: () => screen, focus: () => focus };
   }
   return { browser, flush, timers, advance(ms) { now += ms; }, get channel() { return channel; }, get frame() { return previousFrame; } };
 }
@@ -1456,4 +1456,22 @@ test('Ссылка уходит через меню телефона, отмен
   assert.deepEqual(await shared(() => {}, null, false), ['copied', [url]], 'на компьютере как раньше');
   assert.equal((await shared(null, no('NotAllowedError')))[0], 'manual');
   assert.equal((await shared(no('InvalidStateError')))[0], 'cancel', 'второе нажатие, пока меню открывается');
+});
+
+test('Счёт встреч одинаков у обоих, переживает реванш, смену бойцов и повтор состояния, с новым соперником с нуля', () => {
+  const { browser, flush } = duelNetwork(), host = browser(''), hash = new URL(host.elements['room-url'].value).hash;
+  let guest = browser(hash);
+  const pick = () => { host.match.pick(0); guest.match.pick(1); flush(); };
+  const win = side => { host.G.phase = 'over'; host.G.winner = host.G.f[side]; host.match.step(DT); flush(); };
+  const both = want => { for (const c of [host, guest]) assert.deepEqual(c.scores.at(-1), want); };
+  pick(); win(0); both([1, 0]);
+  host.match.again(); guest.match.again(); flush(); win(1); both([1, 1]);
+  guest.match.repick(); flush();
+  for (const c of [host, guest]) assert.match(c.elements['room-msg'].textContent, /По боям 1 : 1/);
+  pick(); win(1); both([1, 2]);
+  host.match.again(); guest.match.again(); flush();
+  guest.match.repick(); assert.equal(guest.match.fighting, true);
+  guest.match.leave(); flush();
+  assert.doesNotMatch(host.elements['room-msg'].textContent, /По боям/);
+  guest = browser(hash); pick(); win(0); both([1, 0]);
 });

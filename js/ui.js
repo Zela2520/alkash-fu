@@ -164,7 +164,7 @@
     $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
     onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
   };
-  const results = w => {
+  const results = (w, score) => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
     const solo = G.o.mode === 'solo', { step, level } = solo ? G.o.onDecided(w === a) : { level: null };
@@ -173,7 +173,7 @@
     $('b-level').hidden = level === null; if (level !== null) { $('b-level').textContent = `Реванш ${level < G.o.diff ? 'полегче' : 'посложнее'}: ${DIFF[level].name.toLowerCase()}`; $('b-level').onclick = go(() => { setDiff(level); begin({ ...last, diff, level: diff }); }); }
     if (G.o.mode === 'online') $('o-t').textContent = w.side === G.local ? 'Двор твой!' : 'Соперник победил';
     const r = (n, f) => `<span>${n}</span><b>${f(a)}</b><b>${f(b)}</b>`;
-    $('sum').innerHTML = r('', f => f.ch.name + (G.o.mode === 'online' && f.side === G.local ? ' (ты)' : '')) + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
+    $('sum').innerHTML = r('', f => f.ch.name + (G.o.mode === 'online' && f.side === G.local ? ' (ты)' : '')) + (score && score[0] + score[1] > 1 ? r('Победы в боях', f => score[f.side]) : '') + r('Раунды', f => f.wins) + r('Выпито бутылок', f => f.stats.drunk) + r('Из них с мочой', f => f.stats.piss || 0) + r('Попаданий', f => f.stats.hits) + r('Нанесено урона', f => Math.round(f.stats.dmg)) + r('Лучшая серия', f => f.stats.combo) + r('Разбито посуды', f => f.stats.broke); show('over');
   };
 
   // --- турнир: 16 бойцов (восемь и их двойники), 1/8 → 1/4 → полуфинал → финал ---
