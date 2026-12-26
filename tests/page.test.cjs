@@ -412,3 +412,22 @@ test('В диагностике отличим запасной узел от о
   direct.draw(100);
   assert.equal(direct.$('net-route').textContent, 'До соперника');
 });
+
+test('Зависший сервер шрифтов не держит пустой экран', () => {
+  for (const page of ['index.html', 'studio.html']) {
+    const source = fs.readFileSync(path.join(root, page), 'utf8');
+    const outside = [...source.matchAll(/<link [^>]*href="https:[^>]*rel="stylesheet"[^>]*>/g)].map(m => m[0]);
+    assert.equal(outside.length, 1, page);
+    assert.match(outside[0], /media="print" onload="this\.media='all'"/, page);
+  }
+});
+
+test('Вывески перерисовываются, когда шрифты пришли, даже с опозданием', () => {
+  const code = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8').match(/const signs = [\s\S]*?\n(?=  let prev)/)[0];
+  for (const late of [false, true]) {
+    const asked = [], link = { media: late ? 'print' : 'all', addEventListener: (type, f) => { link[type] = f; } };
+    vm.runInNewContext(code, { $: () => link, document: { fonts: { load: f => { asked.push(f); return Promise.resolve([]); } } }, Stage: {}, layer: () => 1, Promise });
+    assert.equal(asked.length, late ? 0 : 2);
+    if (late) { link.load(); assert.equal(asked.length, 2); }
+  }
+});
