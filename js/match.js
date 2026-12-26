@@ -155,7 +155,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         setStage('lobby'); choices[1] = null; votes = [false,false]; holds = [false,false]; score = [0,0];
         $('ping').textContent = '';
         if (G.o.mode !== 'demo') demo();
-        if (picking) { $('sel-t').textContent = 'Выбери бойца'; return; }
+        if (picking) { $('sel-t').textContent = reason + ' Выбери бойца'; return; }
         lobby();
         $('room-msg').textContent = reason + ' Комната открыта: можно войти по той же ссылке.';
         if (fighting) { calmAt = Date.now() + 1000; $('room-title').focus({ preventScroll: true }); }

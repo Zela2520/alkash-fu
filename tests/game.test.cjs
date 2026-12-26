@@ -1475,3 +1475,14 @@ test('Счёт встреч одинаков у обоих, переживает
   assert.doesNotMatch(host.elements['room-msg'].textContent, /По боям/);
   guest = browser(hash); pick(); win(0); both([1, 0]);
 });
+
+test('Гость ушёл, пока хозяин выбирает бойца: хозяин об этом узнаёт, с новым гостем заголовок обычный', () => {
+  const net = duelNetwork(), host = net.browser(''), hash = new URL(host.elements['room-url'].value).hash;
+  const guest = net.browser(hash);
+  host.elements['room-action'].onclick();
+  guest.match.leave(); net.flush();
+  assert.equal(host.screen(), 'select', 'список бойцов не закрывается');
+  assert.equal(host.elements['sel-t'].textContent, 'Соперник вышел. Выбери бойца');
+  net.browser(hash);
+  assert.equal(host.elements['sel-t'].textContent, 'Выбери бойца');
+});
