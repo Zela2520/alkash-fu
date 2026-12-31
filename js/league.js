@@ -18,7 +18,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   const picker = $('lg-fighter'), dialog = $('lg-dialog');
   const sizeButtons = [...$('lg-size').querySelectorAll('button')];
   let net, state, joining, fighter = 0, size = 4;
-  let active, notice = '', paused, feed, seq, lastSeq, held, lastSent, ticks, sounds;
+  let active, notice = '', paused, onPause, skew = 0, feed, seq, lastSeq, held, lastSent, ticks, sounds;
   const inputs = [], local = human(SOLO);
   const reset = () => { G.netView?.reset(); Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
   const matches = () => state.tree.rounds.flat();
@@ -83,8 +83,23 @@ function leagueUI({ show, screen, demo, begin, face }) {
   $('lg-leave').onclick = $('lg-back').onclick = exit;
 
   $('lg-hold-title').tabIndex = -1;
+  // Ушедший не держит сетку вечно. Время считает организатор, здесь только отсчёт.
+  function patience() {
+    const wait = $('lg-hold-wait'), bout = onPause && active && matches().find(b => b.id === active.id);
+    const left = side => bout ? Bracket.claimIn(state.tree.players, bout, side, Date.now() - skew) : null;
+    const mine = left(active?.side), theirs = left(1 - active?.side);
+    const after = ms => { const s = Math.ceil(ms / 1000); return 'Через ' + (s / 60 | 0) + ':' + String(s % 60).padStart(2,'0'); };
+    const text = mine === 0 ? 'Соперник не возвращается. Победу можно забрать.' : mine ? after(mine) + ' сможешь забрать победу.' :
+      theirs === 0 ? 'Соперник уже может забрать победу.' : theirs ? after(theirs) + ' соперник сможет забрать победу.' : '';
+    // Отсчёт вслух не читаем, только его конец.
+    wait.setAttribute('aria-live', mine === 0 || theirs === 0 ? 'polite' : 'off');
+    if (wait.textContent !== text) wait.textContent = text;
+    $('lg-claim').hidden = mine !== 0;
+  }
+  $('lg-claim').onclick = () => command('claim', active.id);
   function hold(title, text, canResume = false, canGiveUp = false) {
-    const entering = screen() !== 'league-hold';
+    const reading = screen() === 'help';
+    const entering = screen() !== 'league-hold' && !reading;
     const stop = canGiveUp ? 'Сдаться' : 'Выйти';
     const actionChanged = $('lg-stop').textContent !== stop;
     const changed = $('lg-resume').hidden === canResume || actionChanged;
@@ -97,9 +112,11 @@ function leagueUI({ show, screen, demo, begin, face }) {
       const id = active.id;
       confirmOnlineAction('Уступить этот бой и перейти к просмотру?', 'Сдаться', () => command('giveup', id));
     } : exit;
+    onPause = canGiveUp;
+    patience();
     if (entering) show('league-hold');
     // Прыжок при чужой паузе не должен нажимать сдачу. При обновлении сетки сохраняем выбор по Tab.
-    if ((entering || changed) && !dialog.open) {
+    if ((entering || changed) && !dialog.open && !reading) {
       $(canResume ? 'lg-resume' : 'lg-hold-title').focus({ preventScroll:true });
     }
   }
@@ -116,7 +133,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     Snd.init();
     document.body.classList.add('in-league');
     net = new LeagueNet({ code:id, size, name:name.value, fighter:observe.checked ? null : fighter }, {
-      state:update, frame:receiveFrame, keys:receiveKeys,
+      state:update, second:patience, frame:receiveFrame, keys:receiveKeys,
       progress(msg) { $('lg-hold-text').textContent = msg; },
       fail(msg, full) { if (full) observe.checked = true; leave(msg); },
       wait(msg) { reset(); paused = true; hold('Связь прервалась', msg); }
@@ -297,6 +314,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
     if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
     state = next;
+    if (Number.isFinite(next.now)) skew = Date.now() - next.now;
     protectOnlineGame(net.exitRisk);
     const mine = net.myMatch;
     const bout = mine?.live ? mine : matches().find(m => m.id === state.watching && m.live);

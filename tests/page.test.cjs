@@ -263,9 +263,10 @@ test('Диагностика поясняет, почему при потеря�
 
 function pausedLeague() {
   const elements = {};
+  const commands = [], clock = { now:0 };
   let cur, focused, hooks;
   const get = id => elements[id] ||= {
-    value:'', querySelectorAll:() => [], focus() { focused = id; }
+    value:'', querySelectorAll:() => [], setAttribute() {}, focus() { focused = id; }
   };
   const doc = { getElementById:get, addEventListener() {}, body:{classList:{add() {}}} };
   const bout = {id:0, pair:[0,1], live:true, paused:[false,false]};
@@ -274,13 +275,14 @@ function pausedLeague() {
   const app = {
     document:doc, addEventListener:noop, location:{protocol:'https:'}, human:noop, SOLO:{},
     Snd:{init:noop}, store:{set:noop}, G:{}, Touch:{reset:noop}, Keys:{clear:noop},
-    Bracket:{title:noop,hostSide:()=>0}, protectOnlineGame:noop,
+    Date:{ now:() => clock.now }, protectOnlineGame:noop,
     LeagueNet:class {
       constructor(profile, handlers) { hooks = handlers; this.myMatch = bout; }
       open() {}
+      command(m) { commands.push(m); }
     }
   };
-  for (const file of ['match','league']) vm.runInNewContext(fs.readFileSync(path.join(root,'js',file+'.js'),'utf8'), app);
+  for (const file of ['match','bracket','league']) vm.runInNewContext(fs.readFileSync(path.join(root,'js',file+'.js'),'utf8'), app);
   app.leagueUI({ screen:()=>cur, begin:noop, show(id) {
     cur = id;
     if (cur === 'league-hold') get(get('lg-resume').hidden ? 'lg-stop' : 'lg-resume').focus();
@@ -290,7 +292,7 @@ function pausedLeague() {
   const dialog = get('lg-dialog');
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; };
-  return {get, hooks, state, bout, dialog, focus:()=>focused, screen:()=>cur};
+  return {get, hooks, state, bout, dialog, commands, clock, focus:()=>focused, screen:()=>cur, open(id) { cur = id; }};
 }
 
 test('Пауза соперника и обрыв в турнире не подставляют под пробел сдачу или выход', () => {
@@ -390,6 +392,61 @@ test('Снятие паузы соперником возвращает упра
   bout.paused[1] = false; hooks.state(state);
   assert.equal(screen(), null);
   assert.equal(dialog.open, false, 'бой уже идёт');
+});
+
+test('Долгая пауза соперника: отсчёт, затем «Забрать победу», фокус остаётся на месте', () => {
+  const {get, hooks, state, bout, focus, commands, clock} = pausedLeague();
+  bout.paused[1] = true; bout.held = [0, 5000]; clock.now = 105000; state.now = 5000;
+  hooks.state(state);
+  assert.match(get('lg-hold-wait').textContent, /Через 1:30/);
+  assert.equal(get('lg-claim').hidden, true);
+  clock.now += 89000; hooks.second();
+  assert.match(get('lg-hold-wait').textContent, /Через 0:01/);
+  assert.equal(get('lg-claim').hidden, true);
+  clock.now += 1000; hooks.second();
+  assert.equal(get('lg-claim').hidden, false, 'часы сверены с организатором, а не с устройством');
+  assert.equal(focus(), 'lg-hold-title');
+  get('lg-claim').onclick();
+  assert.deepEqual({ ...commands.at(-1) }, { t:'claim', id:0, value:undefined });
+  hooks.wait('Связь потеряна');
+  assert.equal(get('lg-claim').hidden, true, 'без связи победу не забрать');
+  assert.equal(get('lg-hold-wait').textContent, '');
+});
+
+test('На своей паузе видно, когда соперник сможет забрать победу, с ботом срока нет', () => {
+  for (const bot of [false, true]) {
+    const {get, hooks, state, bout, clock} = pausedLeague();
+    state.tree.players[1].bot = bot;
+    bout.paused[0] = true; bout.held = [5000, 0]; clock.now = state.now = 35000;
+    hooks.state(state);
+    assert.equal(get('lg-hold-wait').textContent, bot ? '' : 'Через 1:00 соперник сможет забрать победу.');
+    assert.equal(get('lg-claim').hidden, true);
+  }
+});
+
+test('Справка на паузе турнира не закрывается от обновления сетки, но уступает бою', () => {
+  const {get, hooks, state, bout, focus, screen, open} = pausedLeague();
+  bout.paused[0] = true; hooks.state(state);
+  open('help'); get('b-hback').focus();
+  bout.paused[1] = true; hooks.state(state);
+  assert.equal(screen(), 'help');
+  assert.equal(focus(), 'b-hback');
+  bout.paused = [false,false]; hooks.state(state);
+  assert.equal(screen(), null);
+});
+
+test('Escape в справке турнира закрывает справку, а не снимает паузу', () => {
+  const app = keyboard();
+  let resumed = false, closed = false;
+  app.cur = 'help'; app.league = { active:true, escape() { resumed = true; } };
+  app.closeHelp = () => { closed = true; };
+  app.keydown({ code:'Escape', target:{}, preventDefault() {} });
+  assert.deepEqual([resumed, closed], [false, true]);
+});
+
+test('Подпись кнопки не слипается с пояснением, заголовок комнаты читается с сообщением', () => {
+  assert.doesNotMatch(html, /[^\s>]<small/);
+  assert.match(html, /<h2 id="room-title" aria-describedby="room-msg">/);
 });
 
 test('При обрыве и восстановлении связи в турнире не остаётся устаревшее подтверждение', () => {

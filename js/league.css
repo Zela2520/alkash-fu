@@ -66,6 +66,8 @@
 #lg-feed b{color:#ff9187;flex:none}#lg-feed button{flex:none}
 #lg-dialog{background:#3a2036;border:3px solid #170d18;border-radius:8px;color:var(--paper);width:min(380px,93%);padding:24px}
 #lg-dialog::backdrop{background:#160b18bc}
+#lg-hold-wait:empty{display:none}#lg-hold-wait{color:var(--gold);font-variant-numeric:tabular-nums}
+#lg-keys{width:100%;margin-top:10px;text-align:center}
 #lg-dialog h3{margin-bottom:18px}
 @media(max-width:600px){
  .lg-board{gap:11px}.lg-board button{font-size:13px;padding:6px 9px}
