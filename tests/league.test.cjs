@@ -64,6 +64,62 @@ test('Сетка отклоняет посторонние команды и н�
   assert.ok(b.action(a, win));
 });
 
+test('Победу забирают, только если соперник держит паузу дольше срока', () => {
+  const T = Bracket.PATIENCE, b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+  const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+  act(a,'ready',0,true); act(c,'ready',0,true);
+  assert.equal(act(a,'claim',T*2), false, 'бой идёт');
+  act(c,'pause',1000,true); act(c,'pause',50000,true);
+  assert.equal(act(a,'claim',1000+T-1), false, 'срок не вышел');
+  assert.equal(act(c,'claim',1000+T), false, 'свою паузу в победу не превратить');
+  b.players[c].away = true;
+  assert.equal(act(a,'claim',1000+T), false, 'у потерявшего связь свой срок');
+  b.players[c].away = false; b.returned(c, 60000);
+  assert.equal(act(a,'claim',1000+T), false, 'без связи снять паузу было нельзя');
+  // Ожидающий сам отвлёкся на 10 с: отсчёт стоит, но не начинается заново.
+  act(a,'pause',70000,true);
+  assert.equal(act(a,'claim',T*9), false, 'сначала сними свою паузу');
+  act(a,'pause',80000,false);
+  assert.equal(act(a,'claim',70000+T-1), false);
+  assert.ok(act(a,'claim',70000+T));
+  assert.deepEqual([m.live, m.winner, m.score], [false, a, undefined]);
+});
+
+test('Пауза у обоих и обрыв связи не дают забрать победу сразу после возвращения', () => {
+  const T = Bracket.PATIENCE;
+  for (const drop of [false, true]) {
+    const b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+    const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+    act(a,'ready',0,true); act(c,'ready',0,true);
+    act(a,'pause',1000,true); act(c,'pause',2000,true);
+    if (drop) b.returned(a, 10000);
+    const [back, other] = drop ? [a, c] : [c, a];
+    act(back,'pause',T*2,false);
+    assert.equal(act(back,'claim',T*2), false);
+    assert.equal(act(back,'claim',T*3-1001), false, 'второй успевает увидеть отсчёт');
+    assert.equal(act(other,'claim',T*4), false);
+    assert.ok(act(back,'claim',T*3));
+  }
+});
+
+test('Организатору срок паузы тоже начинаем заново после потери регистрации', () => {
+  const {host,flush} = network(4, 4, false);
+  const calls = [];
+  host.self.id = 0; host.tree.returned = id => calls.push(id);
+  host.peer.emit('open'); flush();
+  assert.deepEqual(calls, [0]);
+});
+
+test('Тот, кто первым ушёл на паузу, не забирает победу сразу по возвращении', () => {
+  const T = Bracket.PATIENCE, b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+  const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+  act(a,'ready',0,true); act(c,'ready',0,true);
+  act(a,'pause',1000,true); act(c,'pause',2000,true); act(a,'pause',T*3,false);
+  assert.equal(act(a,'claim',T*3), false);
+  assert.equal(act(a,'claim',T*4-1), false);
+  assert.ok(act(a,'claim',T*4));
+});
+
 test('Выход до старта освобождает место, после старта даёт техническую победу даже в следующем круге', () => {
   const lobby = new Bracket(4);
   lobby.drop(lobby.add('Имя', 1));

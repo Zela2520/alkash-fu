@@ -3,12 +3,26 @@
 'use strict';
 class Bracket {
   static sizes = [4, 8, 16, 32];
+  static PATIENCE = 90000;
   static autoScore() {
     const leftWins = Math.random() < .5, loser = Math.random() < .45 ? 1 : 0;
     return leftWins ? [2, loser] : [loser, 2];
   }
   // В смешанной паре состояние боя и итог присылает человек с любой стороны.
   static hostSide(players, match) { return players[match.pair[0]]?.bot ? 1 : 0; }
+  // Сколько мс ждать, пока соперник держит паузу. null — забрать победу нельзя.
+  static claimIn(players, m, side, now) {
+    const other = 1 - side;
+    // Старый организатор срок не присылает.
+    if (!m.live || !m.held || !m.paused[other] || m.paused[side] ||
+        players[m.pair[side]].bot || players[m.pair[other]].away) return null;
+    return Math.max(0, Bracket.PATIENCE - m.held[other] - (now - m.since));
+  }
+  // held — сколько мс сторона уже держит паузу одна, since — с какого времени её досчитывать.
+  static settle(m, now) {
+    if (m.paused[0] !== m.paused[1]) m.held[m.paused[0] ? 0 : 1] += now - m.since;
+    m.since = now;
+  }
   static title(count) {
     return ({ 16: '1/16 финала', 8: '1/8 финала', 4: 'Четвертьфинал', 2: 'Полуфинал', 1: 'Финал' })[count];
   }
@@ -64,7 +78,7 @@ class Bracket {
     for (let n = this.size / 2; n >= 1; n /= 2) {
       this.rounds.push(Array.from({ length:n }, (_, i) => ({
         id:id++, pair:n === this.size / 2 ? order.slice(i*2, i*2+2) : [null,null],
-        ready:[false,false], live:false, paused:[false,false], winner:null
+        ready:[false,false], live:false, paused:[false,false], held:[0,0], since:0, winner:null
       })));
     }
     this.advance();
@@ -101,7 +115,15 @@ class Bracket {
       this.advance();
     }
   }
-  action(id, msg) {
+  // Пока игрока не было на связи, снять паузу он не мог: срок начинается заново.
+  returned(id, now = Date.now()) {
+    this.players[id].away = false;
+    const m = this.rounds.flat().find(m => m.live && m.pair.includes(id)), side = m?.pair.indexOf(id);
+    if (!m) return;
+    Bracket.settle(m, now);
+    m.held[side] = 0;
+  }
+  action(id, msg, now = Date.now()) {
     const m = this.match(msg.id);
     const player = this.players[id];
     if (!m || m.winner !== null || !player || player.bot || player.out || player.away) return false;
@@ -112,7 +134,14 @@ class Bracket {
       m.ready[side] = msg.value;
       m.live = m.ready.every(Boolean);
     } else if (msg.t === 'pause' && m.live && typeof msg.value === 'boolean') {
+      Bracket.settle(m, now);
       m.paused[side] = msg.value;
+      if (!msg.value) m.held[side] = 0;
+    } else if (msg.t === 'claim') {
+      if (Bracket.claimIn(this.players, m, side, now) !== 0) return false;
+      m.live = false;
+      m.winner = id;
+      this.advance();
     } else if (msg.t === 'giveup') {
       m.live = false;
       m.winner = m.pair[1-side];

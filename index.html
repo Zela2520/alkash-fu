@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-build="22d384b9a918">
+<html lang="ru" data-build="4a27ca9ecdb7">
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
@@ -87,6 +87,20 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 #sum b:nth-child(2){color:var(--gold)}
 #sum b:nth-child(3){color:var(--sky)}
 #sum b:nth-child(-n+3){font-size:17px}
+@media(max-height:720px) and (orientation:landscape){
+  body:not(.touch) #pause>div,body:not(.touch) #over>div{width:min(100%,640px);padding-block:14px}
+  body:not(.touch) #pause nav,body:not(.touch) #over nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:not(.touch) #over nav:has(#b-level[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  body:not(.touch) #pause nav button,body:not(.touch) #over nav button{font-size:16px;min-height:44px;padding:6px 12px}
+  body:not(.touch) #pause h2,body:not(.touch) #over h2{font-size:clamp(28px,9vh,60px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+  body:not(.touch) #pause>div,body:not(.touch) #over>div{padding-block:8px}
+  body:not(.touch) #pause h2,body:not(.touch) #over h2{margin-bottom:10px}
+  body:not(.touch) .habit{font-size:14px;margin-bottom:8px}
+  body:not(.touch) #sum{font-size:14px;gap:3px 12px;margin-bottom:10px}
+  body:not(.touch) #sum b,body:not(.touch) #sum b:nth-child(-n+3){font-size:15px}
+}
 @media(max-width:480px){
   #over>div{padding:16px}
   #over h2{font-size:clamp(28px,9vw,38px)}
@@ -235,7 +249,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 }
 </style>
 <link rel="stylesheet" href="js/room.css?v=8781e3283f4a">
-<link rel="stylesheet" href="js/league.css?v=6d9b40222889">
+<link rel="stylesheet" href="js/league.css?v=5597a713068e">
 <link rel="stylesheet" href="js/training.css?v=cb6e85950e8b">
 <link rel="stylesheet" href="js/night.css?v=ba9a0ff95caf">
 <link rel="stylesheet" href="js/honor.css?v=37be88918cc5">
@@ -251,9 +265,9 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
   <h1>Алкаш-фу</h1>
   <p id="tagline">Двор, осень, получка.</p>
   <nav>
-    <button id="b-online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4 6q8 4 16 0M4 18q8-4 16 0"/></svg><span>Играть онлайн<small>Позови собутыльника</small></span></button>
+    <button id="b-online"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4 6q8 4 16 0M4 18q8-4 16 0"/></svg><span>Играть онлайн <small>Позови собутыльника</small></span></button>
     <button id="b-league"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6v6H2zM2 15h6v6H2zM16 9h6v6h-6zM8 6h4v12H8m4-6h4"/></svg><span>Онлайн-турнир</span></button>
-    <button id="b-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v6c0 3-3 5-3 7H8c0-3-5-5-5-8a2 2 0 0 1 2-3h6a2 2 0 0 1 0 4H8M9 7v3M13 7v4M17 8v3"/></svg><span>Против бота<small class="novice">Начни отсюда</small></span></button>
+    <button id="b-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v6c0 3-3 5-3 7H8c0-3-5-5-5-8a2 2 0 0 1 2-3h6a2 2 0 0 1 0 4H8M9 7v3M13 7v4M17 8v3"/></svg><span>Против бота <small class="novice">Начни отсюда</small></span></button>
     <button id="b-next" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><span><span id="next-t"></span> <small id="next-n"></small></span></button>
     <button id="b-cup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 7 6 7M18 5h4q0 7-6 7M12 14v6m-5 1h10"/></svg><span>Турнир с ботами</span></button>
     <button id="b-night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10zM17 3v4M15 5h4"/></svg><span>Ночь на районе</span></button>
@@ -301,8 +315,9 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 </div></section>
 <section class="screen" id="spectate" aria-label="Просмотр боя"><div id="lg-feed"><b>В эфире</b><span id="lg-caption"></span><button id="lg-return">К сетке</button></div></section>
 <section class="screen league" id="league-hold"><div class="ticket"><div class="strap">Стрелка района</div>
-  <h2 id="lg-hold-title"></h2><p id="lg-hold-text"></p>
-  <div class="lg-actions"><button id="lg-resume" class="main">Продолжить</button><button id="lg-stop">Сдаться</button></div>
+  <h2 id="lg-hold-title"></h2><p id="lg-hold-text"></p><p id="lg-hold-wait"></p>
+  <div class="lg-actions"><button id="lg-resume" class="main">Продолжить</button><button id="lg-claim" class="main" hidden>Забрать победу</button><button id="lg-stop">Сдаться</button></div>
+  <button id="lg-keys">Управление и напитки</button>
 </div></section>
 <dialog id="lg-dialog" aria-labelledby="lg-question"><h3 id="lg-question"></h3><div class="lg-actions"><button id="lg-cancel">Отмена</button><button id="lg-confirm"></button></div></dialog>
 
@@ -313,7 +328,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 </div></section>
 <section class="screen" id="room"><div class="ticket">
   <div class="strap">Онлайн · 1 на 1 <span id="ping"></span></div>
-  <h2 id="room-title">Позови собутыльника</h2>
+  <h2 id="room-title" aria-describedby="room-msg">Позови собутыльника</h2>
   <p id="room-msg" role="status"></p>
   <div id="room-start">
     <button class="main" id="create">Создать комнату</button>
@@ -443,9 +458,9 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script src="js/online.js?v=264e8e489a7c"></script>
 <script src="js/share.js?v=3eed09ac2248"></script>
 <script src="js/match.js?v=317df21c8e8f"></script>
-<script src="js/bracket.js?v=848a02400bc0"></script>
-<script src="js/league-net.js?v=d3a06ea6a7fa"></script>
-<script src="js/league.js?v=93d52d7f307a"></script>
-<script charset="utf-8" src="js/ui.js?v=1135d78d6e82"></script>
+<script src="js/bracket.js?v=6e3cedb23082"></script>
+<script src="js/league-net.js?v=490fbe1d4abc"></script>
+<script src="js/league.js?v=4660d08af489"></script>
+<script charset="utf-8" src="js/ui.js?v=7e251410599d"></script>
 </body>
 </html>
