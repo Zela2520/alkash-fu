@@ -116,6 +116,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
       confirmOnlineAction('Уступить этот бой и перейти к просмотру?', 'Сдаться', () => command('giveup', id));
     } : exit;
     onPause = canGiveUp;
+    $('lg-keys').hidden = !canGiveUp;
     patience();
     if (entering) show('league-hold');
     // Прыжок при чужой паузе не должен нажимать сдачу. При обновлении сетки сохраняем выбор по Tab.

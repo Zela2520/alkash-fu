@@ -102,6 +102,14 @@ test('Пауза у обоих и обрыв связи не дают забра
   }
 });
 
+test('Организатору срок паузы тоже начинаем заново после потери регистрации', () => {
+  const {host,flush} = network(4, 4, false);
+  const calls = [];
+  host.self.id = 0; host.tree.returned = id => calls.push(id);
+  host.peer.emit('open'); flush();
+  assert.deepEqual(calls, [0]);
+});
+
 test('Тот, кто первым ушёл на паузу, не забирает победу сразу по возвращении', () => {
   const T = Bracket.PATIENCE, b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
   const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);

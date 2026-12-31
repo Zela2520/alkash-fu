@@ -399,6 +399,7 @@ test('Долгая пауза соперника: отсчёт, затем «З�
   bout.paused[1] = true; bout.held = [0, 0]; bout.since = 5000; clock.now = 105000; state.now = 5000;
   hooks.state(state);
   assert.match(get('lg-hold-wait').textContent, /Через 1:30/);
+  assert.equal(get('lg-keys').hidden, false);
   assert.equal(get('lg-claim').hidden, true);
   clock.now += 89000; hooks.second();
   assert.match(get('lg-hold-wait').textContent, /Через 0:01/);
@@ -413,6 +414,7 @@ test('Долгая пауза соперника: отсчёт, затем «З�
   assert.deepEqual({ ...commands.at(-1) }, { t:'claim', id:0, value:undefined });
   hooks.wait('Связь потеряна');
   assert.equal(get('lg-claim').hidden, true, 'без связи победу не забрать');
+  assert.equal(get('lg-keys').hidden, true, 'справка нужна только на паузе боя');
   assert.equal(get('lg-hold-wait').textContent, '');
 });
 

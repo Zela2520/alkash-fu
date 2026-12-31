@@ -44,7 +44,7 @@ class LeagueNet {
       if (!current()) return;
       if (this.startup && !this.owner) this.hooks.progress?.('Устанавливаем связь с организатором…');
       this.startup = null;
-      if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; this.publish(); }
+      if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; if (this.self.id >= 0) this.tree.returned(this.self.id); this.publish(); }
       else this.dial();
     });
     peer.on('connection', c => {
