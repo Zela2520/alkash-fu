@@ -103,7 +103,7 @@
   $('b-settings').onclick = go(() => { shiver(); show('settings'); });
   $('settings-back').onclick = go(() => show('menu'));
   $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => cupGo()); $('b-duo').onclick = go(() => { evening = [0, 0]; openSelect('duo'); });
-  $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); });
+  $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); }); $('lg-keys').onclick = go(() => { $('lg-keys').focus(); helpFrom = 'league-hold'; show('help'); $('help').scrollTop = 0; });
   $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.back() : show('menu');
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
@@ -263,7 +263,7 @@
       if (e.code !== 'Tab') e.target.blur();
     }
     if (e.code === 'Escape' && !$('net-hud').hidden && !details.hidden) { expand(false); return; }
-    if (e.code === 'Escape' && (league.active || cur === 'league-setup')) {
+    if (e.code === 'Escape' && cur !== 'help' && (league.active || cur === 'league-setup')) {
       e.preventDefault(); league.escape(); return;
     }
     if (document.activeElement === $('b-info') && (e.code === 'Enter' || e.code === 'Space')) return;

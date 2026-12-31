@@ -44,7 +44,7 @@ class LeagueNet {
       if (!current()) return;
       if (this.startup && !this.owner) this.hooks.progress?.('Устанавливаем связь с организатором…');
       this.startup = null;
-      if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; this.publish(); }
+      if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; if (this.self.id >= 0) this.tree.returned(this.self.id); this.publish(); }
       else this.dial();
     });
     peer.on('connection', c => {
@@ -165,7 +165,7 @@ class LeagueNet {
       const old = member.c;
       Object.assign(member, { c, last:Date.now(), until:0, lost });
       old?.close();
-      if (member.id >= 0) this.tree.players[member.id].away = false;
+      if (member.id >= 0) this.tree.returned(member.id);
       this.publish();
     });
     const receive = m => {
@@ -189,6 +189,7 @@ class LeagueNet {
   }
   tick(now = Date.now()) {
     if (this.closed) return;
+    this.hooks.second?.();
     const woke = now - this.lastTick > 5000;
     this.lastTick = now;
     const silent = (c, last, limit = 9500) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > limit;
@@ -256,7 +257,7 @@ class LeagueNet {
       if (p !== this.self && !p.c) continue;
       const bout = matches.find(m => m.live && m.pair.includes(p.id));
       const other = bout && members.find(q => q !== p && bout.pair.includes(q.id));
-      const msg = { t:'state', tree:this.tree, me:p.id, watching:p.watch,
+      const msg = { t:'state', now:Date.now(), tree:this.tree, me:p.id, watching:p.watch,
         lobbyViewers, viewers:viewers.length,
         stream:!!bout && viewers.some(q => q.watch === bout.id),
         direct:p === this.self ? null : other?.c?.peer };
