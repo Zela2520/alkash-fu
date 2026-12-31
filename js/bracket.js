@@ -12,10 +12,16 @@ class Bracket {
   static hostSide(players, match) { return players[match.pair[0]]?.bot ? 1 : 0; }
   // Сколько мс ждать, пока соперник держит паузу. null — забрать победу нельзя.
   static claimIn(players, m, side, now) {
-    const other = 1 - side, since = m.held?.[other];
-    if (!m.live || !since || !m.paused[other] || m.paused[side] ||
+    const other = 1 - side;
+    // Старый организатор срок не присылает.
+    if (!m.live || !m.held || !m.paused[other] || m.paused[side] ||
         players[m.pair[side]].bot || players[m.pair[other]].away) return null;
-    return Math.max(0, Bracket.PATIENCE - (now - since));
+    return Math.max(0, Bracket.PATIENCE - m.held[other] - (now - m.since));
+  }
+  // held — сколько мс сторона уже держит паузу одна, since — с какого времени её досчитывать.
+  static settle(m, now) {
+    if (m.paused[0] !== m.paused[1]) m.held[m.paused[0] ? 0 : 1] += now - m.since;
+    m.since = now;
   }
   static title(count) {
     return ({ 16: '1/16 финала', 8: '1/8 финала', 4: 'Четвертьфинал', 2: 'Полуфинал', 1: 'Финал' })[count];
@@ -72,7 +78,7 @@ class Bracket {
     for (let n = this.size / 2; n >= 1; n /= 2) {
       this.rounds.push(Array.from({ length:n }, (_, i) => ({
         id:id++, pair:n === this.size / 2 ? order.slice(i*2, i*2+2) : [null,null],
-        ready:[false,false], live:false, paused:[false,false], held:[0,0], winner:null
+        ready:[false,false], live:false, paused:[false,false], held:[0,0], since:0, winner:null
       })));
     }
     this.advance();
@@ -113,7 +119,9 @@ class Bracket {
   returned(id, now = Date.now()) {
     this.players[id].away = false;
     const m = this.rounds.flat().find(m => m.live && m.pair.includes(id)), side = m?.pair.indexOf(id);
-    if (m?.paused[side]) m.held[side] = now;
+    if (!m) return;
+    Bracket.settle(m, now);
+    m.held[side] = 0;
   }
   action(id, msg, now = Date.now()) {
     const m = this.match(msg.id);
@@ -126,13 +134,9 @@ class Bracket {
       m.ready[side] = msg.value;
       m.live = m.ready.every(Boolean);
     } else if (msg.t === 'pause' && m.live && typeof msg.value === 'boolean') {
-      if (m.paused[side] !== msg.value) {
-        const other = 1 - side;
-        // Кто ушёл первым, тот ждёт соперника с момента своего возвращения.
-        if (msg.value) m.held[side] = now;
-        else if (m.held[side] <= m.held[other]) m.held[other] = now;
-        m.paused[side] = msg.value;
-      }
+      Bracket.settle(m, now);
+      m.paused[side] = msg.value;
+      if (!msg.value) m.held[side] = 0;
     } else if (msg.t === 'claim') {
       if (Bracket.claimIn(this.players, m, side, now) !== 0) return false;
       m.live = false;

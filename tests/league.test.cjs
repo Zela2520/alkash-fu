@@ -76,12 +76,30 @@ test('Победу забирают, только если соперник де
   assert.equal(act(a,'claim',1000+T), false, 'у потерявшего связь свой срок');
   b.players[c].away = false; b.returned(c, 60000);
   assert.equal(act(a,'claim',1000+T), false, 'без связи снять паузу было нельзя');
-  // Ожидающий сам отвлёкся позже: время соперника не начинается заново.
+  // Ожидающий сам отвлёкся на 10 с: отсчёт стоит, но не начинается заново.
   act(a,'pause',70000,true);
-  assert.equal(act(a,'claim',60000+T), false, 'сначала сними свою паузу');
+  assert.equal(act(a,'claim',T*9), false, 'сначала сними свою паузу');
   act(a,'pause',80000,false);
-  assert.ok(act(a,'claim',60000+T));
+  assert.equal(act(a,'claim',70000+T-1), false);
+  assert.ok(act(a,'claim',70000+T));
   assert.deepEqual([m.live, m.winner, m.score], [false, a, undefined]);
+});
+
+test('Пауза у обоих и обрыв связи не дают забрать победу сразу после возвращения', () => {
+  const T = Bracket.PATIENCE;
+  for (const drop of [false, true]) {
+    const b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+    const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+    act(a,'ready',0,true); act(c,'ready',0,true);
+    act(a,'pause',1000,true); act(c,'pause',2000,true);
+    if (drop) b.returned(a, 10000);
+    const [back, other] = drop ? [a, c] : [c, a];
+    act(back,'pause',T*2,false);
+    assert.equal(act(back,'claim',T*2), false);
+    assert.equal(act(back,'claim',T*3-1001), false, 'второй успевает увидеть отсчёт');
+    assert.equal(act(other,'claim',T*4), false);
+    assert.ok(act(back,'claim',T*3));
+  }
 });
 
 test('Тот, кто первым ушёл на паузу, не забирает победу сразу по возвращении', () => {

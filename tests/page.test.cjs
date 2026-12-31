@@ -395,8 +395,8 @@ test('Снятие паузы соперником возвращает упра
 });
 
 test('Долгая пауза соперника: отсчёт, затем «Забрать победу», фокус остаётся на месте', () => {
-  const {get, hooks, state, bout, focus, commands, clock} = pausedLeague();
-  bout.paused[1] = true; bout.held = [0, 5000]; clock.now = 105000; state.now = 5000;
+  const {get, hooks, state, bout, dialog, focus, commands, clock} = pausedLeague();
+  bout.paused[1] = true; bout.held = [0, 0]; bout.since = 5000; clock.now = 105000; state.now = 5000;
   hooks.state(state);
   assert.match(get('lg-hold-wait').textContent, /Через 1:30/);
   assert.equal(get('lg-claim').hidden, true);
@@ -407,6 +407,9 @@ test('Долгая пауза соперника: отсчёт, затем «З�
   assert.equal(get('lg-claim').hidden, false, 'часы сверены с организатором, а не с устройством');
   assert.equal(focus(), 'lg-hold-title');
   get('lg-claim').onclick();
+  assert.equal(commands.length, 0, 'случайное нажатие не завершает бой');
+  assert.equal(dialog.open, true);
+  get('lg-confirm').onclick();
   assert.deepEqual({ ...commands.at(-1) }, { t:'claim', id:0, value:undefined });
   hooks.wait('Связь потеряна');
   assert.equal(get('lg-claim').hidden, true, 'без связи победу не забрать');
@@ -417,7 +420,7 @@ test('На своей паузе видно, когда соперник смо�
   for (const bot of [false, true]) {
     const {get, hooks, state, bout, clock} = pausedLeague();
     state.tree.players[1].bot = bot;
-    bout.paused[0] = true; bout.held = [5000, 0]; clock.now = state.now = 35000;
+    bout.paused[0] = true; bout.held = [20000, 0]; bout.since = 25000; clock.now = state.now = 35000;
     hooks.state(state);
     assert.equal(get('lg-hold-wait').textContent, bot ? '' : 'Через 1:00 соперник сможет забрать победу.');
     assert.equal(get('lg-claim').hidden, true);

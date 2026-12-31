@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-build="b5a078350622">
+<html lang="ru" data-build="77f6bf461f81">
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
@@ -88,18 +88,18 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 #sum b:nth-child(3){color:var(--sky)}
 #sum b:nth-child(-n+3){font-size:17px}
 @media(max-height:720px) and (orientation:landscape){
-  #pause>div,#over>div{width:min(100%,640px);padding-block:14px}
-  #pause nav,#over nav{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #over nav:has(#b-level[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
-  #pause nav button,#over nav button{font-size:16px;min-height:44px;padding:6px 12px}
-  #pause h2,#over h2{font-size:clamp(28px,9vh,60px)}
+  body:not(.touch) #pause>div,body:not(.touch) #over>div{width:min(100%,640px);padding-block:14px}
+  body:not(.touch) #pause nav,body:not(.touch) #over nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body:not(.touch) #over nav:has(#b-level[hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  body:not(.touch) #pause nav button,body:not(.touch) #over nav button{font-size:16px;min-height:44px;padding:6px 12px}
+  body:not(.touch) #pause h2,body:not(.touch) #over h2{font-size:clamp(28px,9vh,60px)}
 }
 @media(max-height:520px) and (orientation:landscape){
-  #pause>div,#over>div{padding-block:8px}
-  #pause h2,#over h2{margin-bottom:10px}
-  .habit{font-size:14px;margin-bottom:8px}
-  #sum{font-size:14px;gap:3px 12px;margin-bottom:10px}
-  #sum b,#sum b:nth-child(-n+3){font-size:15px}
+  body:not(.touch) #pause>div,body:not(.touch) #over>div{padding-block:8px}
+  body:not(.touch) #pause h2,body:not(.touch) #over h2{margin-bottom:10px}
+  body:not(.touch) .habit{font-size:14px;margin-bottom:8px}
+  body:not(.touch) #sum{font-size:14px;gap:3px 12px;margin-bottom:10px}
+  body:not(.touch) #sum b,body:not(.touch) #sum b:nth-child(-n+3){font-size:15px}
 }
 @media(max-width:480px){
   #over>div{padding:16px}
@@ -458,9 +458,9 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script src="js/online.js?v=264e8e489a7c"></script>
 <script src="js/share.js?v=3eed09ac2248"></script>
 <script src="js/match.js?v=317df21c8e8f"></script>
-<script src="js/bracket.js?v=406ce7531d6a"></script>
+<script src="js/bracket.js?v=6e3cedb23082"></script>
 <script src="js/league-net.js?v=7f567db6b5fe"></script>
-<script src="js/league.js?v=53d395b1645f"></script>
-<script charset="utf-8" src="js/ui.js?v=3a9c5de1c31e"></script>
+<script src="js/league.js?v=7684e95664e1"></script>
+<script charset="utf-8" src="js/ui.js?v=7e251410599d"></script>
 </body>
 </html>

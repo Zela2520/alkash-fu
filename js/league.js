@@ -96,7 +96,10 @@ function leagueUI({ show, screen, demo, begin, face }) {
     if (wait.textContent !== text) wait.textContent = text;
     $('lg-claim').hidden = mine !== 0;
   }
-  $('lg-claim').onclick = () => command('claim', active.id);
+  $('lg-claim').onclick = () => {
+    const id = active.id;
+    confirmOnlineAction('Завершить бой и забрать победу?', 'Забрать победу', () => command('claim', id));
+  };
   function hold(title, text, canResume = false, canGiveUp = false) {
     const reading = screen() === 'help';
     const entering = screen() !== 'league-hold' && !reading;
