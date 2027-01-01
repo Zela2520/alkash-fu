@@ -20,11 +20,14 @@ const Basics = {
   teaches(g) { return (g.solo || g.o.mode === 'online') && !g.o.watching; },
   // true — появилось новое, пора сохранить
   step(g, keys, dt, key) {
-    if (!this.teaches(g) || g.phase !== 'fight') return false;
+    if (!this.teaches(g)) return false;
+    // Бойцы создаются на каждый бой заново: подсказка и счётчики прошлого боя не про них.
+    if (this.fighter !== g.f[g.local]) { this.fighter = g.f[g.local]; this.fresh(); this.note = ''; }
+    if (g.phase !== 'fight') return false;
     const tried = this.see(keys);
     return this.explain(g.f[g.local], dt, g.f[1 - g.local], key) || tried;
   },
-  SHOW: 4.5, done: [], told: [], note: '', timer: 0,
+  SHOW: 4.5, done: [], told: [], note: '', timer: 0, fighter: null,
   // true — рассказали новое, пора сохранить
   explain(f, dt, foe, key = k => k) {
     this.watch(f, foe);

@@ -70,7 +70,8 @@ test('Вторая вкладка не стирает награды и побе
   b.note(win({}, { id: 1, drunk: 0 }));
   assert.deepEqual(data.honor, { got: ['first','sober'], by: [0,1] });
   assert.match(b.elements.medal.innerHTML, /Сухой закон/);
-  a.open();
+  a.elements.honor.scrollTop = 275; a.open();
+  assert.equal(a.elements.honor.scrollTop, 0, 'список открывается с начала');
   assert.equal(a.elements['honor-n'].textContent, '2 из 13');
   assert.match(a.elements['honor-list'].innerHTML, /Уже 2 из/);
 });

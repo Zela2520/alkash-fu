@@ -310,6 +310,17 @@ test('Друг ушёл, пока у хозяина нет связи с сер�
   assert.deepEqual([host.elements.invite.hidden, host.elements['warm-up'].hidden], [false, false]);
 });
 
+test('Оглушённый в прыжке не встаёт в стойку, пока не приземлится', () => {
+  const { G } = game();
+  G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight';
+  const f = G.f[1];
+  f.set('stun'); f.stun = .1; f.y = -150; f.vy = 0;
+  const seen = [];
+  for (let i = 0; i < 90; i++) { G.step(DT); seen.push([f.st, f.y < 0]); }
+  assert.deepEqual(seen.filter(([st, air]) => air && st === 'idle'), []);
+  assert.equal(f.st, 'idle');
+});
+
 test('Перезагрузка дуэли требует подтверждения у обоих только во время боя', () => {
   const net = duelNetwork(), { browser, flush } = net;
   const host = browser('');
