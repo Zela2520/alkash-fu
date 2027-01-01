@@ -160,7 +160,7 @@ function duelNetwork() {
     flush();
     return { G, Keys, match, elements, guarded, hide, scores, show, screen: () => screen, focus: () => focus };
   }
-  return { browser, flush, timers, advance(ms) { now += ms; }, get channel() { return channel; }, get frame() { return previousFrame; } };
+  return { browser, flush, timers, advance(ms) { now += ms; }, get hostPeer() { return peers.values().next().value; }, get channel() { return channel; }, get frame() { return previousFrame; } };
 }
 
 for (const side of [0, 1]) test('Смена бойца удерживает старт до выбора или отмены, сторона ' + side, () => {
@@ -226,11 +226,14 @@ test('Пока друга нет, хозяин разминается с бот�
 });
 
 test('Разминку можно закончить самому: комната и выбор на месте, из неё доступна смена бойца', () => {
-  const { browser, flush } = duelNetwork();
+  const net = duelNetwork(), { browser, flush } = net;
   const host = browser(''), link = host.elements['room-url'].value;
   host.match.pick(3);
   host.elements['warm-up'].onclick(); host.match.cool();
   assert.deepEqual([host.match.warm, host.screen(), host.elements.invite.hidden, host.elements['warm-up'].hidden], [false, 'room', false, false]);
+  host.elements.leave.onclick(); host.elements['room-action'].onclick(); host.elements['warm-up'].onclick();
+  assert.deepEqual([host.match.active, host.screen(), host.match.warm], [true, 'room', false], 'второй щелчок по «В комнату» ничего не нажимает');
+  net.advance(800);
   host.elements['warm-up'].onclick(); host.match.repick();
   assert.deepEqual([host.match.warm, host.screen()], [false, 'select']);
   host.match.pick(5);
@@ -240,6 +243,22 @@ test('Разминку можно закончить самому: комнат�
   assert.equal(guest.G.o.p1, 5);
   guest.match.leave(); flush();
   assert.equal(host.elements['warm-up'].hidden, false, 'друг ушёл, снова можно размяться');
+});
+
+test('Обрыв регистрации не прерывает разминку, но в комнате о нём сказано до восстановления', () => {
+  const net = duelNetwork(), host = net.browser('');
+  host.match.pick(3); host.elements['warm-up'].onclick();
+  net.hostPeer.emit('disconnected');
+  assert.deepEqual([host.match.warm, host.screen()], [true, null]);
+  host.match.cool();
+  assert.equal(host.elements['room-title'].textContent, 'Восстанавливаем связь');
+  assert.equal(host.elements.invite.hidden, true);
+  net.hostPeer.emit('open'); net.flush();
+  assert.equal(host.elements.invite.hidden, false, 'регистрация вернулась');
+  net.advance(800); host.elements['warm-up'].onclick();
+  net.hostPeer.emit('disconnected'); net.hostPeer.emit('open'); net.flush();
+  host.match.cool();
+  assert.equal(host.elements.invite.hidden, false, 'восстановилась ещё во время разминки');
 });
 
 test('Перезагрузка дуэли требует подтверждения у обоих только во время боя', () => {

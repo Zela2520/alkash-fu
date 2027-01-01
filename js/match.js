@@ -19,7 +19,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, score, lastMask, heldMask, frames, sounds;
-  let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false, warm = false;
+  let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false, warm = false, offline = '';
   const inputs = [];
   let place = Stage.PLACES[Math.random() * Stage.PLACES.length | 0];
   const resetInput = () => {
@@ -116,6 +116,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     ctx.fillStyle = '#1d1118';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
       if (qr.isDark(y, x)) ctx.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6);
+    offline = '';
     if (screen() !== 'select' && !warm) lobby();
   }
   $('copy').onclick = async () => {
@@ -149,6 +150,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     Snd.init();
     side = code ? 1 : 0;
     sent = received = 0; resuming = false;
+    offline = '';
     setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false]; score = [0,0];
     room = new PeerRoom(code, {
       invite, message,
@@ -156,6 +158,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       ready() {
         if (stage === 'lobby' && screen() === 'select') $('sel-t').textContent = 'Выбери бойца';
         const interrupted = warm;
+        offline = '';
         // Нажатия, начатые в разминке, не должны закрыть комнату.
         if (interrupted) { stopWarm(); calmAt = Date.now() + 1000; }
         if (room.host) publish(true);
@@ -166,7 +169,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         }
       },
       wait(msg) {
-        if (warm) return; // Комната восстанавливает регистрацию сама. Не вышло — придёт fail.
+        // Комната восстанавливает регистрацию сама. Не вышло — придёт fail.
+        if (warm) { offline = msg; return; }
         resetInput();
         if (stage === 'fight') G.paused = true;
         if (stage === 'lobby') {
@@ -377,7 +381,11 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     escape() { if (calm()) leave(); },
     back() { if (valid(previousPick)) pick(previousPick); else lobby(); },
     get active() { return !!room && !warm; }, get warm() { return warm; },
-    cool() { stopWarm(); lobby(); }, get code() { return room?.code; },
+    cool() {
+      stopWarm();
+      if (offline) page('Восстанавливаем связь', offline); else lobby();
+      calmAt = Date.now() + 700; // второй щелчок по «В комнату» попал бы в «Выйти»
+    }, get code() { return room?.code; },
     get fighting() { return stage === 'fight'; },
     connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
     again,
