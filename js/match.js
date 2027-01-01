@@ -10,6 +10,9 @@ function confirmOnlineAction(question, label, action) {
   dialog.showModal();
 }
 
+// Отсюда можно сразу уйти по ссылке друга. Бой и чужая комната сначала заканчиваются.
+const INVITE_SCREENS = ['menu','room','league-setup','select','settings','honor','first','trained','cup','champ'];
+
 function onlineMatch({ show, screen, demo, select, begin, results }) {
   const $ = id => document.getElementById(id);
   const dialog = $('lg-dialog');
@@ -329,7 +332,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); holdHidden(); } });
   const joinLink = () => {
-    if (!location.hash.startsWith('#room=') || room || !['menu','room','league-setup'].includes(screen())) return;
+    if (!location.hash.startsWith('#room=') || room || !INVITE_SCREENS.includes(screen())) return;
     const code = PeerRoom.code(location.hash);
     if (code) open(code); else home('Ссылка повреждена. Попроси новое приглашение.');
   };

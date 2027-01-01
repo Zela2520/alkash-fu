@@ -112,3 +112,30 @@ test('Временная ошибка чтения геймпада не отк�
   Pads.poll(); Pads.poll();
   assert.equal(held(human(SOLO)()), 'L');
 });
+
+test('Один из двух геймпадов пропал: оставшийся ведёт прежнего бойца, в новом выборе места раздаются заново', () => {
+  for (const [gone, want, side] of [[1, ['H', ''], 0], [0, ['', 'H'], 1]]) {
+    const { Pads, DUO1, DUO2, human, pads, pad } = load();
+    const a = human(DUO1), b = human(DUO2);
+    pads[0] = pad(0); pads[1] = pad(1); Pads.poll();
+    pads[gone] = null; pads[1 - gone] = pad(1 - gone, [3]); Pads.poll(); Pads.poll();
+    assert.deepEqual([held(a()), held(b())], want);
+    assert.deepEqual([Pads.owns(0, true), Pads.owns(1, true)], [side === 0, side === 1], 'подсказки у того же бойца');
+    assert.equal(Pads.of(side, true)?.index, 1 - gone); assert.equal(Pads.of(1 - side, true), undefined, 'вибрация тоже');
+    Pads.regroup(); Pads.poll(); Pads.poll();
+    assert.deepEqual([held(a()), held(b())], ['', 'H']);
+  }
+});
+
+test('Пропажа геймпада сообщается один раз и только если им играли в этом бою', () => {
+  const { Pads, pads, pad } = load();
+  let lost = 0; Pads.onLost = () => lost++;
+  pads[0] = pad(0); Pads.poll(); pads[0] = null; Pads.poll();
+  assert.equal(lost, 0, 'лежал без дела');
+  pads[0] = pad(0, [2]); Pads.poll(); pads[0] = pad(0); Pads.poll();
+  pads[0] = null; Pads.poll(); Pads.poll();
+  assert.equal(lost, 1);
+  pads[0] = pad(0, [2]); Pads.poll(); pads[0] = pad(0); Pads.poll(); Pads.newFight();
+  pads[0] = null; Pads.poll();
+  assert.equal(lost, 1, 'следующий бой шёл на клавиатуре');
+});

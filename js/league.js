@@ -176,7 +176,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   };
   function joinLink() {
     const raw = location.hash;
-    if (!/^#(cup|watch)=/.test(raw) || net || !(['menu','league-setup'].includes(screen()) || (screen() === 'room' && !$('room-start').hidden))) return;
+    if (!/^#(cup|watch)=/.test(raw) || net || !INVITE_SCREENS.includes(screen()) || (screen() === 'room' && $('room-start').hidden)) return;
     name.value = store.get('nickname','');
     showInvite(raw, PeerRoom.code(raw, 'cup') || raw);
     if (observe.checked) connect();

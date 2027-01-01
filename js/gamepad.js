@@ -2,7 +2,7 @@
 'use strict';
 
 const Pads = {
-  on: false, seen: new Map(), onPress() { }, onMode() { },
+  on: false, seen: new Map(), onPress() { }, onMode() { }, onLost() { },
   NAMES: { l: '←', r: '→', u: 'A', d: '↓', L: 'X', H: 'Y', D: 'B', B: 'RT', E: 'LB', Q: 'RB' },
   BUTTONS: { l: [14], r: [15], u: [0, 12], d: [13], L: [2], H: [3], D: [1], B: [6, 7], E: [4], Q: [5] },
   MENU: { ok: [0], back: [1], pause: [9], skip: [8], up: [12], down: [13], left: [14], right: [15] },
@@ -21,25 +21,36 @@ const Pads = {
     }
   },
   // чей это бой: показываем кнопки геймпада тому, кто на нём играет
-  owns(side, duo) { return this.on && (!duo || side === 1 || this.count === 2); },
+  owns(side, duo) { return this.on && (!duo || !!this.of(side, duo)); },
+  of(side, duo) {
+    const pads = this.list();
+    if (!duo) return pads[0];
+    return pads.find((p, i) => (this.slot(p, i, pads.length) === 'A' ? 0 : 1) === side);
+  },
+  // Оставшийся из двух геймпадов ведёт прежнего бойца до следующего выбора бойцов.
+  slot(p, i, count) { return count === 2 ? 'AB'[i] : this.seen.get(p.index)?.slot || 'S'; },
+  regroup() { for (const s of this.seen.values()) s.slot = 'S'; },
+  newFight() { for (const s of this.seen.values()) s.played = false; },
   poll() {
-    const pads = this.list(), want = new Set(), now = new Map(); this.count = pads.length; let used = false;
+    const pads = this.list(), want = new Set(), now = new Map(); let used = false;
     pads.forEach((p, i) => {
       const [x, y] = p.axes, down = b => b.some(n => p.buttons[n]?.pressed), stick = { l: x < -.45, r: x > .45, d: y > .6 }, menu = { left: x < -.6, right: x > .6, up: y < -.6, down: y > .6 };
-      const slot = pads.length === 1 ? 'S' : 'AB'[i], before = this.seen.get(p.index)?.held || {}, held = {};
-      for (const k of KEYS) if (stick[k] || down(this.BUTTONS[k])) { want.add('P' + slot + k); used = true; }
+      const was = this.seen.get(p.index), slot = this.slot(p, i, pads.length), before = was?.held || {}, held = {}; let played = !!was?.played;
+      for (const k of KEYS) if (stick[k] || down(this.BUTTONS[k])) { want.add('P' + slot + k); used = played = true; }
       for (const k in this.MENU) held[k] = !!menu[k] || down(this.MENU[k]);
-      now.set(p.index, {slot, held}); for (const k in held) if (held[k] && !before[k]) { used = true; this.fresh = this.fresh || []; this.fresh.push(k); }
+      now.set(p.index, {slot, held, played}); for (const k in held) if (held[k] && !before[k]) { used = true; this.fresh = this.fresh || []; this.fresh.push(k); }
     });
     // При смене геймпадов не передаём короткое нажатие следующему игроку.
     for (const [index, {slot}] of this.seen) {
       if (now.get(index)?.slot !== slot) for (const k of KEYS) Keys.pending.delete('P' + slot + k);
     }
+    const lost = [...this.seen].some(([index, s]) => s.played && !now.has(index));
     for (const c of Keys) if (/^P[SAB].$/.test(c) && !want.has(c)) Keys.delete(c);
     for (const c of want) Keys.press(c);
     this.seen = now;
     if (used || !pads.length) this.set(used);
     const fresh = this.fresh; this.fresh = null; fresh?.forEach(k => this.onPress(k));
+    if (lost) this.onLost();
   },
   set(v) { if (v !== this.on) { this.on = v; this.onMode(); } }
 };

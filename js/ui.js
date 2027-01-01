@@ -12,7 +12,17 @@
   const fresh = () => !['streak', 'cup', 'night', 'nightBest', 'titles'].some(k => store.get(k, null));
   let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : store.get('streak', null)?.level ?? 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
   if (!Number.isInteger(diff) || diff < 0 || diff >= CUP_LEVELS.length) diff = 1;
-  const show = id => { const from = cur; if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') greet(); $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  const afterFight = (from, id) => !from && !!id && !['pause', 'help', 'league-hold'].includes(id);
+  const show = id => { const from = cur; if (afterFight(from, id)) Stray.hold(); if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') { greet(); atMenu(); } $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  // --- приглашение посреди боя ---
+  let invited = false;
+  addEventListener('hashchange', () => { invited = !online.active && !league.active; });
+  function atMenu() {
+    if (!invited) return;
+    invited = false;
+    setTimeout(() => { online.joinLink(); league.joinLink(); });
+  }
+  // ---
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
 
   G.demo = demo;
@@ -55,7 +65,7 @@
   });
   const tag = (i, text, cls = '') => { const e = document.createElement('em'); e.textContent = text; e.className = cls; $('c' + i).append(e); };
   const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (['solo','online'].includes(mode) && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
-  const openSelect = m => { mode = m; picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
+  const openSelect = m => { mode = m; Pads.regroup(); picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
     if (mode === 'online') { online.pick(i); return; }
     if (mode === 'cup') { newCup(i); return; }
@@ -64,7 +74,7 @@
     begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(Stage.PLACES) });
   });
   const begin = o => {
-    mode = o.mode; last = o; Keys.clear(); Snd.init(); show(null);
+    mode = o.mode; last = o; Pads.newFight(); Keys.clear(); Snd.init(); show(null);
     G.start(mode === 'solo' ? { ...o, onDecided: soloScore(G, honor) } : o);
   };
   const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { setDiff(i); $('d' + i).focus(); }); };
@@ -308,12 +318,16 @@
   document.addEventListener('visibilitychange', () => Snd.hide(document.hidden));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
+  addEventListener('pointerdown', () => Stray.press(Date.now(), !cur && G.phase === 'replay'), true);
+  addEventListener('click', e => { if (e.detail && Stray.blocks()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
   // --- геймпад: в меню ходит как клавиатура ---
   const skip = e => { if (G.phase !== 'replay' || cur || e?.metaKey || e?.ctrlKey || e?.altKey || /^F\d/.test(e?.code)) return false; e?.preventDefault(); e?.stopImmediatePropagation(); Touch.reset(); Keys.clear(); if (G.pt > .4) G.skipReplay(); return true; }; // первые мгновения игрок ещё добивает
   addEventListener('keydown', e => { if (!e.repeat) skip(e); }, true); addEventListener('pointerdown', skip, true);
   addEventListener('keydown', e => { if (e.isTrusted) Pads.set(false); }, true);
   addEventListener('pointerdown', () => Pads.set(false), true);
   Pads.onMode = () => { document.body.classList.toggle('pad', Pads.on); paintCoach(); }; // после мыши браузер сам фокус не подсветит
+  Pads.onLost = () => { if (!cur) pause(); };
   Pads.onPress = k => {
     const key = code => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true })), dialog = $('lg-dialog').open && $('lg-dialog');
     if (dialog) { const b = [...dialog.querySelectorAll('button')], i = b.indexOf(document.activeElement); if (k === 'ok') (b[i] || b[0]).click(); else if (k === 'back') b[0].click(); else if (['left', 'right'].includes(k)) b[(i + 1) % b.length].focus(); return; }
