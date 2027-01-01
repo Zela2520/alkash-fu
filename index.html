@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-build="5cb67a058c80">
+<html lang="ru" data-build="dfbf99c0ac7a">
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
@@ -120,13 +120,14 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 .duel.me{border-color:var(--beer)}
 .duel p{margin:0;display:flex;align-items:center;gap:8px;height:clamp(24px,3.7vh,32px);font-size:14px;padding-right:9px;overflow:hidden}
 .duel p+p{border-top:1px solid #5c2f58}
-body:not(.touch) :is(#help,#cup){scroll-padding-bottom:84px;padding-bottom:0}
-body:not(.touch) :is(#help,#cup) .row{position:sticky;bottom:0;z-index:1;margin-top:10px;padding-block:8px 14px;background:#2a162c;box-shadow:0 -8px 10px #2a162c}
+@media(max-height:1000px){
+  body:not(.touch) :is(#help,#cup){scroll-padding-bottom:84px;padding-bottom:0}
+  body:not(.touch) :is(#help,#cup) .row{position:sticky;bottom:0;z-index:1;margin-top:auto;padding-block:10px 14px;background:#2a162c;box-shadow:0 0 0 100vmax #2a162c;clip-path:inset(0 -100vmax)}
+}
 @media(max-height:720px){
   body:not(.touch) #cup{padding-top:10px}
   body:not(.touch) #cup h2{font-size:clamp(22px,5vh,36px);margin-bottom:6px}
   body:not(.touch) #cup .habit{font-size:15px;margin-bottom:6px}
-  body:not(.touch) #cup .row{margin-top:4px}
   body:not(.touch) .duel p{height:clamp(17px,calc((100vh - 264px)/16),28px)}
 }
 .duel img{width:36px;height:32px;flex:none;object-fit:cover;background:#8a4562}
