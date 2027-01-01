@@ -433,6 +433,17 @@ test('Потеря связи соперником закрывает вопро
   assert.equal(dialog.open, true);
 });
 
+test('Видно, когда застрявший бой закроется сам', () => {
+  for (const bot of [false, true]) {
+    const {get, hooks, state, bout, clock} = pausedLeague();
+    state.tree.players[1].bot = bot;
+    bout.paused = [true, !bot]; bout.due = 184000; clock.now = 105000; state.now = 5000;
+    hooks.state(state);
+    assert.equal(get('lg-hold-wait').textContent, 'Через 2:59 ' + (bot ? 'победа достанется боту.' : 'обоим засчитают поражение.'));
+    assert.equal(get('lg-claim').hidden, true);
+  }
+});
+
 test('На своей паузе видно, когда соперник сможет забрать победу, с ботом срока нет', () => {
   for (const bot of [false, true]) {
     const {get, hooks, state, bout, clock} = pausedLeague();

@@ -86,15 +86,17 @@ function leagueUI({ show, screen, demo, begin, face }) {
   $('lg-hold-title').tabIndex = -1;
   // Ушедший не держит сетку вечно. Время считает организатор, здесь только отсчёт.
   function countdown(wait, button, fallback, gone, bout) {
-    const side = bout ? bout.pair.indexOf(state.me) : 0;
-    const left = side => bout ? Bracket.claimIn(state.tree.players, bout, side, Date.now() - skew) : null;
-    const mine = left(side), theirs = left(1 - side);
+    const side = bout ? bout.pair.indexOf(state.me) : 0, now = Date.now() - skew;
+    const left = side => bout ? Bracket.claimIn(state.tree.players, bout, side, now) : null;
+    const mine = left(side), theirs = left(1 - side), closing = bout && bout.due ? Math.max(0, bout.due - now) : null;
     const after = ms => { const s = Math.ceil(ms / 1000); return 'Через ' + (s / 60 | 0) + ':' + String(s % 60).padStart(2,'0'); };
     const text = mine === 0 ? gone + ' Победу можно забрать.' : mine ? after(mine) + ' сможешь забрать победу.' :
-      theirs === 0 ? 'Соперник уже может забрать победу.' : theirs ? after(theirs) + ' соперник сможет забрать победу.' : '';
-    // Отсчёт вслух не читаем, только его конец.
-    wait.setAttribute('aria-live', mine === 0 || theirs === 0 ? 'polite' : 'off');
+      theirs === 0 ? 'Соперник уже может забрать победу.' : theirs ? after(theirs) + ' соперник сможет забрать победу.' :
+      closing === null ? '' : after(closing) + (state.tree.players[bout.pair[1 - side]].bot ? ' победа достанется боту.' : ' обоим засчитают поражение.');
+    // Отсчёт вслух не читаем, только предупреждение и конец.
+    wait.setAttribute('aria-live', mine === 0 || theirs === 0 || Math.ceil(closing / 1000) === 30 ? 'polite' : 'off');
     if (wait.textContent !== text) wait.textContent = text;
+    if (!button) return;
     if (mine !== 0 && button.hidden === false) {
       const asking = dialog.open && $('lg-confirm').textContent === CLAIM;
       if (asking) dialog.close();
@@ -109,6 +111,8 @@ function leagueUI({ show, screen, demo, begin, face }) {
       onPause && active && matches().find(b => b.id === active.id));
     countdown($('lg-wait'), $('lg-take'), () => $($('lg-action').hidden || $('lg-action').disabled ? 'lg-watch-link' : 'lg-action'),
       'Соперник не выходит.', !active && screen() === 'league' && net.myMatch);
+    // Зритель чужого боя тоже видит, что его ждут.
+    countdown($('lg-call'), null, null, 'Твой соперник не выходит.', active?.side < 0 && net.myMatch);
   }
   const claim = (question, id) => confirmOnlineAction(question, CLAIM, () => command('claim', id));
   $('lg-claim').onclick = () => claim('Завершить бой и забрать победу?', active.id);
@@ -300,7 +304,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
       if (champion !== null) {
         target = tree.rounds.at(-1)[0];
         title = champion < 0 ? 'Турнир окончен' : 'Чемпион двора — ' + tree.players[champion].name;
-        guide = champion === me && me >= 0 ? 'Двор твой! Все соперники повержены.' : 'Итоговая сетка турнира';
+        guide = champion < 0 ? 'Чемпиона нет: финал остался без бойцов.' : champion === me && me >= 0 ? 'Двор твой! Все соперники повержены.' : 'Итоговая сетка турнира';
       } else if (mine && !mine.pair.includes(null)) {
         const other = mine.pair.find(i => i !== me);
         const ready = mine.ready[mine.pair.indexOf(me)];
@@ -332,7 +336,10 @@ function leagueUI({ show, screen, demo, begin, face }) {
     // При подключении очередного зрителя сохраняем текущие кнопки и прокрутку.
     const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
     if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
+    const due = state && !active && matches().find(m => m.winner === null && !m.live && m.pair.includes(state.me) && !m.pair.includes(null));
     state = next;
+    const settled = due && matches().find(m => m.id === due.id);
+    if (settled && settled.winner !== null) notice = settled.winner === state.me ? 'Победа без боя.' : 'Время вышло. Тебе засчитано техническое поражение.';
     if (Number.isFinite(next.now)) skew = Date.now() - next.now;
     protectOnlineGame(net.exitRisk);
     const mine = net.myMatch;
@@ -367,6 +374,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     paused = G.paused = stopped;
     if (watching) {
       if (screen() !== 'spectate') show('spectate');
+      patience();
       $('lg-caption').textContent = gameName(bout);
       $('lg-feed').querySelector('b').textContent = stopped ? 'Пауза' : feed ? 'В эфире' : 'Подключение';
       if (mine && !mine.pair.includes(null)) $('lg-caption').textContent += ' · Твой бой готов';

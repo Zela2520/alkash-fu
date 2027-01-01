@@ -145,6 +145,82 @@ test('Готовый боец забирает победу у того, кто 
   assert.ok(act(a,'claim',T*11));
 });
 
+test('Короткая пауза после исчерпанного срока не отдаёт победу сразу, но без конца так тянуть нельзя', () => {
+  const T = Bracket.PATIENCE, G = Bracket.GRACE, { a, c, act } = bout();
+  act(c,'pause',1000,true); act(c,'pause',1000+T+5000,false);
+  for (let n = 1; n <= 3; n++) {
+    const now = T*3*n;
+    act(c,'pause',now,true); act(c,'pause',now,true);
+    assert.equal(act(a,'claim',now+G-1), false);
+    act(c,'pause',now+G-1,false);
+  }
+  act(c,'pause',T*12,true);
+  assert.ok(act(a,'claim',T*12+1));
+});
+
+// Второй полуфинал сыгран, его победитель ждёт пару.
+const stuck = () => {
+  const b = seed(4), [m, done] = b.rounds[0];
+  done.winner = done.pair[0]; b.advance();
+  return { b, m, here:[done.pair[0], ...m.pair] };
+};
+
+test('Бой, который стоит из-за всех своих живых, закрывается сам, если его ждут', () => {
+  const L = Bracket.LIMIT;
+  for (const bot of [true, false]) for (const live of [true, false]) {
+    const { b, m, here } = stuck(), [a, c] = m.pair;
+    b.players[c].bot = bot;
+    if (live) { m.ready = [true,true]; m.live = true; m.paused = [true, !bot]; }
+    else m.ready = [false, bot];
+    assert.equal(b.expire([a, c, -1], 1), false, 'зритель и сами бойцы не в счёт');
+    assert.ok(b.expire(here, 1000));
+    assert.equal(b.expire(here, 2000), false, 'между событиями сетку не рассылаем');
+    b.slept(50000);
+    assert.equal(b.expire(here, 50999+L), false);
+    assert.ok(b.expire(here, 51000+L));
+    assert.deepEqual([m.live, m.winner], [false, bot ? c : -1]);
+    assert.equal(b.rounds[1][0].winner, bot ? null : here[0]);
+    assert.equal(b.players[a].out, undefined, 'остаётся зрителем');
+  }
+  const all = seed(8);
+  assert.equal(all.expire(all.players.map((_, id) => id), 1), false, 'все отошли после жеребьёвки');
+});
+
+test('Вернувшийся останавливает общий срок, остаток не обнуляется', () => {
+  const L = Bracket.LIMIT, { b, m, here } = stuck(), [a, c] = m.pair;
+  const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+  b.expire(here, 1000);
+  act(a,'ready',61000,true); b.expire(here, 61000);
+  assert.deepEqual([m.due, m.left], [0, L-60000]);
+  assert.equal(b.expire(here, L*9), false);
+  act(a,'ready',L*9,false); b.expire(here, L*9);
+  assert.equal(m.due, L*10-60000);
+  // Обрыв в последнюю секунду оставляет время на возвращение.
+  b.lost(c, m.due-1); b.returned(c, L*20); b.expire(here, L*20);
+  assert.equal(m.due, L*20+Bracket.RETURN);
+  act(a,'ready',L*20,true); act(c,'ready',L*20,true); b.expire(here, L*20);
+  assert.deepEqual([m.live, m.due, m.left], [true, 0, L]);
+});
+
+test('Сеть закрывает застрявший бой и рассылает исход', () => {
+  const { host, clients, start, flush } = network(4);
+  const [m, other] = host.tree.rounds[0];
+  const now = Date.now(), run = ms => {
+    for (let t = now; t <= now + ms; t += 1000) {
+      for (const p of host.links.values()) p.last = t;
+      host.tick(t);
+    }
+    flush();
+  };
+  run(Bracket.LIMIT + 3000);
+  assert.equal(m.winner, null, 'никто ещё не прошёл дальше');
+  const [x] = start(other);
+  x.command({t:'result', id:other.id, score:[2,0]}); flush();
+  host.lastTick = now; run(Bracket.LIMIT + 3000);
+  assert.equal(m.winner, -1);
+  assert.equal(x.state.tree.rounds[1][0].winner, x.state.me);
+});
+
 test('Прежний организатор срока до боя не ведёт, с ботом его тоже нет', () => {
   const b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
   m.ready = [true, false];

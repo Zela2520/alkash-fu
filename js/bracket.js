@@ -5,6 +5,8 @@ class Bracket {
   static sizes = [4, 8, 16, 32];
   static PATIENCE = 90000;
   static GRACE = 10000;
+  static LIMIT = 180000;
+  static RETURN = 30000;
   static autoScore() {
     const leftWins = Math.random() < .5, loser = Math.random() < .45 ? 1 : 0;
     return leftWins ? [2, loser] : [loser, 2];
@@ -76,7 +78,7 @@ class Bracket {
     for (let n = this.size / 2; n >= 1; n /= 2) {
       this.rounds.push(Array.from({ length:n }, (_, i) => ({
         id:id++, pair:n === this.size / 2 ? order.slice(i*2, i*2+2) : [null,null],
-        ready:[false,false], live:false, paused:[false,false], held:[0,0], since:0, winner:null
+        ready:[false,false], live:false, paused:[false,false], held:[0,0], since:0, spare:[3,3], left:Bracket.LIMIT, due:0, winner:null
       })));
     }
     this.advance();
@@ -121,9 +123,46 @@ class Bracket {
     m.since = now;
   }
   current(id) { return this.rounds.flat().find(m => m.winner === null && m.pair.includes(id) && !m.pair.includes(null)); }
+  // Счёт исчерпан — даём ещё несколько секунд на ответ, но не больше трёх раз за бой.
+  spare(m, side) {
+    const most = Bracket.PATIENCE - Bracket.GRACE;
+    if (m.held[side] > most && m.spare[side]-- > 0) m.held[side] = most;
+  }
+  // Часы организатора стояли: его сон никому в срок не засчитываем.
+  slept(ms) {
+    for (const m of this.rounds.flat()) {
+      if (m.since) m.since += ms;
+      if (m.due) m.due += ms;
+    }
+  }
+  halt(m, now) {
+    if (m.due) m.left = Math.max(Bracket.RETURN, m.due - now);
+    m.due = 0;
+  }
+  // Бой стоит из-за всех своих живых, а кто-то на связи уже прошёл дальше и ждёт пару:
+  // после срока закрываем такой бой сами.
+  // due — когда закроем, left — сколько осталось, если отсчёт остановлен.
+  expire(here, now = Date.now()) {
+    const waiting = this.rounds.flat().some(m => m.winner === null && m.pair.includes(null) && m.pair.some(id => here.includes(id)));
+    let changed = false;
+    for (const m of this.rounds.flat()) {
+      if (m.winner !== null || m.pair.includes(null)) continue;
+      const stuck = m.pair.every((id, side) => this.players[id].bot || (!this.players[id].away && Bracket.idle(m, side))) && waiting;
+      if (stuck === !!m.due && !(stuck && m.due <= now)) continue;
+      changed = true;
+      if (!stuck) this.halt(m, now);
+      else if (!m.due) m.due = now + m.left;
+      else {
+        m.live = false; m.due = 0;
+        m.winner = m.pair.find(id => this.players[id].bot) ?? -1;
+      }
+    }
+    if (changed) this.advance();
+    return changed;
+  }
   lost(id, now = Date.now()) {
     const m = this.current(id);
-    if (m) this.settle(m, now);
+    if (m) { this.settle(m, now); this.halt(m, now); }
     this.players[id].away = true;
   }
   // Без связи снять паузу нельзя: это время не считаем и оставляем запас на возвращение.
@@ -131,7 +170,7 @@ class Bracket {
     const m = this.current(id), side = m?.pair.indexOf(id);
     if (m) {
       this.settle(m, now);
-      m.held[side] = Math.min(m.held[side], Bracket.PATIENCE - Bracket.GRACE);
+      this.spare(m, side);
     }
     this.players[id].away = false;
   }
@@ -146,9 +185,10 @@ class Bracket {
       this.settle(m, now);
       m.ready[side] = msg.value;
       m.live = m.ready.every(Boolean);
-      if (m.live) m.held = [0,0];
+      if (m.live) Object.assign(m, { held:[0,0], left:Bracket.LIMIT, due:0 });
     } else if (msg.t === 'pause' && m.live && typeof msg.value === 'boolean') {
       this.settle(m, now);
+      if (msg.value && !m.paused[side]) this.spare(m, side);
       m.paused[side] = msg.value;
     } else if (msg.t === 'claim') {
       if (Bracket.claimIn(this.players, m, side, now) !== 0) return false;

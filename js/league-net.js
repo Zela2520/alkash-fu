@@ -191,6 +191,7 @@ class LeagueNet {
     if (this.closed) return;
     this.hooks.second?.();
     const woke = now - this.lastTick > 5000;
+    if (woke && this.owner) { this.tree.slept(now - this.lastTick); if (this.state && !this.deadline) this.publish(); }
     this.lastTick = now;
     const silent = (c, last, limit = 9500) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > limit;
     // После потери PeerJS восстанавливаем прежнюю регистрацию. Сетку не создаём заново.
@@ -235,6 +236,8 @@ class LeagueNet {
         else if (p.c && silent(p.c, p.last)) p.lost();
         else this.probe(p.c);
       }
+      const here = [...this.links.values()].filter(p => p === this.self || p.c).map(p => p.id);
+      if (this.tree.expire(here, now)) this.publish();
     } else if (!this.control) this.dial();
     else if (silent(this.control, this.last, opening) || (this.state && LinkQuality.unanswered(this.control, now - this.last))) this.disconnect();
     else {
