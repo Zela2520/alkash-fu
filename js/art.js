@@ -36,7 +36,7 @@ const CHARS = [
     id: 'mihalych', name: 'Михалыч', style: 'Железная тельняшка',
     perk: 'Арматура, ветка и кирпич бьют на 25% больнее',
     way: { name: 'Стоит стеной', tip: 'Сильные удары быстрее пробивают блок.', atk: .9, block: 1.6 },
-    hp: 96, spd: 1, dmg: 1.04, tol: 1, wpn: 1.25, thr: 1,
+    hp: 98, spd: 1.03, dmg: 1.06, tol: 1, wpn: 1.25, thr: 1,
     skin: '#d18f70', top: '#eef0ee', legs: '#5d6642', shoe: '#2d2526', hair: '#8d8b8b',
     w: 27, belly: 9, arm: 1.2, leg: 1.05, L: 84, torso: 'telnyashka', shoes: 'boots',
     lines: ['Никто кроме нас!', 'Равняйсь! Смирно!', 'Я служил, сынок!', 'Упал, отжался!']
@@ -81,7 +81,7 @@ const CHARS = [
     id: 'vovan', name: 'Вован Электрик', style: 'Двести двадцать',
     perk: 'Сильный удар без оружия бьёт током раз в 7 секунд',
     way: { name: 'Копит на сильный', tip: 'Сильный удар медленный: уворачивайся и отвечай.', heavy: 2.2 },
-    hp: 105, spd: 1.02, dmg: 1.05, tol: 1, wpn: 1, thr: 1, shock: true,
+    hp: 106, spd: 1.02, dmg: 1.05, tol: 1, wpn: 1, thr: 1, shock: true,
     skin: '#d99c7c', top: '#2f6a9a', legs: '#2f6a9a', shoe: '#3a2c2a', hair: '#33262a', hat: '#f08a24',
     w: 25, belly: 12, arm: 1.08, leg: 1, L: 81, torso: 'overall', shoes: 'boots',
     lines: ['Не влезай — убью!', 'Фаза, ноль и в глаз!', 'Ща заземлю!', 'Кто пробки выкрутил?!']
