@@ -29,7 +29,6 @@ const Rumble = {
     this.until[side] = now + ms + 40; this.power[side] = ms;
     if (this.canPhone() && !duo) navigator.vibrate(ms);
     if (!Pads.on) return;
-    const pads = Pads.list(), pad = !duo ? pads[0] : pads.length === 2 ? pads[side] : side ? pads[0] : null; // один геймпад вдвоём — у второго
-    pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => { });
+    Pads.of(side, duo)?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => { });
   }
 };

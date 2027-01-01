@@ -10,7 +10,7 @@ function load({ touch = false, pads = 0, vibrate = true, on = true } = {}) {
   const list = Array.from({ length: pads }, (_, i) => ({ vibrationActuator: { playEffect: (kind, o) => { log.push('pad' + i + ':' + o.duration); return Promise.resolve(); } } }));
   const navigator = vibrate ? { vibrate: ms => { log.push('phone:' + ms); return true; } } : {};
   const clock = { t: 0 };
-  const Rumble = vm.runInContext(code + ';Rumble', vm.createContext({ navigator, performance: { now: () => clock.t }, Touch: { on: touch }, Pads: { on: pads > 0, list: () => list } }));
+  const Rumble = vm.runInContext(code + ';Rumble', vm.createContext({ navigator, performance: { now: () => clock.t }, Touch: { on: touch }, Pads: { on: pads > 0, list: () => list, of: (side, duo) => !duo ? list[0] : list.length === 2 ? list[side] : side ? list[0] : undefined } }));
   Rumble.on = on;
   const f = () => ({ hp: 100, st: 'idle' });
   const G = { f: [f(), f()], local: 0, phase: 'fight', o: { mode: 'solo' } };

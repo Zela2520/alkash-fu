@@ -14,7 +14,7 @@ function game(extra = {}) {
   });
   return vm.runInContext(code + `
     Stage.granny = { say: '', t: 0 };
-    ({ G, store, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
+    ({ G, store, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot, safeFoe })
   `, context);
 }
 const DT = 1 / 60;
@@ -1485,4 +1485,63 @@ test('Гость ушёл, пока хозяин выбирает бойца: х
   assert.equal(host.elements['sel-t'].textContent, 'Соперник вышел. Выбери бойца');
   net.browser(hash);
   assert.equal(host.elements['sel-t'].textContent, 'Выбери бойца');
+});
+
+test('Дуэль идёт в одном месте у обоих, реванш переезжает, переподключение оставляет на месте', () => {
+  const net = duelNetwork(), { browser, flush } = net, host = browser(''), hash = new URL(host.elements['room-url'].value).hash;
+  let guest = browser(hash);
+  const here = () => { assert.equal(guest.G.o.place, host.G.o.place); return host.G.o.place; };
+  host.match.pick(0); guest.match.pick(1); flush();
+  const seen = [here()];
+  for (let i = 0; i < 6; i++) {
+    host.G.phase = 'over'; host.G.winner = host.G.f[0]; host.match.step(DT); flush();
+    assert.equal(here(), seen.at(-1), 'итог в том же месте');
+    host.match.again(); guest.match.again(); flush();
+    assert.notEqual(here(), seen.at(-1)); seen.push(here());
+  }
+  assert.equal(new Set(seen).size, 3);
+  net.channel.close(); net.timers.forEach(fn => fn()); flush();
+  assert.equal(here(), seen.at(-1));
+});
+
+test('Старая версия хозяина места не присылает: гость дерётся во дворе', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/match.js'), 'utf8');
+  const code = src.match(/place = (Stage\.PLACES\.includes\(m\.place\)[^;]+);/)?.[1];
+  assert.ok(code);
+  const at = place => vm.runInNewContext(code, { Stage: { PLACES: ['yard', 'station', 'market'] }, m: { place } });
+  assert.deepEqual([at(undefined), at('moon'), at('market')], ['yard', 'yard', 'market']);
+});
+
+test('Щука и зонт доходят до гостя на земле и в руках', () => {
+  const { G, NetFrame, FrameCodec } = game();
+  G.start({ mode: 'online', p1: 0, p2: 1, place: 'market' });
+  G.items = [{ type: 'fish', x: 40, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, rest: true }]; G.f[0].item = { type: 'umbrella', dur: 6 };
+  const frame = FrameCodec.decode(JSON.parse(JSON.stringify(FrameCodec.encode({ ...NetFrame.capture(G, []), seq: 1 }))));
+  G.items = []; G.f[0].item = null; NetFrame.apply(G, frame);
+  assert.equal(G.items[0].type, 'fish'); assert.equal(G.f[0].item.type, 'umbrella');
+});
+
+test('Удар в прыжке открывает для ответа при приземлении, когда бы его ни начали, прыжок без удара нет', () => {
+  const { G } = game(), idle = { l: false, r: false, u: false, d: false, L: false, H: false, D: false, B: false, E: false, Q: false };
+  const landing = (kickAt, hit) => {
+    G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight';
+    const [a, b] = G.f; a.read = b.read = () => idle; a.x = -400; b.x = 400;
+    a.set('jump'); a.vy = -900; a.y = -1;
+    for (let i = 0; i < 120; i++) {
+      if (i === kickAt) a.attack('airkick');
+      if (i === hit) { a.set('air'); }
+      G.step(DT); if (a.y >= 0) break;
+    }
+    return a;
+  };
+  for (const at of [1, 8, 20, 32]) { const a = landing(at); assert.equal(a.st, 'stun', 'кадр ' + at); assert.ok(a.stun >= .2 && a.stun <= .3); }
+  assert.equal(landing(-1).st, 'idle');
+  const a = landing(1, 10); assert.equal(a.land, 0, 'сбитый в воздухе платит один раз');
+});
+
+test('Бот не садится пить рядом с тем, кто оглушён лишь на миг', () => {
+  const { safeFoe } = game();
+  assert.equal(safeFoe({ st: 'stun', stun: .24, t: 0 }), false);
+  assert.equal(safeFoe({ st: 'stun', stun: 1.2, t: .2 }), true);
+  assert.equal(safeFoe({ st: 'down' }), true);
 });

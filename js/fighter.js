@@ -17,11 +17,11 @@ const MV = {
   // лёгкий на ходу — прямой удар ногой с шага
   front: { dur: .42, hit: [.12, .21], dmg: 7, reach: 128, y: -110, h: 80, kb: 330, stun: .34, vx: 170, foot: true, snd: 'whoosh', keys: [[.08, P({ hx: 2, lean: -.05, fFx: 26, fFy: -78, fBx: -10, aF: -.2, hFx: 36, hFy: -20, hBx: 20, hBy: -14 }), 'a'], [.14, P({ hx: 14, hy: -2, lean: -.34, hd: .25, fFx: 126, fFy: -98, fBx: -10, aF: -1.2, hFx: 24, hFy: 16, hBx: -30, hBy: 8 }), 'a'], [.23, P({ hx: 14, hy: -2, lean: -.34, hd: .25, fFx: 122, fFy: -94, fBx: -10, aF: -1.2, hFx: 24, hFy: 16, hBx: -30, hBy: 8 }), 'a'], [.42, POSE.guard]] },
   sweep: { dur: .46, hit: [.13, .23], dmg: 7, reach: 124, y: -26, h: 56, kb: 120, up: -330, knock: true, low: true, stun: .4, foot: true, snd: 'whoosh', keys: [[.08, P({ hy: 50, lean: .3, fFx: -14, fBx: -30, hFx: 20, hFy: 40, hBx: -20, hBy: 50 }), 'a'], [.15, P({ hx: -4, hy: 60, lean: -.5, hd: .4, fFx: 122, fFy: -4, fBx: -24, aF: -.5, hFx: 46, hFy: -6, hBx: -44, hBy: 66 }), 'a'], [.26, P({ hx: -4, hy: 60, lean: -.5, hd: .4, fFx: 118, fFy: -4, fBx: -24, aF: -.5, hFx: 46, hFy: -6, hBx: -44, hBy: 66 }), 'a'], [.46, POSE.crouch]] },
-  airkick: { dur: .42, hit: [.07, .28], dmg: 8, reach: 112, y: -90, h: 100, kb: 300, up: -160, stun: .34, foot: true, air: true, snd: 'whoosh', keys: [[.07, P({ lean: -.3, fFx: 104, fFy: -84, fBx: -4, fBy: -56, aF: -.7, aB: .9, hFx: 40, hFy: -34, hBx: -50, hBy: -20 }), 'a'], [.3, P({ lean: -.3, fFx: 104, fFy: -84, fBx: -4, fBy: -56, aF: -.7, aB: .9, hFx: 40, hFy: -34, hBx: -50, hBy: -20 }), 'a'], [.42, POSE.fall]] },
+  airkick: { dur: .42, hit: [.07, .28], dmg: 7, land: .24, reach: 112, y: -90, h: 100, kb: 300, up: -160, stun: .34, foot: true, air: true, snd: 'whoosh', keys: [[.07, P({ lean: -.3, fFx: 104, fFy: -84, fBx: -4, fBy: -56, aF: -.7, aB: .9, hFx: 40, hFy: -34, hBx: -50, hBy: -20 }), 'a'], [.3, P({ lean: -.3, fFx: 104, fFy: -84, fBx: -4, fBy: -56, aF: -.7, aB: .9, hFx: 40, hFy: -34, hBx: -50, hBy: -20 }), 'a'], [.42, POSE.fall]] },
   tornado: { dur: .78, hit: [.32, .46], dmg: 15, reach: 128, y: -150, h: 110, kb: 640, up: -430, knock: true, heavy: true, stun: .5, foot: true, hop: [.14, -430, 190], snd: 'bigwhoosh', cost: 16, keys: [[.14, P({ hy: 38, lean: .3, hFx: -30, hFy: 30, hBx: -44, hBy: 14 }), 'a'], [.26, P({ hy: -4, lean: -.1, spin: 3.6, fFx: 20, fFy: -66, fBx: -8, fBy: -20, hFx: 50, hFy: -40, hBx: -50, hBy: -40 }), 'a'], [.36, P({ hy: -4, lean: -.6, hd: .4, spin: TAU, fFx: 120, fFy: -136, fBx: -10, fBy: -44, aF: -.9, aB: .9, hFx: -26, hFy: 24, hBx: -56, hBy: -16 }), 'a'], [.52, P({ hy: -4, lean: -.6, hd: .4, spin: TAU, fFx: 116, fFy: -126, fBx: -10, fBy: -30, aF: -.9, aB: .6, hFx: -26, hFy: 24, hBx: -56, hBy: -16 }), 'a'], [.78, P({ spin: TAU })]] },
   palms: { dur: .68, hit: [.25, .37], dmg: 14, reach: 118, y: -152, h: 100, kb: 780, up: -260, knock: true, heavy: true, stun: .5, lunge: [.2, 640], fx: 'ring', snd: 'bigwhoosh', cost: 16, open: true, keys: [[.18, P({ hx: -18, hy: 22, lean: -.16, fFx: 30, fBx: -48, hFx: -20, hFy: 26, hBx: -12, hBy: 34 }), 'a'], [.26, P({ hx: 32, hy: 18, lean: .4, fFx: 86, fBx: -56, hFx: 88, hFy: -12, hBx: 84, hBy: 12, aB: .3 }), 'a'], [.44, P({ hx: 32, hy: 18, lean: .4, fFx: 86, fBx: -56, hFx: 86, hFy: -12, hBx: 82, hBy: 12, aB: .3 }), 'a'], [.68, POSE.guard]] },
   upper: { dur: .8, hit: [.17, .36], dmg: 14, reach: 108, y: -120, h: 300, kb: 170, up: -900, knock: true, heavy: true, stun: .5, hop: [.16, -640, 110], snd: 'bigwhoosh', cost: 16, keys: [[.13, P({ hy: 50, lean: .4, hFx: 10, hFy: 62, hBx: 20, hBy: 10 }), 'a'], [.22, P({ hx: 8, hy: -6, lean: -.12, hd: -.3, fFx: 26, fFy: -70, fBx: -12, fBy: -4, aB: .9, hFx: 40, hFy: -84, hBx: -16, hBy: 36 }), 'a'], [.5, P({ hx: 8, hy: -6, lean: -.12, hd: -.3, fFx: 26, fFy: -56, fBx: -14, fBy: -10, aB: .9, hFx: 36, hFy: -82, hBx: -16, hBy: 36 }), 'a'], [.8, POSE.guard]] },
-  dive: { dur: 1.2, hit: [.12, 1.1], dmg: 13, reach: 92, y: -50, h: 110, kb: 420, up: -300, knock: true, heavy: true, stun: .45, foot: true, air: true, dive: true, snd: 'bigwhoosh', cost: 14, keys: [[.11, P({ lean: .3, fFx: 24, fFy: -70, fBx: -6, fBy: -60, hFx: 50, hFy: -50, hBx: -50, hBy: -50 }), 'a'], [.17, P({ rot: -.25, lean: -.25, hd: .3, fFx: 66, fFy: -14, fBx: -4, fBy: -58, aF: .5, aB: 1, hFx: -20, hFy: -56, hBx: -58, hBy: -34 }), 'a'], [1.2, P({ rot: -.25, lean: -.25, hd: .3, fFx: 66, fFy: -14, fBx: -4, fBy: -58, aF: .5, aB: 1, hFx: -20, hFy: -56, hBx: -58, hBy: -34 }), 'a']] },
+  dive: { dur: 1.2, hit: [.12, 1.1], dmg: 13, reach: 92, y: -50, h: 110, kb: 420, up: -300, knock: true, heavy: true, stun: .45, foot: true, air: true, dive: true, land: .16, snd: 'bigwhoosh', cost: 14, keys: [[.11, P({ lean: .3, fFx: 24, fFy: -70, fBx: -6, fBy: -60, hFx: 50, hFy: -50, hBx: -50, hBy: -50 }), 'a'], [.17, P({ rot: -.25, lean: -.25, hd: .3, fFx: 66, fFy: -14, fBx: -4, fBy: -58, aF: .5, aB: 1, hFx: -20, hFy: -56, hBx: -58, hBy: -34 }), 'a'], [1.2, P({ rot: -.25, lean: -.25, hd: .3, fFx: 66, fFy: -14, fBx: -4, fBy: -58, aF: .5, aB: 1, hFx: -20, hFy: -56, hBx: -58, hBy: -34 }), 'a']] },
   breath: { dur: 1, hit: [9, 9], breath: .4, cost: 12, keys: [[.34, P({ hx: -14, hy: 6, lean: -.44, hd: -.4, hFx: 10, hFy: 48, hBx: 6, hBy: 54 }), 'b'], [.44, P({ hx: 14, hy: 12, lean: .42, hd: -.1, fFx: 60, hFx: -34, hFy: 34, hBx: -44, hBy: 24 }), 'a'], [.82, P({ hx: 14, hy: 12, lean: .42, hd: -.1, fFx: 60, hFx: -34, hFy: 34, hBx: -44, hBy: 24 }), 'a'], [1, POSE.guard]] },
   swing: { dur: .42, hit: [.13, .24], weapon: 1, y: -140, h: 130, kb: 230, stun: .34, vx: 90, snd: 'whoosh', keys: [[.09, P({ lean: -.2, hFx: -22, hFy: -46, hBx: 30, hBy: 0, w: -2.7 }), 'a'], [.17, P({ hx: 14, lean: .3, fFx: 56, hFx: 72, hFy: -6, hBx: -20, hBy: 24, w: -.05 }), 'a'], [.27, P({ hx: 14, lean: .34, fFx: 56, hFx: 62, hFy: 26, hBx: -20, hBy: 24, w: .6 }), 'a'], [.42, POSE.guard]] },
   smash: { dur: .74, hit: [.3, .42], weapon: 1.6, y: -130, h: 200, kb: 560, up: -340, knock: true, heavy: true, stun: .5, vx: 0, lunge: [.24, 420], snd: 'bigwhoosh', cost: 14, keys: [[.22, P({ hx: -14, hy: 6, lean: -.34, hd: -.1, fFx: 28, hFx: -14, hFy: -82, hBx: 6, hBy: -78, w: -2.5 }), 'a'], [.33, P({ hx: 24, hy: 22, lean: .52, fFx: 78, fBx: -50, hFx: 72, hFy: 26, hBx: 50, hBy: 34, w: .5 }), 'a'], [.5, P({ hx: 24, hy: 24, lean: .54, fFx: 78, fBx: -50, hFx: 68, hFy: 34, hBx: 48, hBy: 38, w: .7 }), 'a'], [.74, POSE.guard]] },
@@ -50,7 +50,7 @@ class Fighter {
   get grounded() { return this.y >= 0; }
   get free() { return this.st === 'idle' || this.st === 'crouch' || this.st === 'jump'; }
   get master() { return this.bac >= 1.6 && this.bac < 4; }
-  set(st, t = 0) { this.st = st; this.t = t; this.mv = null; this.did = false; const n = v => Math.atan2(Math.sin(v), Math.cos(v)); this.pose.rot = n(this.pose.rot); this.pose.spin = n(this.pose.spin); }
+  set(st, t = 0) { this.st = st; this.t = t; this.mv = null; this.did = false; if (!['attack', 'jump'].includes(st)) this.land = 0; const n = v => Math.atan2(Math.sin(v), Math.cos(v)); this.pose.rot = n(this.pose.rot); this.pose.spin = n(this.pose.spin); }
   speak(s, t = 1.7) { this.say = s; this.sayT = t; }
   buffed(b) { return this.buffs[b] > 0; }
   get risk() { return pissRisk(this.greed); } // шанс, что в следующей бутылке моча
@@ -61,7 +61,7 @@ class Fighter {
     const m = MV[name];
     if (m.cost && this.stam < m.cost * .5) { this.flashStam = .3; return false; }
     if (m.cost) this.useStam(m.cost);
-    this.set('attack'); this.mv = m; this.mvName = name; this.did = false; this.snd = false;
+    this.set('attack'); this.mv = m; this.mvName = name; this.land = m.land || 0; this.did = false; this.snd = false;
     this.k = m.weapon && this.item ? (ITEMS[this.item.type].slow || 1) : 1;
     if (m.vx) this.vx += this.dir * m.vx * 2.2;
     this.flags = {};
@@ -184,7 +184,7 @@ class Fighter {
     this.x += this.vx * dt; this.y += this.vy * dt;
     if (this.y >= 0) {
       if (this.vy > 0) this.vy0 = this.vy; this.y = 0;
-      if (this.vy > 0) { this.vy = 0; if (this.st === 'jump') { this.set('idle'); G.dust(this.x, 3); } if (this.st === 'attack' && this.mv.air) { if (this.mv.dive) { G.dust(this.x, 9); G.shake(6); Snd.play('thud'); this.set('stun'); this.stun = .16; } else this.set('idle'); } }
+      if (this.vy > 0) { this.vy = 0; if (this.st === 'jump' || this.st === 'attack' && this.mv.air) { const land = this.land; if (this.mv?.dive) { G.dust(this.x, 9); G.shake(6); Snd.play('thud'); } else G.dust(this.x, 3); this.set(land ? 'stun' : 'idle'); if (land) this.stun = land; } }
     }
     this.x = clamp(this.x, -ARENA, ARENA);
 
@@ -346,7 +346,7 @@ const DIFF = [
 const skill = level => { const a = DIFF[Math.floor(level)], b = DIFF[Math.ceil(level)], r = {}; for (const k in a) r[k] = typeof a[k] === 'number' ? lerp(a[k], b[k], level % 1) : a[k]; return r; };
 // Сложность соперника в турнире с ботами: строка — выбранный уровень, столбец — этап
 const CUP_LEVELS = [[0, .25, .5, .8], [.6, .9, 1.2, 1.5], [1.1, 1.4, 1.7, 2]];
-const safeFoe = foe => ['down', 'pass', 'stun', 'air', 'getup', 'drink'].includes(foe.st);
+const safeFoe = foe => ['down', 'pass', 'air', 'getup', 'drink'].includes(foe.st) || foe.st === 'stun' && foe.stun - foe.t > .3;
 const T0 = i => ITEMS[i.type].drink && !i.empty;
 // Повадка бойца (way в CHARS) меняет привычки бота: atk, block, dodge, think — множители к уровню,
 // остальное — во сколько раз чаще приём; wait — как часто держит дистанцию вместо того, чтобы лезть, counter — как часто бьёт в ответ после защиты.

@@ -17,7 +17,7 @@ const { G, bot, CHARS, who } = vm.runInContext(code + 'Stage.granny = { say: "",
 // что делает бот за несколько боёв против одного и того же соперника; plain — с выключенным характером
 function habits(id, plain) {
   const n = CHARS.findIndex(c => c.id === id), foe = n ? 0 : 1, r = { sweep: 0, air: 0, jab: 0, heavy: 0, toss: 0, hook: 0, block: 0, dodge: 0, all: 0, reply: 0, t: 0 };
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 24; i++) {
     seed = 4242 + i * 7919; G.time = 0; G.start({ mode: 'duo', p1: n, p2: foe });
     const [a, b] = G.f; b.ch = { ...b.ch, way: null }; if (plain) a.ch = { ...a.ch, way: null };
     a.read = bot(1); b.read = bot(1); let mv = null, st = '', guard = -9;
