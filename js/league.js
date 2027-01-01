@@ -464,5 +464,5 @@ function leagueUI({ show, screen, demo, begin, face, busy = () => false }) {
     const bout = matches().find(b => b.id === active.id);
     return net.connection(bout, active.side < 0);
   }
-  return { joinLink, escape, pause, step, connection, get active() { return !!net; }, get code() { return net?.code; } };
+  return { joinLink, escape, pause, step, connection, get active() { return !!net; }, get code() { return net?.code; }, get watching() { return !!net && observe.checked; } };
 }

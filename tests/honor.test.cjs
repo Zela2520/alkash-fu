@@ -107,12 +107,12 @@ test('Последние победы разными бойцами в двух 
   assert.equal(data.honor, saved, 'не перезаписываем одинаковый набор');
 });
 
-function round(mode, ticks, winner = 0) {
+function round(mode, ticks, winner = 0, extra = {}) {
   const data = {};
   const G = vm.runInNewContext(code + fs.readFileSync(path.join(__dirname, '../js/game.js'), 'utf8') + '\nG',
     { matchMedia: () => ({}), Snd: { play() {} } });
   tab(data, G);
-  G.start({ mode, p1: 0, p2: 1 });
+  G.start({ mode, p1: 0, p2: 1, ...extra });
   G.phase = 'fight';
   for (let i=0; i<ticks; i++) G.clock -= 1/60;
   G.end(G.f[winner] ?? null);
@@ -131,4 +131,5 @@ test('Ровно 20 секунд, ничья, победа бота и несо�
   assert.deepEqual(round('solo',900,1), {});
   assert.deepEqual(round('solo',900,null), {});
   for (const mode of ['demo','duo','online','train','tare']) assert.deepEqual(round(mode,900), {}, mode);
+  assert.deepEqual(round('solo',900,0,{warm:true}), {}, 'разминка в ожидании друга');
 });

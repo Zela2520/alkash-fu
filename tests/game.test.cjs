@@ -158,7 +158,7 @@ function duelNetwork() {
     });
     if (hash) match.joinLink(); else elements.create.onclick();
     flush();
-    return { G, Keys, match, elements, guarded, hide, scores, screen: () => screen, focus: () => focus };
+    return { G, Keys, match, elements, guarded, hide, scores, show, screen: () => screen, focus: () => focus };
   }
   return { browser, flush, timers, advance(ms) { now += ms; }, get channel() { return channel; }, get frame() { return previousFrame; } };
 }
@@ -196,6 +196,50 @@ test('Хозяин меняет бойца до подключения гост�
   host.match.back(); flush();
   assert.equal(guest.G.o.p1, 0);
   assert.equal(guest.match.fighting, true);
+});
+
+test('Пока друга нет, хозяин разминается с ботом, а вход друга возвращает в комнату с тем же бойцом', () => {
+  for (const moment of ['бой', 'пауза', 'итог', 'справка']) {
+    const { browser, flush } = duelNetwork();
+    const host = browser(''), link = host.elements['room-url'].value;
+    assert.equal(host.elements['warm-up'].hidden, true, 'сначала боец');
+    host.match.pick(3);
+    assert.equal(host.elements['warm-up'].hidden, false);
+    host.elements['warm-up'].onclick();
+    assert.equal(host.match.warm, true);
+    assert.equal(host.match.active, false, 'пауза и Esc работают как в обычном бою');
+    assert.deepEqual([host.G.o.mode, host.G.o.p1, host.G.o.warm, host.screen()], ['solo', 3, true, null]);
+    assert.notEqual(host.G.o.p2, 3);
+    assert.equal(host.guarded(), false);
+    if (moment === 'пауза') { host.G.paused = true; host.show('pause'); }
+    if (moment === 'справка') { host.G.paused = true; host.show('help'); }
+    if (moment === 'итог') { host.G.phase = 'over'; host.show('over'); }
+    const guest = browser(new URL(link).hash); flush();
+    assert.deepEqual([host.match.warm, host.match.active, host.screen(), host.G.o.mode, host.G.paused], [false, true, 'room', 'demo', false], moment);
+    assert.match(host.elements['room-msg'].textContent, /^Друг пришёл!/);
+    assert.equal(host.elements['warm-up'].hidden, true);
+    host.elements.leave.onclick(); host.match.escape();
+    assert.equal(host.match.active, true, 'зажатая в бою клавиша не закрывает комнату');
+    guest.match.pick(1); flush();
+    assert.deepEqual([host.match.fighting, guest.match.fighting, guest.G.o.p1, guest.G.o.p2], [true, true, 3, 1]);
+  }
+});
+
+test('Разминку можно закончить самому: комната и выбор на месте, из неё доступна смена бойца', () => {
+  const { browser, flush } = duelNetwork();
+  const host = browser(''), link = host.elements['room-url'].value;
+  host.match.pick(3);
+  host.elements['warm-up'].onclick(); host.match.cool();
+  assert.deepEqual([host.match.warm, host.screen(), host.elements.invite.hidden, host.elements['warm-up'].hidden], [false, 'room', false, false]);
+  host.elements['warm-up'].onclick(); host.match.repick();
+  assert.deepEqual([host.match.warm, host.screen()], [false, 'select']);
+  host.match.pick(5);
+  host.elements['warm-up'].onclick();
+  assert.equal(host.G.o.p1, 5);
+  const guest = browser(new URL(link).hash); guest.match.pick(1); flush();
+  assert.equal(guest.G.o.p1, 5);
+  guest.match.leave(); flush();
+  assert.equal(host.elements['warm-up'].hidden, false, 'друг ушёл, снова можно размяться');
 });
 
 test('Перезагрузка дуэли требует подтверждения у обоих только во время боя', () => {
