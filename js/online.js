@@ -331,9 +331,9 @@ class PeerRoom {
         return;
       }
       this.suspended = false;
-      if ((slept && this.deadline) || (!this.deadline && (this.peer?.destroyed || this.peer?.disconnected))) {
-        this.deadline = now + 20000;
-      }
+      const dropped = !this.deadline && (this.peer?.destroyed || this.peer?.disconnected);
+      if (dropped || (slept && this.deadline)) this.deadline = now + 20000;
+      if (dropped) this.hooks.wait('Восстанавливаем связь с сервером…');
     }
     const opening = this.ever ? 8500 : PeerStart.openingLimit(this, this.channel, 8500);
     if (this.deadline && now > this.deadline) {

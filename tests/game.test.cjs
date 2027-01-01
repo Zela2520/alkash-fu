@@ -297,6 +297,19 @@ test('Регистрация оборвалась на выборе бойца: 
   assert.deepEqual([host.screen(), host.elements['sel-t'].textContent], ['select', 'Выбери бойца'], 'связь вернулась раньше выбора');
 });
 
+test('Друг ушёл, пока у хозяина нет связи с сервером: комната не показывает мёртвую ссылку', () => {
+  const net = duelNetwork(), { browser, flush } = net;
+  const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+  host.match.pick(3); guest.match.pick(1); flush();
+  net.hostPeer.disconnected = true; net.hostPeer.emit('disconnected');
+  assert.equal(host.match.fighting, true, 'бой идёт по живому каналу');
+  guest.match.leave(); flush();
+  net.advance(500); net.timers[0]();
+  assert.deepEqual([host.elements['room-title'].textContent, host.elements.invite.hidden], ['Восстанавливаем связь', true]);
+  net.hostPeer.disconnected = false; net.hostPeer.emit('open'); flush();
+  assert.deepEqual([host.elements.invite.hidden, host.elements['warm-up'].hidden], [false, false]);
+});
+
 test('Перезагрузка дуэли требует подтверждения у обоих только во время боя', () => {
   const net = duelNetwork(), { browser, flush } = net;
   const host = browser('');
