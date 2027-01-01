@@ -164,6 +164,8 @@ test('Кнопка, которой закрыли меню, не бьёт в б�
     pads[0] = pad(0, [button], [1, 0]); Pads.poll(); Pads.onPress = () => { };
     Pads.poll();
     assert.equal(held(me()), 'r', 'стик ведёт сразу, кнопка меню молчит');
+    pads[0] = pad(0, [button, 12]); Pads.poll();
+    assert.equal(held(me()), 'u', 'крестовина вверх прыгает, хотя кнопка меню ещё зажата');
     pads[0] = pad(0); Pads.poll(); me();
     pads[0] = pad(0, [button]); Pads.poll();
     assert.equal(held(me()), key, 'после отпускания кнопка снова работает');

@@ -38,14 +38,14 @@ const Pads = {
   },
   regroup() { for (const s of this.seen.values()) s.slot = 'S'; },
   // Кнопка, которой закрыли меню, не должна сразу стать прыжком или уворотом.
-  settle() { for (const s of this.seen.values()) s.quiet = { u: s.held.ok, D: s.held.back }; },
+  settle() { for (const s of this.seen.values()) s.quiet = [...this.MENU.ok, ...this.MENU.back]; },
   newFight() { for (const s of this.seen.values()) s.played = false; },
   poll() {
     const pads = this.list(), want = new Set(), now = new Map(); let used = false;
     pads.forEach((p, i) => {
       const [x, y] = p.axes, down = b => b.some(n => p.buttons[n]?.pressed), stick = { l: x < -.45, r: x > .45, d: y > .6 }, menu = { left: x < -.6, right: x > .6, up: y < -.6, down: y > .6 };
-      const was = this.seen.get(p.index), slot = this.slot(p, i, pads), before = was?.held || {}, quiet = {}, held = {}; let played = !!was?.played;
-      for (const k of KEYS) if (stick[k] || down(this.BUTTONS[k])) { if (was?.quiet?.[k]) { quiet[k] = true; continue; } want.add('P' + slot + k); used = played = true; }
+      const was = this.seen.get(p.index), slot = this.slot(p, i, pads), before = was?.held || {}, quiet = (was?.quiet || []).filter(n => p.buttons[n]?.pressed), held = {}; let played = !!was?.played;
+      for (const k of KEYS) if (stick[k] || down(this.BUTTONS[k].filter(n => !quiet.includes(n)))) { want.add('P' + slot + k); used = played = true; }
       for (const k in this.MENU) held[k] = !!menu[k] || down(this.MENU[k]);
       now.set(p.index, {slot, held, played, quiet}); for (const k in held) if (held[k] && !before[k]) { used = true; this.fresh = this.fresh || []; this.fresh.push(k); }
     });
