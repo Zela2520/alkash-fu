@@ -94,7 +94,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
       theirs === 0 ? 'Соперник уже может забрать победу.' : theirs ? after(theirs) + ' соперник сможет забрать победу.' :
       closing === null ? rest : after(closing) + (state.tree.players[bout.pair[1 - side]].bot ? ' победа достанется боту.' : ' обоим засчитают поражение.');
     // Отсчёт вслух не читаем, только предупреждение и конец.
-    wait.setAttribute('aria-live', mine === 0 || theirs === 0 || Math.ceil(closing / 1000) === 30 ? 'polite' : 'off');
+    wait.setAttribute('aria-live', mine === 0 || theirs === 0 || Math.ceil(closing / 1000) === 30 || (rest && text === rest) ? 'polite' : 'off');
     if (wait.textContent !== text) wait.textContent = text;
     if (!button) return;
     if (mine !== 0 && button.hidden === false) {
