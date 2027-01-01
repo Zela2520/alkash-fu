@@ -1,6 +1,6 @@
 // «Стрелка района». Один экземпляр игры на вкладку — бой, просмотр или сетка.
 'use strict';
-function leagueUI({ show, screen, demo, begin, face }) {
+function leagueUI({ show, screen, demo, begin, face, busy = () => false }) {
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -176,7 +176,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   };
   function joinLink() {
     const raw = location.hash;
-    if (!/^#(cup|watch)=/.test(raw) || net || !INVITE_SCREENS.includes(screen()) || (screen() === 'room' && $('room-start').hidden)) return;
+    if (!/^#(cup|watch)=/.test(raw) || net || busy() || !INVITE_SCREENS.includes(screen()) || (screen() === 'room' && $('room-start').hidden)) return;
     name.value = store.get('nickname','');
     showInvite(raw, PeerRoom.code(raw, 'cup') || raw);
     if (observe.checked) connect();

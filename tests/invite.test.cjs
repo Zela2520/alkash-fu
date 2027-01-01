@@ -31,3 +31,14 @@ test('Ссылка, пришедшая посреди боя, срабатыва
   run(); assert.equal(calls.length, 2);
   app.online.active = true; on.hashchange(); app.online.active = false; run(); assert.equal(calls.length, 2, 'уже вошли по этой ссылке');
 });
+
+test('Ссылка на турнир не уводит из живой комнаты, выбирающей бойца', () => {
+  const body = read('league.js').match(/  function joinLink\(\) \{[\s\S]*?\n  \}/)[0], list = read('match.js').match(/const INVITE_SCREENS = .*;/)[0];
+  const open = inRoom => {
+    const shown = [];
+    const app = { location: { hash: '#cup=ABCDEFGHJK' }, net: null, screen: () => 'select', busy: () => inRoom, name: {}, observe: {}, store: { get: () => '' }, $: () => ({ hidden: false }), PeerRoom: { code: () => 'ABCDEFGHJK' }, showInvite: (raw, id) => shown.push(id), connect() {} };
+    vm.runInNewContext(list + body + 'joinLink()', app);
+    return shown.length;
+  };
+  assert.equal(open(true), 0); assert.equal(open(false), 1);
+});

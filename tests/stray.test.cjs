@@ -34,6 +34,6 @@ test('Защита включается на экранах после боя, �
   assert.ok(rule);
   const after = vm.runInNewContext(`(${rule})`);
   for (const id of ['over', 'cup', 'champ', 'night', 'trained', 'league']) assert.equal(after(null, id), true, id);
-  for (const id of ['pause', 'help', 'league-hold', null]) assert.equal(after(null, id), false, String(id));
+  for (const id of ['pause', 'help', 'league-hold', 'spectate', null]) assert.equal(after(null, id), false, String(id));
   assert.equal(after('menu', 'cup'), false);
 });

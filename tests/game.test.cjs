@@ -14,7 +14,7 @@ function game(extra = {}) {
   });
   return vm.runInContext(code + `
     Stage.granny = { say: '', t: 0 };
-    ({ G, store, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot })
+    ({ G, store, Keys, FrameCodec, NetView, NetFrame, frameChannel, PeerRoom, onlineMatch, LinkQuality, openLink, sendSnapshot, safeFoe })
   `, context);
 }
 const DT = 1 / 60;
@@ -1521,11 +1521,27 @@ test('Щука и зонт доходят до гостя на земле и в 
   assert.equal(G.items[0].type, 'fish'); assert.equal(G.f[0].item.type, 'umbrella');
 });
 
-test('Удар в прыжке: приземление открывает для ответа, урон ниже серии', () => {
-  const { G } = game();
-  G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight';
-  const [a, b] = G.f, idle = { l: false, r: false, u: false, d: false, L: false, H: false, D: false, B: false, E: false, Q: false };
-  a.read = () => idle; b.read = () => idle; a.x = -400; b.x = 400; a.y = -30; a.vy = 300; a.attack('airkick');
-  for (let i = 0; i < 20 && a.y < 0; i++) G.step(DT);
-  assert.equal(a.st, 'stun'); assert.ok(a.stun >= .2 && a.stun <= .3);
+test('Удар в прыжке открывает для ответа при приземлении, когда бы его ни начали, прыжок без удара нет', () => {
+  const { G } = game(), idle = { l: false, r: false, u: false, d: false, L: false, H: false, D: false, B: false, E: false, Q: false };
+  const landing = (kickAt, hit) => {
+    G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight';
+    const [a, b] = G.f; a.read = b.read = () => idle; a.x = -400; b.x = 400;
+    a.set('jump'); a.vy = -900; a.y = -1;
+    for (let i = 0; i < 120; i++) {
+      if (i === kickAt) a.attack('airkick');
+      if (i === hit) { a.set('air'); }
+      G.step(DT); if (a.y >= 0) break;
+    }
+    return a;
+  };
+  for (const at of [1, 8, 20, 32]) { const a = landing(at); assert.equal(a.st, 'stun', 'кадр ' + at); assert.ok(a.stun >= .2 && a.stun <= .3); }
+  assert.equal(landing(-1).st, 'idle');
+  const a = landing(1, 10); assert.equal(a.land, 0, 'сбитый в воздухе платит один раз');
+});
+
+test('Бот не садится пить рядом с тем, кто оглушён лишь на миг', () => {
+  const { safeFoe } = game();
+  assert.equal(safeFoe({ st: 'stun', stun: .24, t: 0 }), false);
+  assert.equal(safeFoe({ st: 'stun', stun: 1.2, t: .2 }), true);
+  assert.equal(safeFoe({ st: 'down' }), true);
 });

@@ -12,7 +12,7 @@
   const fresh = () => !['streak', 'cup', 'night', 'nightBest', 'titles'].some(k => store.get(k, null));
   let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : store.get('streak', null)?.level ?? 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
   if (!Number.isInteger(diff) || diff < 0 || diff >= CUP_LEVELS.length) diff = 1;
-  const afterFight = (from, id) => !from && !!id && !['pause', 'help', 'league-hold'].includes(id);
+  const afterFight = (from, id) => !from && !!id && !['pause', 'help', 'league-hold', 'spectate'].includes(id);
   const show = id => { const from = cur; if (afterFight(from, id)) Stray.hold(); if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') { greet(); atMenu(); } $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   // --- приглашение посреди боя ---
   let invited = false;
@@ -255,7 +255,7 @@
   $('b-newcup').onclick = $('b-cagain').onclick = go(() => openSelect('cup')); $('b-cupmenu').onclick = $('b-cmenu').onclick = go(() => show('menu')); $('b-net').onclick = go(cupGo);
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
-  const league = leagueUI({ show, screen: () => cur, demo, begin, face });
+  const league = leagueUI({ show, screen: () => cur, demo, begin, face, busy: () => online.active });
   const honor = honorUI({ show });
   $('b-honor').onclick = go(honor.open); $('honor-back').onclick = go(() => show('menu'));
   const night = nightUI({ advice, show, begin, demo, face, select: openSelect, onResult: honor.fight });
