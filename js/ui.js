@@ -13,10 +13,11 @@
   let mode = 'solo', picks = [], diff = store.get('diff', fresh() ? 0 : store.get('streak', null)?.level ?? 1), last = null, helpFrom = 'menu', cur = 'menu', left = {};
   if (!Number.isInteger(diff) || diff < 0 || diff >= CUP_LEVELS.length) diff = 1;
   const afterFight = (from, id) => !from && !!id && !['pause', 'help', 'league-hold', 'spectate'].includes(id);
-  const show = id => { const from = cur; if (afterFight(from, id)) Stray.hold(); if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') { greet(); atMenu(); } $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
+  const show = id => { const from = cur; if (afterFight(from, id)) Stray.hold(); if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') { greet(); atMenu(); } $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); if (!id) Pads.settle(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   // --- приглашение посреди боя ---
   let invited = '';
-  addEventListener('hashchange', () => { invited = online.active || league.active || !INVITE_SCREENS.includes(cur) ? location.hash : ''; });
+  const ownLink = hash => PeerRoom.code(hash) === (online.code || null) || PeerRoom.code(hash, 'cup') === (league.code || null);
+  addEventListener('hashchange', () => { invited = (online.active || league.active || !INVITE_SCREENS.includes(cur)) && !ownLink(location.hash) ? location.hash : ''; });
   function atMenu() {
     if (!invited) return;
     const hash = invited; invited = '';
