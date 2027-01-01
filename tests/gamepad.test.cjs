@@ -154,3 +154,18 @@ test('Второй геймпад, подключённый посреди бо�
     assert.deepEqual([held(a()), held(b())], ['', 'L'], 'вернулся на своё место');
   }
 });
+
+test('Кнопка, которой закрыли меню, не бьёт в бою, пока её не отпустят', () => {
+  const { Pads, Keys, SOLO, human, pads, pad } = load();
+  const me = human(SOLO);
+  for (const [button, key] of [[0, 'u'], [1, 'D']]) {
+    pads[0] = pad(0); Pads.poll();
+    Pads.onPress = () => { Keys.clear(); Pads.settle(); };
+    pads[0] = pad(0, [button], [1, 0]); Pads.poll(); Pads.onPress = () => { };
+    Pads.poll();
+    assert.equal(held(me()), 'r', 'стик ведёт сразу, кнопка меню молчит');
+    pads[0] = pad(0); Pads.poll(); me();
+    pads[0] = pad(0, [button]); Pads.poll();
+    assert.equal(held(me()), key, 'после отпускания кнопка снова работает');
+  }
+});

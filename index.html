@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-build="0032d8680ab8">
+<html lang="ru" data-build="87c2df8fb9b1">
 <head>
 <meta charset="utf-8">
 <title>Алкаш-фу</title>
@@ -120,6 +120,15 @@ kbd{font:400 15px "Russo One",sans-serif;background:var(--cream);color:var(--ink
 .duel.me{border-color:var(--beer)}
 .duel p{margin:0;display:flex;align-items:center;gap:8px;height:clamp(24px,3.7vh,32px);font-size:14px;padding-right:9px;overflow:hidden}
 .duel p+p{border-top:1px solid #5c2f58}
+body:not(.touch) :is(#help,#cup){scroll-padding-bottom:84px;padding-bottom:0}
+body:not(.touch) :is(#help,#cup) .row{position:sticky;bottom:0;z-index:1;margin-top:10px;padding-block:8px 14px;background:#2a162c;box-shadow:0 -8px 10px #2a162c}
+@media(max-height:720px){
+  body:not(.touch) #cup{padding-top:10px}
+  body:not(.touch) #cup h2{font-size:clamp(22px,5vh,36px);margin-bottom:6px}
+  body:not(.touch) #cup .habit{font-size:15px;margin-bottom:6px}
+  body:not(.touch) #cup .row{margin-top:4px}
+  body:not(.touch) .duel p{height:clamp(17px,calc((100vh - 264px)/16),28px)}
+}
 .duel img{width:36px;height:32px;flex:none;object-fit:cover;background:#8a4562}
 .duel span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .duel .you span{color:var(--beer);font-weight:600}
@@ -249,7 +258,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 }
 </style>
 <link rel="stylesheet" href="js/room.css?v=8781e3283f4a">
-<link rel="stylesheet" href="js/league.css?v=6f2398868db0">
+<link rel="stylesheet" href="js/league.css?v=10b06ad0dacb">
 <link rel="stylesheet" href="js/training.css?v=cb6e85950e8b">
 <link rel="stylesheet" href="js/night.css?v=ba9a0ff95caf">
 <link rel="stylesheet" href="js/honor.css?v=37be88918cc5">
@@ -432,7 +441,7 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script charset="utf-8" src="js/fighter.js?v=83d00dab2375"></script>
 <script charset="utf-8" src="js/stray.js?v=0db0cf9a27e6"></script>
 <script charset="utf-8" src="js/touch.js?v=c950c0312447"></script>
-<script charset="utf-8" src="js/gamepad.js?v=c264face2a1e"></script>
+<script charset="utf-8" src="js/gamepad.js?v=4278a8a18225"></script>
 <script charset="utf-8" src="js/rumble.js?v=923aa6cafb02"></script>
 <script charset="utf-8" src="js/game.js?v=971653115116"></script>
 <script charset="utf-8" src="js/replay.js?v=7c243806213b"></script>
@@ -462,6 +471,6 @@ kbd svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 <script src="js/bracket.js?v=04e9ed58a942"></script>
 <script src="js/league-net.js?v=d6a962648b3c"></script>
 <script src="js/league.js?v=315527fb80bb"></script>
-<script charset="utf-8" src="js/ui.js?v=204faef188fe"></script>
+<script charset="utf-8" src="js/ui.js?v=f0125b4ca799"></script>
 </body>
 </html>
