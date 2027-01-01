@@ -1,16 +1,17 @@
 // Бой закончился сам, а палец ещё бьёт: такие касания не выбирают кнопку экрана итога.
 'use strict';
 const Stray = {
-  calmAt: 0, spent: false,
+  calmAt: 0, early: false, fighting: false,
   hold(now = Date.now()) { this.calmAt = now + 700; },
-  press(now = Date.now(), fighting = false) {
-    const early = now < this.calmAt;
-    this.spent = fighting || early;
-    if (early) this.calmAt = Math.max(this.calmAt, now + 500);
+  press(fighting, touch, now = Date.now()) {
+    this.fighting = fighting;
+    this.early = touch && now < this.calmAt;
+    if (this.early) this.calmAt = Math.max(this.calmAt, now + 500);
   },
-  blocks(now = Date.now()) {
-    const spent = this.spent;
-    this.spent = false;
-    return spent || now < this.calmAt;
+  // Нажали в бою, а отпустили уже на экране меню, или палец ещё не остановился.
+  blocks(onScreen) {
+    const stray = this.early || (this.fighting && onScreen);
+    this.early = this.fighting = false;
+    return stray;
   }
 };

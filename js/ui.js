@@ -318,8 +318,8 @@
   document.addEventListener('visibilitychange', () => Snd.hide(document.hidden));
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
-  addEventListener('pointerdown', () => Stray.press(Date.now(), !cur && G.phase === 'replay'), true);
-  addEventListener('click', e => { if (e.detail && Stray.blocks()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('pointerdown', e => Stray.press(!cur, e.pointerType === 'touch'), true);
+  addEventListener('click', e => { if (e.detail && Stray.blocks(!!cur)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   // --- геймпад: в меню ходит как клавиатура ---
   const skip = e => { if (G.phase !== 'replay' || cur || e?.metaKey || e?.ctrlKey || e?.altKey || /^F\d/.test(e?.code)) return false; e?.preventDefault(); e?.stopImmediatePropagation(); Touch.reset(); Keys.clear(); if (G.pt > .4) G.skipReplay(); return true; }; // первые мгновения игрок ещё добивает

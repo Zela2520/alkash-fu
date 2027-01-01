@@ -9,23 +9,24 @@ const load = () => vm.runInNewContext(read('stray.js') + ';Stray');
 
 test('Касание, пропустившее повтор, не нажимает кнопку итога, следующее осознанное нажимает', () => {
   const s = load();
-  s.press(0, true); s.hold(0);
-  assert.equal(s.blocks(900), true, 'палец отпущен поздно, но опущен ещё в бою');
-  s.press(1500); assert.equal(s.blocks(1550), false);
+  s.press(true, true, 0); s.hold(0);
+  assert.equal(s.blocks(true), true, 'опущен в бою, отпущен на экране итога');
+  s.press(false, true, 1500); assert.equal(s.blocks(true), false);
 });
 
 test('Пока игрок добивает кнопку удара, итог не закрывается, сколько бы он ни бил, а после паузы отвечает', () => {
   const s = load();
   s.hold(0);
-  for (let t = 200; t <= 8300; t += 300) { s.press(t); assert.equal(s.blocks(t + 50), true, t); }
-  s.press(8900); assert.equal(s.blocks(8950), false);
+  for (let t = 200; t <= 8300; t += 300) { s.press(false, true, t); assert.equal(s.blocks(true), true, t); }
+  s.press(false, true, 8900); assert.equal(s.blocks(true), false);
 });
 
-test('Вне итога нажатия не задерживаются, нажатие без касания теряется не больше одного раза', () => {
+test('Мышь на экране итога отвечает сразу, кнопки самого боя тоже', () => {
   const s = load();
-  s.press(10); assert.equal(s.blocks(20), false);
-  s.press(30, true); s.hold(30);
-  assert.equal(s.blocks(5000), true); assert.equal(s.blocks(5001), false);
+  s.hold(0); s.press(false, false, 50); assert.equal(s.blocks(true), false, 'мышью не бьют');
+  s.press(true, true, 5000); assert.equal(s.blocks(false), false, 'пауза и диагностика связи нажимаются в бою');
+  s.press(true, false, 9000); assert.equal(s.blocks(true), true, 'щелчок, пропустивший повтор');
+  assert.equal(s.blocks(true), false, 'нажатие программы чтения без касания не теряется');
 });
 
 test('Защита включается на экранах после боя, а своя пауза, справка и меню отвечают сразу', () => {
