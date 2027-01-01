@@ -26,6 +26,8 @@ class Bracket {
   static title(count) {
     return ({ 16: '1/16 финала', 8: '1/8 финала', 4: 'Четвертьфинал', 2: 'Полуфинал', 1: 'Финал' })[count];
   }
+  // Финал всегда во дворе, остальные этапы переезжают.
+  static place(count) { return ['yard','station','market'][Math.log2(count) % 3]; }
   constructor(size) {
     if (!Bracket.sizes.includes(size)) throw Error('size');
     this.size = size;

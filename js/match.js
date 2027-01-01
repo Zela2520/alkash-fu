@@ -10,6 +10,9 @@ function confirmOnlineAction(question, label, action) {
   dialog.showModal();
 }
 
+// Отсюда можно сразу уйти по ссылке друга. Бой и чужая комната сначала заканчиваются.
+const INVITE_SCREENS = ['menu','room','league-setup','select','settings','honor','first','trained','cup','champ'];
+
 function onlineMatch({ show, screen, demo, select, begin, results }) {
   const $ = id => document.getElementById(id);
   const dialog = $('lg-dialog');
@@ -18,6 +21,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   let room, side, stage, choices, votes, holds, score, lastMask, heldMask, frames, sounds;
   let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false;
   const inputs = [];
+  let place = Stage.PLACES[Math.random() * Stage.PLACES.length | 0];
   const resetInput = () => {
     G.netView?.reset();
     Keys.clear(); Touch.reset(); inputs.length = 0; heldMask = 0; lastMask = -1;
@@ -204,11 +208,16 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     page('Оба на месте', so + (picked ? 'Ждём выбора соперника. Бой начнётся автоматически.' : 'Выберите бойцов. На каждом устройстве своё управление.'),
       'lobby', picked ? 'Сменить бойца' : 'Выбрать бойца', choose);
   }
+  // Каждый новый бой в другом месте. Выбирает хозяин, гость получает место вместе с этапом.
+  function newFight() {
+    place = Stage.PLACES[(Stage.PLACES.indexOf(place) + 1) % Stage.PLACES.length];
+    setStage('fight'); start();
+  }
   function start() {
     resetInput(); frames = 0; sounds = [];
     $('b-again').disabled = false;
     $('b-again').textContent = 'Реванш';
-    begin({ mode:'online', p1:choices[0], p2:choices[1], local:side, remote });
+    begin({ mode:'online', place, p1:choices[0], p2:choices[1], local:side, remote });
   }
   // Свернувший игру не может защищаться: бой ждёт, пока он сам не продолжит.
   function holdHidden() {
@@ -236,7 +245,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   }
   // Менять этап матча может только хозяин. При переподключении повторяем его целиком.
   function publish(keepSelection = false) {
-    room.send({ t:'sync', stage, choices, votes, holds, score, after:sent });
+    room.send({ t:'sync', stage, place, choices, votes, holds, score, after:sent });
     if (stage === 'lobby') {
       if (!keepSelection || screen() !== 'select') lobby();
     }
@@ -251,7 +260,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (!room.host) { room.send(m); return; }
     if (m.t === 'pick' && stage === 'lobby' && (m.id === null || valid(m.id))) {
       choices[from] = m.id;
-      if (choices.every(valid)) { setStage('fight'); start(); }
+      if (choices.every(valid)) newFight();
       publish(from !== side || m.id === null);
     } else if (m.t === 'pause' && stage === 'fight') {
       holds[from] = !!m.value;
@@ -261,7 +270,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     } else if (m.t === 'again' && stage === 'over') {
       votes[from] = true;
       if (votes.every(Boolean)) {
-        votes = [false,false]; setStage('fight'); start(); publish();
+        votes = [false,false]; newFight(); publish();
       } else {
         syncVotes(); room.send({ t:'votes', votes });
       }
@@ -290,7 +299,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
           !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
       if (Number.isSafeInteger(m.after)) received = Math.max(received, m.after);
       setStage(m.stage); choices = m.choices; votes = m.votes; holds = m.holds;
-      // Старая версия счёт не присылает.
+      // Старая версия место и счёт не присылает.
+      place = Stage.PLACES.includes(m.place) ? m.place : 'yard';
       score = Array.isArray(m.score) && m.score.length === 2 && m.score.every(n => Number.isSafeInteger(n) && n >= 0) ? m.score : [0,0];
       // Хозяин мог не получить последний выбор (или его отмену) до обрыва.
       // Сверяемся только с первым состоянием прежнего лобби после возврата.
@@ -329,7 +339,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); holdHidden(); } });
   const joinLink = () => {
-    if (!location.hash.startsWith('#room=') || room || !['menu','room','league-setup'].includes(screen())) return;
+    if (!location.hash.startsWith('#room=') || room || !INVITE_SCREENS.includes(screen())) return;
     const code = PeerRoom.code(location.hash);
     if (code) open(code); else home('Ссылка повреждена. Попроси новое приглашение.');
   };
