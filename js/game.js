@@ -171,7 +171,7 @@ const G = {
     if (lose) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 90, vy: -330, rot: 0, vr: 9 }); d.item = null; }
     if (d.st === 'pass') { d.bac = 2.6; }
     if (shock) { // Вован: 220 вольт
-      a.zap = 7; d.set('stun'); d.stun = .8; d.shockT = .8; d.vx = 0; d.dir = -dir; Snd.play('zap'); this.pop(d.x, d.y - 290, '220!', '#ffe04a', 46);
+      a.zap = 7; d.set('stun'); d.stun = .5; d.shockT = .5; d.vx = 0; d.dir = -dir; Snd.play('zap'); this.pop(d.x, d.y - 290, '220!', '#ffe04a', 46);
       if (d.item) { this.items.push({ ...d.item, x: d.x, y: d.y - 130, vx: dir * 120, vy: -330, rot: 0, vr: 9 }); d.item = null; } return;
     }
     if (m.knock || !d.grounded || a.combo >= 8 || d.hp <= 0) {
