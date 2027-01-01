@@ -64,60 +64,206 @@ test('Сетка отклоняет посторонние команды и н�
   assert.ok(b.action(a, win));
 });
 
-test('Победу забирают, только если соперник держит паузу дольше срока', () => {
-  const T = Bracket.PATIENCE, b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+const bout = (now = 1) => {
+  const b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
   const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
-  act(a,'ready',0,true); act(c,'ready',0,true);
+  act(a,'ready',now,true); act(c,'ready',now,true);
+  return { b, m, a, c, act };
+};
+
+test('Победу забирают, только если соперник держит паузу дольше срока', () => {
+  const T = Bracket.PATIENCE, { b, m, a, c, act } = bout();
   assert.equal(act(a,'claim',T*2), false, 'бой идёт');
   act(c,'pause',1000,true); act(c,'pause',50000,true);
   assert.equal(act(a,'claim',1000+T-1), false, 'срок не вышел');
   assert.equal(act(c,'claim',1000+T), false, 'свою паузу в победу не превратить');
-  b.players[c].away = true;
-  assert.equal(act(a,'claim',1000+T), false, 'у потерявшего связь свой срок');
-  b.players[c].away = false; b.returned(c, 60000);
-  assert.equal(act(a,'claim',1000+T), false, 'без связи снять паузу было нельзя');
   // Ожидающий сам отвлёкся на 10 с: отсчёт стоит, но не начинается заново.
   act(a,'pause',70000,true);
   assert.equal(act(a,'claim',T*9), false, 'сначала сними свою паузу');
   act(a,'pause',80000,false);
-  assert.equal(act(a,'claim',70000+T-1), false);
-  assert.ok(act(a,'claim',70000+T));
+  assert.equal(act(a,'claim',10999+T), false);
+  assert.ok(act(a,'claim',11000+T));
   assert.deepEqual([m.live, m.winner, m.score], [false, a, undefined]);
 });
 
-test('Пауза у обоих и обрыв связи не дают забрать победу сразу после возвращения', () => {
-  const T = Bracket.PATIENCE;
-  for (const drop of [false, true]) {
-    const b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
-    const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
-    act(a,'ready',0,true); act(c,'ready',0,true);
-    act(a,'pause',1000,true); act(c,'pause',2000,true);
-    if (drop) b.returned(a, 10000);
-    const [back, other] = drop ? [a, c] : [c, a];
-    act(back,'pause',T*2,false);
-    assert.equal(act(back,'claim',T*2), false);
-    assert.equal(act(back,'claim',T*3-1001), false, 'второй успевает увидеть отсчёт');
-    assert.equal(act(other,'claim',T*4), false);
-    assert.ok(act(back,'claim',T*3));
-  }
+test('Частой паузой срок не обойти: время копится за весь бой', () => {
+  const T = Bracket.PATIENCE, { a, c, act } = bout();
+  for (const now of [1000, 100000]) { act(c,'pause',now,true); act(c,'pause',now+40000,false); }
+  act(c,'pause',200000,true);
+  assert.equal(act(a,'claim',200000+T-80001), false);
+  assert.ok(act(a,'claim',200000+T-80000));
 });
 
-test('Организатору срок паузы тоже начинаем заново после потери регистрации', () => {
+test('Без связи срок стоит, а после возвращения есть время снять паузу', () => {
+  const T = Bracket.PATIENCE, G = Bracket.GRACE;
+  for (const spent of [30000, T - 1000]) {
+    const { b, a, c, act } = bout();
+    act(c,'pause',1000,true);
+    b.lost(c, 1000 + spent);
+    assert.equal(act(a,'claim',T*5), false, 'у потерявшего связь свой срок');
+    b.returned(c, T*5);
+    const left = Math.max(G, T - spent);
+    assert.equal(act(a,'claim',T*5+left-1), false);
+    assert.ok(act(a,'claim',T*5+left));
+  }
+  // Связь потерял ожидающий: сопернику это время тоже не засчитываем.
+  const { b, a, c, act } = bout();
+  act(c,'pause',1000,true); b.lost(a, 31000); b.returned(a, T*5);
+  assert.equal(act(a,'claim',T*5+T-30001), false);
+  assert.ok(act(a,'claim',T*5+T-30000));
+});
+
+test('Кто первым ушёл на паузу, не забирает победу сразу по возвращении', () => {
+  const T = Bracket.PATIENCE, { a, c, act } = bout();
+  act(a,'pause',1000,true); act(c,'pause',2000,true); act(a,'pause',T*3,false);
+  assert.equal(act(a,'claim',T*3), false);
+  assert.equal(act(a,'claim',T*4-1), false, 'второй успевает увидеть отсчёт');
+  assert.equal(act(c,'claim',T*4), false);
+  assert.ok(act(a,'claim',T*4));
+});
+
+test('Готовый боец забирает победу у того, кто не нажимает «В бой»', () => {
+  const T = Bracket.PATIENCE, b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+  const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+  assert.equal(act(a,'claim',T*9), false, 'никто не готов');
+  act(a,'ready',1000,true);
+  assert.equal(act(c,'claim',T*9), false);
+  // Отмена своей готовности останавливает срок, повтор не начинает его заново.
+  act(a,'ready',31000,false);
+  assert.equal(act(a,'claim',T*9), false);
+  act(a,'ready',T*9,true);
+  assert.equal(act(a,'claim',T*9+T-30001), false);
+  const copy = structuredClone(m);
+  assert.ok(act(a,'claim',T*9+T-30000));
+  assert.deepEqual([m.live, m.winner], [false, a]);
+  // Соперник всё-таки вышел: опоздание на бой не переносим.
+  Object.assign(m, copy);
+  act(c,'ready',T*9+1000,true);
+  assert.equal(m.live, true);
+  act(c,'pause',T*10,true);
+  assert.equal(act(a,'claim',T*11-1), false);
+  assert.ok(act(a,'claim',T*11));
+});
+
+test('Короткая пауза после исчерпанного срока не отдаёт победу сразу, но без конца так тянуть нельзя', () => {
+  const T = Bracket.PATIENCE, G = Bracket.GRACE, { a, c, act } = bout();
+  act(c,'pause',1000,true); act(c,'pause',1000+T+5000,false);
+  for (let n = 1; n <= 3; n++) {
+    const now = T*3*n;
+    act(c,'pause',now,true); act(c,'pause',now,true);
+    assert.equal(act(a,'claim',now+G-1), false);
+    act(c,'pause',now+G-1,false);
+  }
+  act(c,'pause',T*12,true);
+  assert.ok(act(a,'claim',T*12+1));
+});
+
+// Второй полуфинал сыгран, его победитель ждёт пару.
+const stuck = () => {
+  const b = seed(4), [m, done] = b.rounds[0];
+  done.winner = done.pair[0]; b.advance();
+  return { b, m, here:[done.pair[0], ...m.pair] };
+};
+
+test('Бой, который стоит из-за всех своих живых, закрывается сам, если его ждут', () => {
+  const L = Bracket.LIMIT;
+  for (const bot of [true, false]) for (const live of [true, false]) {
+    const { b, m, here } = stuck(), [a, c] = m.pair;
+    b.players[c].bot = bot;
+    if (live) { m.ready = [true,true]; m.live = true; m.paused = [true, !bot]; }
+    else m.ready = [false, bot];
+    assert.equal(b.expire([a, c, -1], 1), false, 'зритель и сами бойцы не в счёт');
+    assert.ok(b.expire(here, 1000));
+    assert.equal(b.expire(here, 2000), false, 'между событиями сетку не рассылаем');
+    b.slept(50000);
+    assert.equal(b.expire(here, 50999+L), false);
+    assert.ok(b.expire(here, 51000+L));
+    assert.deepEqual([m.live, m.winner], [false, bot ? c : -1]);
+    assert.equal(b.rounds[1][0].winner, bot ? null : here[0]);
+    assert.equal(b.players[a].out, undefined, 'остаётся зрителем');
+  }
+  const all = seed(8);
+  assert.equal(all.expire(all.players.map((_, id) => id), 1), false, 'все отошли после жеребьёвки');
+  // Пустая ветка и зритель помечены одинаково: -1. Ждущим это никого не делает.
+  all.rounds[0][0].winner = -1; all.advance();
+  assert.equal(all.expire([-1, ...all.rounds[0][2].pair], 1), false);
+});
+
+test('Вернувшийся останавливает общий срок, остаток не обнуляется', () => {
+  const L = Bracket.LIMIT, { b, m, here } = stuck(), [a, c] = m.pair;
+  const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
+  b.expire(here, 1000);
+  act(a,'ready',61000,true); b.expire(here, 61000);
+  assert.deepEqual([m.due, m.left], [0, L-60000]);
+  assert.equal(b.expire(here, L*9), false);
+  act(a,'ready',L*9,false); b.expire(here, L*9);
+  assert.equal(m.due, L*10-60000);
+  // Обрыв в последнюю секунду оставляет время на возвращение.
+  b.lost(c, m.due-1); b.returned(c, L*20); b.expire(here, L*20);
+  assert.equal(m.due, L*20+Bracket.RETURN);
+  m.extra = m.spare[0] = 0;
+  act(a,'ready',L*20,true); act(c,'ready',L*20,true); b.expire(here, L*20);
+  assert.deepEqual([m.live, m.due, m.left, m.extra, m.spare], [true, 0, L, 3, [3,3]]);
+});
+
+test('Обрывами закрытие боя не оттянуть без конца', () => {
+  const { b, m, here } = stuck(), c = m.pair[1];
+  let now = 1000;
+  b.expire(here, now);
+  for (let n = 0; n < 12 && m.winner === null; n++) {
+    now += 28000;
+    b.expire(here, now);
+    b.lost(c, now); now += 20000; b.returned(c, now); b.expire(here, now);
+  }
+  assert.equal(m.winner, -1);
+});
+
+test('Сеть закрывает застрявший бой и рассылает исход', () => {
+  const { host, clients, start, flush } = network(4);
+  const [m, other] = host.tree.rounds[0];
+  const now = Date.now(), run = ms => {
+    for (let t = now; t <= now + ms; t += 1000) {
+      for (const p of host.links.values()) p.last = t;
+      host.tick(t);
+    }
+    flush();
+  };
+  run(Bracket.LIMIT + 3000);
+  assert.equal(m.winner, null, 'никто ещё не прошёл дальше');
+  const [x] = start(other);
+  x.command({t:'result', id:other.id, score:[2,0]}); flush();
+  host.lastTick = now; run(Bracket.LIMIT + 3000);
+  assert.equal(m.winner, -1);
+  assert.equal(x.state.tree.rounds[1][0].winner, x.state.me);
+});
+
+test('Сон организатора не идёт в срок, даже если сообщение опередило таймер', () => {
+  const { host, clients, start, flush } = network(4);
+  const m = host.tree.match(0), [a, b] = start(m);
+  b.command({t:'pause', id:m.id, value:true}); flush();
+  const held = m.held.slice();
+  host.clock -= 60000; m.since -= 60000;
+  a.command({t:'pause', id:m.id, value:true}); flush();
+  assert.ok(m.held[1] - held[1] < 1000, 'засчитано ' + (m.held[1] - held[1]));
+  assert.ok(m.since <= Date.now());
+});
+
+test('Прежний организатор срока до боя не ведёт, с ботом его тоже нет', () => {
+  const b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
+  m.ready = [true, false];
+  assert.equal(Bracket.claimIn(b.players, m, 0, 1e6), null);
+  m.since = 1000;
+  assert.equal(Bracket.claimIn(b.players, m, 0, 1e6), 0);
+  b.players[a].bot = true;
+  assert.equal(Bracket.claimIn(b.players, m, 0, 1e6), null);
+});
+
+test('Организатор отмечает в сетке потерю связи и своё возвращение', () => {
   const {host,flush} = network(4, 4, false);
   const calls = [];
   host.self.id = 0; host.tree.returned = id => calls.push(id);
   host.peer.emit('open'); flush();
   assert.deepEqual(calls, [0]);
-});
-
-test('Тот, кто первым ушёл на паузу, не забирает победу сразу по возвращении', () => {
-  const T = Bracket.PATIENCE, b = seed(4), m = b.rounds[0][0], [a, c] = m.pair;
-  const act = (id, t, now, value) => b.action(id, { t, id:m.id, value }, now);
-  act(a,'ready',0,true); act(c,'ready',0,true);
-  act(a,'pause',1000,true); act(c,'pause',2000,true); act(a,'pause',T*3,false);
-  assert.equal(act(a,'claim',T*3), false);
-  assert.equal(act(a,'claim',T*4-1), false);
-  assert.ok(act(a,'claim',T*4));
 });
 
 test('Выход до старта освобождает место, после старта даёт техническую победу даже в следующем круге', () => {
@@ -714,7 +860,9 @@ test('Потеря PeerJS организатора не уничтожает н�
   viewer.command({t:'watch', id:bout.id});
   b.command({t:'pause', id:bout.id, value:true});
   flush();
-  const old = host.peer, before = JSON.stringify(host.tree.rounds);
+  // Счёт ожидания зависит от часов, его проверяем отдельно.
+  const rounds = () => JSON.stringify(host.tree.rounds, (k, v) => ['held','since'].includes(k) ? undefined : v);
+  const old = host.peer, before = rounds();
   const seats = clients.map(p => p.state.me);
   Object.assign(old, { destroyed:true, open:false });
   old.emit('error', {type:'network'});
@@ -730,7 +878,7 @@ test('Потеря PeerJS организатора не уничтожает н�
   assert.deepEqual(clients.map(p => p.state.me), seats);
   assert.ok(host.tree.players.every(p => !p.away));
   assert.equal(viewer.state.watching, bout.id);
-  assert.equal(JSON.stringify(host.tree.rounds), before);
+  assert.equal(rounds(), before);
   b.command({t:'pause', id:bout.id, value:false});
   flush();
   a.play({t:'frame',id:bout.id,seq:7}, true);

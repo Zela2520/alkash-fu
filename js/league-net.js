@@ -28,7 +28,7 @@ class LeagueNet {
   }
   open() {
     this.startup = new PeerStart();
-    this.lastTick = Date.now();
+    this.lastTick = this.clock = Date.now();
     this.deadline = this.lastTick + 20000;
     this.timer = setInterval(() => this.tick(), 1000);
     this.register();
@@ -44,7 +44,7 @@ class LeagueNet {
       if (!current()) return;
       if (this.startup && !this.owner) this.hooks.progress?.('Устанавливаем связь с организатором…');
       this.startup = null;
-      if (this.owner) { this.deadline = 0; this.retriedAfterSleep = false; if (this.self.id >= 0) this.tree.returned(this.self.id); this.publish(); }
+      if (this.owner) { this.awake(); this.deadline = 0; this.retriedAfterSleep = false; if (this.self.id >= 0) this.tree.returned(this.self.id); this.publish(); }
       else this.dial();
     });
     peer.on('connection', c => {
@@ -137,14 +137,16 @@ class LeagueNet {
     const lost = () => {
       const member = this.links.get(token);
       if (this.closed || member?.c !== c) return;
+      this.awake();
       member.c = null;
       member.until = Date.now() + 30000;
-      if (member.id >= 0) this.tree.players[member.id].away = true;
+      if (member.id >= 0) this.tree.lost(member.id);
       c.close();
       if (!this.deadline) this.publish();
     };
     c.on('open', () => {
       if (this.closed || peer !== this.peer || peer.destroyed) return c.close();
+      this.awake();
       let member = this.links.get(token);
       // После сна событие open может опередить таймер, который освобождает место.
       if (member?.until && member.until <= Date.now()) {
@@ -171,6 +173,7 @@ class LeagueNet {
     const receive = m => {
       const member = this.links.get(token);
       if (this.closed || member?.c !== c || !m) return;
+      this.awake();
       member.last = Date.now();
       if (this.telemetry(c, m)) return;
       if (m.t === 'heartbeat') this.send(c, { t:'heartbeat' });
@@ -187,10 +190,18 @@ class LeagueNet {
     member.c?.close();
     this.publish();
   }
+  // После сна организатора сообщения могут прийти раньше таймера, поэтому часы сверяем и там.
+  awake(now = Date.now()) {
+    const gap = now - this.clock;
+    this.clock = now;
+    if (this.owner && gap > 5000) this.tree.slept(gap);
+  }
   tick(now = Date.now()) {
     if (this.closed) return;
+    this.awake(now);
     this.hooks.second?.();
     const woke = now - this.lastTick > 5000;
+    if (woke && this.owner && this.state && !this.deadline) this.publish();
     this.lastTick = now;
     const silent = (c, last, limit = 9500) => (LinkQuality.idleMs?.(c, last, now, woke) ?? now - last) > limit;
     // После потери PeerJS восстанавливаем прежнюю регистрацию. Сетку не создаём заново.
@@ -235,6 +246,8 @@ class LeagueNet {
         else if (p.c && silent(p.c, p.last)) p.lost();
         else this.probe(p.c);
       }
+      const here = [...this.links.values()].filter(p => p === this.self || p.c).map(p => p.id);
+      if (!this.deadline && this.tree.expire(here, now)) this.publish();
     } else if (!this.control) this.dial();
     else if (silent(this.control, this.last, opening) || (this.state && LinkQuality.unanswered(this.control, now - this.last))) this.disconnect();
     else {
@@ -341,7 +354,7 @@ class LeagueNet {
   }
   command(msg) {
     if (this.closed) return;
-    if (this.owner) return this.route(this.self, msg);
+    if (this.owner) { this.awake(); return this.route(this.self, msg); }
     return this.send(this.control, msg);
   }
   fail(msg, full = false) {
