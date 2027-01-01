@@ -349,7 +349,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     home, leave, joinLink, pick,
     escape() { if (calm()) leave(); },
     back() { if (valid(previousPick)) pick(previousPick); else lobby(); },
-    get active() { return !!room; },
+    get active() { return !!room; }, get code() { return room?.code; },
     get fighting() { return stage === 'fight'; },
     connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
     again,
