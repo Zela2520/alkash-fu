@@ -15,7 +15,7 @@
 #lg-fighter img{width:64px;flex-shrink:0;background:#80455a;border-radius:50%}
 #lg-fighter div{flex:1}#lg-fighter b{font:18px 'Russo One',sans-serif;color:var(--gold)}
 #lg-fighter small{font-size:13px;margin:1px 0;line-height:1.25}
-#lg-note,#lg-guide,#lg-notice{font-size:14px;color:#f3dccb}
+#lg-note,#lg-guide,#lg-wait,#lg-notice{font-size:14px;color:#f3dccb}
 .lg-board{width:min(1160px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .lg-board header{padding:0 3px}
 .lg-board h2{font-size:clamp(26px,4.4vw,50px);color:var(--gold);line-height:1.08;text-shadow:0 4px #1c111b}
@@ -33,8 +33,8 @@
 #lg-next button:hover,#lg-confirm:hover{background:var(--paper)}
 .lg-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex-shrink:0;max-width:48%}
 .lg-controls:not(:has(button:not([hidden]))){display:none}
-#lg-next #lg-bots{background:#301c31;color:var(--paper)}
-#lg-next #lg-bots:is(:hover,:focus-visible){background:var(--paper);color:var(--ink)}
+#lg-next #lg-bots,#lg-next #lg-take:not([hidden])+#lg-action{background:#301c31;color:var(--paper)}
+#lg-next #lg-bots:is(:hover,:focus-visible),#lg-next #lg-take:not([hidden])+#lg-action:is(:hover,:focus-visible){background:var(--paper);color:var(--ink)}
 .lg-seat.bot small,.lg-player.bot:not(.muted,.won) span{color:var(--sky)}
 #lg-next button:disabled{opacity:.5;cursor:default}
 #lg-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px;padding-bottom:24px}
@@ -66,7 +66,7 @@
 #lg-feed b{color:#ff9187;flex:none}#lg-feed button{flex:none}
 #lg-dialog{background:#3a2036;border:3px solid #170d18;border-radius:8px;color:var(--paper);width:min(380px,93%);padding:24px}
 #lg-dialog::backdrop{background:#160b18bc}
-#lg-hold-wait:empty{display:none}#lg-hold-wait{color:var(--gold);font-variant-numeric:tabular-nums}
+#lg-hold-wait:empty,#lg-next #lg-wait:empty{display:none}#lg-hold-wait,#lg-wait{color:var(--gold);font-variant-numeric:tabular-nums}
 #lg-stop{margin-left:auto}
 #lg-keys{width:100%;margin-top:10px;text-align:center}
 #lg-dialog h3{margin-bottom:18px}

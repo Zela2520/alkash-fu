@@ -139,7 +139,7 @@ class LeagueNet {
       if (this.closed || member?.c !== c) return;
       member.c = null;
       member.until = Date.now() + 30000;
-      if (member.id >= 0) this.tree.players[member.id].away = true;
+      if (member.id >= 0) this.tree.lost(member.id);
       c.close();
       if (!this.deadline) this.publish();
     };

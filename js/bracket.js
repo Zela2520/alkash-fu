@@ -4,24 +4,22 @@
 class Bracket {
   static sizes = [4, 8, 16, 32];
   static PATIENCE = 90000;
+  static GRACE = 10000;
   static autoScore() {
     const leftWins = Math.random() < .5, loser = Math.random() < .45 ? 1 : 0;
     return leftWins ? [2, loser] : [loser, 2];
   }
   // В смешанной паре состояние боя и итог присылает человек с любой стороны.
   static hostSide(players, match) { return players[match.pair[0]]?.bot ? 1 : 0; }
-  // Сколько мс ждать, пока соперник держит паузу. null — забрать победу нельзя.
+  // Бой стоит из-за этой стороны: пауза или не нажато «В бой».
+  static idle(m, side) { return m.live ? m.paused[side] : !m.ready[side]; }
+  // Сколько мс ждать соперника, пока бой стоит из-за него одного. null — забрать победу нельзя.
   static claimIn(players, m, side, now) {
     const other = 1 - side;
     // Старый организатор срок не присылает.
-    if (!m.live || !m.held || !m.paused[other] || m.paused[side] ||
-        players[m.pair[side]].bot || players[m.pair[other]].away) return null;
+    if (!m.held || !m.since || m.winner != null || m.pair.includes(null) || !Bracket.idle(m, other) || Bracket.idle(m, side) ||
+        players[m.pair[side]].bot || m.pair.some(id => players[id].away)) return null;
     return Math.max(0, Bracket.PATIENCE - m.held[other] - (now - m.since));
-  }
-  // held — сколько мс сторона уже держит паузу одна, since — с какого времени её досчитывать.
-  static settle(m, now) {
-    if (m.paused[0] !== m.paused[1]) m.held[m.paused[0] ? 0 : 1] += now - m.since;
-    m.since = now;
   }
   static title(count) {
     return ({ 16: '1/16 финала', 8: '1/8 финала', 4: 'Четвертьфинал', 2: 'Полуфинал', 1: 'Финал' })[count];
@@ -115,13 +113,27 @@ class Bracket {
       this.advance();
     }
   }
-  // Пока игрока не было на связи, снять паузу он не мог: срок начинается заново.
+  // held — сколько мс бой уже стоял из-за одной этой стороны, since — с какого времени досчитывать.
+  // Снятие паузы счёт не обнуляет, иначе частой паузой можно держать турнир без конца.
+  settle(m, now) {
+    const idle = [0,1].map(side => Bracket.idle(m, side));
+    if (m.since && idle[0] !== idle[1] && !m.pair.some(id => this.players[id].away)) m.held[idle[0] ? 0 : 1] += now - m.since;
+    m.since = now;
+  }
+  current(id) { return this.rounds.flat().find(m => m.winner === null && m.pair.includes(id) && !m.pair.includes(null)); }
+  lost(id, now = Date.now()) {
+    const m = this.current(id);
+    if (m) this.settle(m, now);
+    this.players[id].away = true;
+  }
+  // Без связи снять паузу нельзя: это время не считаем и оставляем запас на возвращение.
   returned(id, now = Date.now()) {
+    const m = this.current(id), side = m?.pair.indexOf(id);
+    if (m) {
+      this.settle(m, now);
+      m.held[side] = Math.min(m.held[side], Bracket.PATIENCE - Bracket.GRACE);
+    }
     this.players[id].away = false;
-    const m = this.rounds.flat().find(m => m.live && m.pair.includes(id)), side = m?.pair.indexOf(id);
-    if (!m) return;
-    Bracket.settle(m, now);
-    m.held[side] = 0;
   }
   action(id, msg, now = Date.now()) {
     const m = this.match(msg.id);
@@ -131,12 +143,13 @@ class Bracket {
     if (side < 0 || m.pair.includes(null)) return false;
     if (msg.t === 'ready' && !m.live && typeof msg.value === 'boolean') {
       if (m.pair.some(i => this.players[i].away)) return false;
+      this.settle(m, now);
       m.ready[side] = msg.value;
       m.live = m.ready.every(Boolean);
+      if (m.live) m.held = [0,0];
     } else if (msg.t === 'pause' && m.live && typeof msg.value === 'boolean') {
-      Bracket.settle(m, now);
+      this.settle(m, now);
       m.paused[side] = msg.value;
-      if (!msg.value) m.held[side] = 0;
     } else if (msg.t === 'claim') {
       if (Bracket.claimIn(this.players, m, side, now) !== 0) return false;
       m.live = false;

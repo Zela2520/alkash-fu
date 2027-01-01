@@ -418,6 +418,21 @@ test('Долгая пауза соперника: отсчёт, затем «З�
   assert.equal(get('lg-hold-wait').textContent, '');
 });
 
+test('Потеря связи соперником закрывает вопрос о победе', () => {
+  const {get, hooks, state, bout, dialog, focus, clock} = pausedLeague();
+  bout.paused[1] = true; bout.held = [0,0]; bout.since = 1; clock.now = state.now = 100000;
+  hooks.state(state);
+  get('lg-claim').onclick();
+  assert.equal(dialog.open, true);
+  state.tree.players[1].away = true; hooks.state(state);
+  assert.equal(dialog.open, false);
+  assert.equal(get('lg-claim').hidden, true);
+  assert.equal(focus(), 'lg-hold-title');
+  // Вопрос о сдаче от этого не зависит.
+  get('lg-stop').onclick(); hooks.second();
+  assert.equal(dialog.open, true);
+});
+
 test('На своей паузе видно, когда соперник сможет забрать победу, с ботом срока нет', () => {
   for (const bot of [false, true]) {
     const {get, hooks, state, bout, clock} = pausedLeague();
