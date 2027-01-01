@@ -26,7 +26,7 @@ function honorUI({ show }) {
     store.set('honor', book); const idle = !queue.length; queue.push(...now); if (idle) next();
   };
   G.onRound = winner => {
-    if (G.solo && winner === G.f[0]) note({ roundWon: true, clock: G.clock });
+    if (G.solo && !G.o.warm && winner === G.f[0]) note({ roundWon: true, clock: G.clock });
   };
   // бой в одиночку закончился
   const fight = (won, extra) => {

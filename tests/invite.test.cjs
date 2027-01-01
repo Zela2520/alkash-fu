@@ -25,7 +25,7 @@ test('Ссылка, пришедшая посреди боя или чужой �
   const play = (cur, active, hash = '#room=A', codes = {}) => {
     const on = {}, calls = [], later = [], location = { hash: '' };
     const app = { cur, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => later.push(f), location, history: { replaceState: (a, b, hash) => { location.hash = hash; } },
-      online: { active, code: codes.room, joinLink: () => calls.push(location.hash) }, league: { active: false, code: codes.cup, joinLink() {} },
+      online: { active, code: codes.room, joinLink: () => calls.push(location.hash) }, league: { active: false, code: codes.cup, watching: !!codes.watching, joinLink() {} },
       PeerRoom: { code: (raw, mode = 'room') => raw.match(mode === 'cup' ? /^#(?:cup|watch)=(.*)/ : /^#room=(.*)/)?.[1] || '' } };
     const atMenu = vm.runInNewContext(list + code + '\natMenu', app), menu = () => { atMenu(); later.splice(0).forEach(f => f()); };
     menu(); assert.deepEqual(calls, []);
@@ -38,6 +38,8 @@ test('Ссылка, пришедшая посреди боя или чужой �
   assert.deepEqual(play('room', true), ['#room=A'], 'своя комната закрыта, зовёт друг');
   assert.deepEqual(play('menu', false), [], 'из меню комната открывается сразу, после выхода обратно не затягивает');
   for (const [hash, codes] of [['#room=A', { room: 'A' }], ['#cup=A', { cup: 'A' }], ['#watch=A', { cup: 'A' }]]) assert.deepEqual(play('room', true, hash, codes), [], 'ссылка на свою же комнату после выхода не возвращает: ' + hash);
+  assert.deepEqual(play('league', true, '#cup=A', { cup: 'A', watching: true }), ['#cup=A'], 'зрителя позвали играть в тот же турнир');
+  assert.deepEqual(play('league', true, '#watch=A', { cup: 'A', watching: true }), [], 'зритель уже смотрит этот турнир');
   assert.deepEqual(play('room', true, '#cup=A', { room: 'A' }), ['#cup=A'], 'чужой турнир с тем же кодом — не своя комната');
 });
 

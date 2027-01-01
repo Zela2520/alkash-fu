@@ -19,7 +19,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
   const localInput = human(SOLO);
   const valid = n => Number.isInteger(n) && n >= 0 && n < CHARS.length;
   let room, side, stage, choices, votes, holds, score, lastMask, heldMask, frames, sounds;
-  let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false;
+  let sent = 0, received = 0, inputSeq = 0, resuming = false, calmAt = 0, asked = false, warm = false, offline = '';
   const inputs = [];
   let place = Stage.PLACES[Math.random() * Stage.PLACES.length | 0];
   const resetInput = () => {
@@ -53,6 +53,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     $('room-msg').textContent = msg;
     for (const id of ['invite','room-start','lobby']) $(id).hidden = id !== section;
     if (section === 'invite') $('lobby').hidden = false;
+    $('warm-up').hidden = true;
     $('room').scrollTop = 0;
     $('leave').textContent = room ? 'Выйти' : 'В меню';
     $('room-action').hidden = !action;
@@ -71,9 +72,25 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     stage = next; asked = false;
     protectOnlineGame(stage === 'fight');
   }
+  // Разминка с ботом, пока друг не пришёл. Для паузы, Esc и сворачивания это обычный бой, комната ждёт рядом.
+  function setWarm(on) {
+    warm = on;
+    $('warm-note').hidden = !on;
+    $('b-quit').textContent = on ? 'Вернуться в комнату' : 'Выйти в меню';
+    $('b-menu').textContent = on ? 'В комнату' : 'В меню';
+  }
+  function warmUp() {
+    if (!room?.host || room.connected || warm || !valid(choices[0]) || !calm()) return;
+    const foe = Math.floor(Math.random() * (CHARS.length - 1));
+    setWarm(true); resetInput();
+    begin({ mode:'solo', warm:true, place:Stage.PLACES[Math.random() * Stage.PLACES.length | 0], p1:choices[0], p2:foe + (foe >= choices[0]) });
+  }
+  $('warm-up').onclick = warmUp;
+  function stopWarm() { setWarm(false); resetInput(); demo(); }
   function leave(reason) {
     room?.close();
     room = null;
+    setWarm(false);
     setStage(null);
     resetInput();
     $('ping').textContent = '';
@@ -99,7 +116,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     ctx.fillStyle = '#1d1118';
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
       if (qr.isDark(y, x)) ctx.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6);
-    if (screen() !== 'select') lobby();
+    offline = '';
+    if (screen() !== 'select' && !warm) lobby();
   }
   $('copy').onclick = async () => {
     const field = $('room-url'), how = await sendLink(field.value, 'Выходи во двор! Бой один на один:');
@@ -132,15 +150,27 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     Snd.init();
     side = code ? 1 : 0;
     sent = received = 0; resuming = false;
+    offline = '';
     setStage('lobby'); choices = [null, null]; votes = [false,false]; holds = [false,false]; score = [0,0];
     room = new PeerRoom(code, {
       invite, message,
       progress(msg) { $('room-msg').textContent = msg; },
       ready() {
         if (stage === 'lobby' && screen() === 'select') $('sel-t').textContent = 'Выбери бойца';
+        const interrupted = warm;
+        offline = '';
+        // Нажатия, начатые в разминке, не должны закрыть комнату.
+        if (interrupted) { stopWarm(); calmAt = Date.now() + 1000; }
         if (room.host) publish(true);
+        if (interrupted) {
+          $('room-msg').textContent = 'Друг пришёл! ' + $('room-msg').textContent;
+          $('room-title').focus({ preventScroll: true });
+          Snd.play('gong');
+        }
       },
       wait(msg) {
+        // Комната восстанавливает регистрацию сама. Не вышло — придёт fail.
+        if (warm) { offline = msg; return; }
         resetInput();
         if (stage === 'fight') G.paused = true;
         if (stage === 'lobby') {
@@ -200,8 +230,9 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     const picked = valid(choices[side]);
     if (room.host && !room.connected) {
       $('choice1').textContent = 'Ждём друга…';
-      page('Ты в комнате · 1/2', 'Отправь другу ссылку или покажи QR-код. Оставь вкладку открытой.',
+      page('Ты в комнате · 1/2', 'Отправь другу ссылку или покажи QR-код. Оставь вкладку открытой.' + (picked ? '' : ' Выбери бойца, чтобы размяться с ботом.'),
         'invite', picked ? 'Сменить бойца' : 'Выбрать бойца', choose);
+      $('warm-up').hidden = !picked;
       return;
     }
     const so = score[0] + score[1] ? `По боям ${score[side]} : ${score[1-side]}. ` : '';
@@ -349,11 +380,16 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     home, leave, joinLink, pick,
     escape() { if (calm()) leave(); },
     back() { if (valid(previousPick)) pick(previousPick); else lobby(); },
-    get active() { return !!room; }, get code() { return room?.code; },
+    get active() { return !!room && !warm; }, get warm() { return warm; },
+    cool() {
+      stopWarm();
+      if (offline) page('Восстанавливаем связь', offline); else lobby();
+      calmAt = Date.now() + 700; // второй щелчок по «В комнату» попал бы в «Выйти»
+    }, get code() { return room?.code; },
     get fighting() { return stage === 'fight'; },
     connection() { return { label:'До соперника', quality:room?.channel?.quality }; },
     again,
-    repick() { command({ t:'repick' }); },
+    repick() { if (warm) { stopWarm(); choose(); } else command({ t:'repick' }); },
     pause(value) { command({ t:'pause', value }); },
     step(dt) {
       if (!room?.connected || stage !== 'fight' || G.paused) return;
