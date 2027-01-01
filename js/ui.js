@@ -16,7 +16,7 @@
   const show = id => { const from = cur; if (afterFight(from, id)) Stray.hold(); if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') { greet(); atMenu(); } $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); if (!id) Pads.settle(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   // --- приглашение посреди боя ---
   let invited = '';
-  const ownLink = hash => PeerRoom.code(hash) === (online.code || null) || PeerRoom.code(hash, 'cup') === (league.code || null);
+  const ownLink = hash => PeerRoom.code(hash) === (online.code || null) || (PeerRoom.code(hash, 'cup') === (league.code || null) && !(league.watching && hash.startsWith('#cup=')));
   addEventListener('hashchange', () => { invited = (online.active || league.active || !INVITE_SCREENS.includes(cur)) && !ownLink(location.hash) ? location.hash : ''; });
   function atMenu() {
     if (!invited) return;
@@ -75,8 +75,9 @@
     begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(Stage.PLACES) });
   });
   const begin = o => {
+    if (o.warm) o.diff = diff;
     mode = o.mode; last = o; Pads.newFight(); Keys.clear(); Snd.init(); show(null);
-    G.start(mode === 'solo' ? { ...o, onDecided: soloScore(G, honor) } : o);
+    G.start(mode === 'solo' && !o.warm ? { ...o, onDecided: soloScore(G, honor) } : o);
   };
   const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { setDiff(i); $('d' + i).focus(); }); };
   const setDiff = i => { diff = i; store.set('diff', i); drawDiff(); };
@@ -118,7 +119,7 @@
   $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.back() : show('menu');
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
-  $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
+  $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.warm) return online.cool(); if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
   const cupGo = () => {
     if (savedCup.changed()) cup = savedCup.load();
     if (cup) openCup(); else openSelect('cup');
@@ -127,7 +128,7 @@
     cupGo();
     if (cup) $('cup-tip').textContent = 'Турнир изменился в другой вкладке. ' + $('cup-tip').textContent;
   };
-  $('b-again').onclick = go(() => online.active ? online.again() : onward ? onward() : begin(last)); $('b-pick').onclick = go(() => { if (online.active) return online.repick(); demo(); openSelect(mode); });
+  $('b-again').onclick = go(() => online.active ? online.again() : onward ? onward() : begin(last)); $('b-pick').onclick = go(() => { if (online.active || online.warm) return online.repick(); demo(); openSelect(mode); });
   // «?» — та же справка: из меню или прямо из боя, тогда бой ждёт
   const closeHelp = () => helpFrom ? show(helpFrom) : resume();
   $('b-info').onclick = go(() => { if (league.active) return league.pause(); if (cur) helpFrom = cur; else { helpFrom = null; if (online.active) online.pause(true); else G.paused = true; } show('help'); $('help').scrollTop = 0; });
@@ -179,7 +180,7 @@
   const results = (w, score) => {
     const [a, b] = G.f; if (G.o.mode === 'cup') return cupEnd(w === a, a); if (G.o.mode === 'night') return night.ended(w === a, a); $('o-t').textContent = G.o.mode === 'solo' ? (w === a ? 'Двор твой!' : 'Проспись и приходи') : `${w.ch.name} ${w.ch.fem ? 'победила' : 'победил'}`;
     $('o-tip').textContent = G.o.mode === 'solo' && w === b ? advice(a) || habit(b.ch) : '';
-    const solo = G.o.mode === 'solo', { step, level } = solo ? G.o.onDecided(w === a) : { level: null };
+    const solo = G.o.mode === 'solo' && !G.o.warm, { step, level } = solo ? G.o.onDecided(w === a) : { level: null };
     if (G.o.mode === 'duo') { evening[w.side]++; score = evening; }
     onward = null; if (G.o.mode !== 'online') $('b-again').textContent = 'Реванш';
     if (step) walkOn(step); else if (solo && last.level) last = { ...last, level: Walk.ease(last.level, last.diff) };
