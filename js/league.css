@@ -92,6 +92,10 @@
  #lg-form .lg-role,#lg-note{margin:0}#lg-note{font-size:12px}
  #lg-invite{gap:6px}.lg-board button{font-size:13px;min-height:34px}
 }
+.touch #lg-next button{min-height:44px;min-width:120px;text-align:center}
+.touch :is(.lg-board header,#lg-invite) button{position:relative}
+.touch :is(.lg-board header,#lg-invite) button:after{content:'';position:absolute;inset:-4px 0}
+@media(max-height:520px) and (orientation:landscape){.touch :is(.lg-board header,#lg-invite) button:after{inset:-7px 0}}
 body[data-cur=fight]:has(#lg-dialog[open]) #pad{pointer-events:none}
 body.in-league #b-info{display:none}
 body.in-league:not(.touch)[data-cur=fight] #b-stop{display:grid;right:14px;bottom:14px}

@@ -22,13 +22,14 @@ test('Ссылка друга открывается с экранов меню,
 test('Ссылка, пришедшая посреди боя или чужой комнаты, срабатывает один раз при выходе в меню', () => {
   const code = read('ui.js').match(/  \/\/ --- приглашение посреди боя ---\n([\s\S]*?)\n  \/\/ ---/)?.[1], list = read('match.js').match(/const INVITE_SCREENS = .*;/)[0];
   assert.ok(code);
-  const play = (cur, active) => {
+  const play = (cur, active, hash = '#room=A', codes = {}) => {
     const on = {}, calls = [], later = [], location = { hash: '' };
     const app = { cur, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => later.push(f), location, history: { replaceState: (a, b, hash) => { location.hash = hash; } },
-      online: { active, joinLink: () => calls.push(location.hash) }, league: { active: false, joinLink() {} } };
+      online: { active, code: codes.room, joinLink: () => calls.push(location.hash) }, league: { active: false, code: codes.cup, joinLink() {} },
+      PeerRoom: { code: (raw, mode = 'room') => raw.match(mode === 'cup' ? /^#(?:cup|watch)=(.*)/ : /^#room=(.*)/)?.[1] || '' } };
     const atMenu = vm.runInNewContext(list + code + '\natMenu', app), menu = () => { atMenu(); later.splice(0).forEach(f => f()); };
     menu(); assert.deepEqual(calls, []);
-    location.hash = '#room=A'; on.hashchange();
+    location.hash = hash; on.hashchange();
     if (active) location.hash = ''; // выход из комнаты чистит адрес
     menu(); menu();
     return calls;
@@ -36,6 +37,8 @@ test('Ссылка, пришедшая посреди боя или чужой �
   assert.deepEqual(play(null, false), ['#room=A']);
   assert.deepEqual(play('room', true), ['#room=A'], 'своя комната закрыта, зовёт друг');
   assert.deepEqual(play('menu', false), [], 'из меню комната открывается сразу, после выхода обратно не затягивает');
+  for (const [hash, codes] of [['#room=A', { room: 'A' }], ['#cup=A', { cup: 'A' }], ['#watch=A', { cup: 'A' }]]) assert.deepEqual(play('room', true, hash, codes), [], 'ссылка на свою же комнату после выхода не возвращает: ' + hash);
+  assert.deepEqual(play('room', true, '#cup=A', { room: 'A' }), ['#cup=A'], 'чужой турнир с тем же кодом — не своя комната');
 });
 
 test('Ссылка на турнир не уводит из живой комнаты, выбирающей бойца', () => {
