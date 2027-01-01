@@ -363,12 +363,13 @@ function leagueUI({ show, screen, demo, begin, face }) {
     const stopped = away(bout) || bout.paused.some(Boolean);
     if (dialog.open && (fresh || watching || !stopped)) dialog.close();
     if (fresh) {
+      const games = state.tree.rounds[rIndex(bout)].length;
       if (!watching) late = '';
       const vsBot = !watching && !!state.tree.players[bout.pair[1-side]].bot;
       active = { id:bout.id, side, vsBot, simulate:side === Bracket.hostSide(state.tree.players, bout) };
       seq = ticks = 0; lastSeq = -1; sounds = []; feed = false;
       const players = bout.pair.map(id => state.tree.players[id]);
-      begin({ mode:'online', league:true, stage:Bracket.title(state.tree.rounds[rIndex(bout)].length), watching, vsBot, names:players.map(p => p.name),
+      begin({ mode:'online', league:true, stage:Bracket.title(games), place:Bracket.place(games), watching, vsBot, names:players.map(p => p.name),
         p1:players[0].fighter, p2:players[1].fighter, local:side === 1 ? 1 : 0, remote:remoteInput });
     }
     if (fresh || paused !== stopped) reset();

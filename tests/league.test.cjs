@@ -1007,3 +1007,8 @@ test('Заполнение сетки ботами не увеличивает �
   host.command({t:'bots',value:false}); flush();
   assert.equal(clients[1].state.lobbyViewers, 2);
 });
+
+test('Места турнира меняются по этапам, финал во дворе, одинаково у всех', () => {
+  const places = [16, 8, 4, 2, 1].map(n => Bracket.place(n));
+  assert.deepEqual(places, ['station', 'yard', 'market', 'station', 'yard']);
+});

@@ -1486,3 +1486,46 @@ test('Гость ушёл, пока хозяин выбирает бойца: х
   net.browser(hash);
   assert.equal(host.elements['sel-t'].textContent, 'Выбери бойца');
 });
+
+test('Дуэль идёт в одном месте у обоих, реванш переезжает, переподключение оставляет на месте', () => {
+  const net = duelNetwork(), { browser, flush } = net, host = browser(''), hash = new URL(host.elements['room-url'].value).hash;
+  let guest = browser(hash);
+  const here = () => { assert.equal(guest.G.o.place, host.G.o.place); return host.G.o.place; };
+  host.match.pick(0); guest.match.pick(1); flush();
+  const seen = [here()];
+  for (let i = 0; i < 6; i++) {
+    host.G.phase = 'over'; host.G.winner = host.G.f[0]; host.match.step(DT); flush();
+    assert.equal(here(), seen.at(-1), 'итог в том же месте');
+    host.match.again(); guest.match.again(); flush();
+    assert.notEqual(here(), seen.at(-1)); seen.push(here());
+  }
+  assert.equal(new Set(seen).size, 3);
+  net.channel.close(); net.timers.forEach(fn => fn()); flush();
+  assert.equal(here(), seen.at(-1));
+});
+
+test('Старая версия хозяина места не присылает: гость дерётся во дворе', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/match.js'), 'utf8');
+  const code = src.match(/place = (Stage\.PLACES\.includes\(m\.place\)[^;]+);/)?.[1];
+  assert.ok(code);
+  const at = place => vm.runInNewContext(code, { Stage: { PLACES: ['yard', 'station', 'market'] }, m: { place } });
+  assert.deepEqual([at(undefined), at('moon'), at('market')], ['yard', 'yard', 'market']);
+});
+
+test('Щука и зонт доходят до гостя на земле и в руках', () => {
+  const { G, NetFrame, FrameCodec } = game();
+  G.start({ mode: 'online', p1: 0, p2: 1, place: 'market' });
+  G.items = [{ type: 'fish', x: 40, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, rest: true }]; G.f[0].item = { type: 'umbrella', dur: 6 };
+  const frame = FrameCodec.decode(JSON.parse(JSON.stringify(FrameCodec.encode({ ...NetFrame.capture(G, []), seq: 1 }))));
+  G.items = []; G.f[0].item = null; NetFrame.apply(G, frame);
+  assert.equal(G.items[0].type, 'fish'); assert.equal(G.f[0].item.type, 'umbrella');
+});
+
+test('Удар в прыжке: приземление открывает для ответа, урон ниже серии', () => {
+  const { G } = game();
+  G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight';
+  const [a, b] = G.f, idle = { l: false, r: false, u: false, d: false, L: false, H: false, D: false, B: false, E: false, Q: false };
+  a.read = () => idle; b.read = () => idle; a.x = -400; b.x = 400; a.y = -30; a.vy = 300; a.attack('airkick');
+  for (let i = 0; i < 20 && a.y < 0; i++) G.step(DT);
+  assert.equal(a.st, 'stun'); assert.ok(a.stun >= .2 && a.stun <= .3);
+});
