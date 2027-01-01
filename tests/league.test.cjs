@@ -184,6 +184,9 @@ test('Бой, который стоит из-за всех своих живых
   }
   const all = seed(8);
   assert.equal(all.expire(all.players.map((_, id) => id), 1), false, 'все отошли после жеребьёвки');
+  // Пустая ветка и зритель помечены одинаково: -1. Ждущим это никого не делает.
+  all.rounds[0][0].winner = -1; all.advance();
+  assert.equal(all.expire([-1, ...all.rounds[0][2].pair], 1), false);
 });
 
 test('Вернувшийся останавливает общий срок, остаток не обнуляется', () => {
@@ -198,8 +201,21 @@ test('Вернувшийся останавливает общий срок, о�
   // Обрыв в последнюю секунду оставляет время на возвращение.
   b.lost(c, m.due-1); b.returned(c, L*20); b.expire(here, L*20);
   assert.equal(m.due, L*20+Bracket.RETURN);
+  m.extra = m.spare[0] = 0;
   act(a,'ready',L*20,true); act(c,'ready',L*20,true); b.expire(here, L*20);
-  assert.deepEqual([m.live, m.due, m.left], [true, 0, L]);
+  assert.deepEqual([m.live, m.due, m.left, m.extra, m.spare], [true, 0, L, 3, [3,3]]);
+});
+
+test('Обрывами закрытие боя не оттянуть без конца', () => {
+  const { b, m, here } = stuck(), c = m.pair[1];
+  let now = 1000;
+  b.expire(here, now);
+  for (let n = 0; n < 12 && m.winner === null; n++) {
+    now += 28000;
+    b.expire(here, now);
+    b.lost(c, now); now += 20000; b.returned(c, now); b.expire(here, now);
+  }
+  assert.equal(m.winner, -1);
 });
 
 test('Сеть закрывает застрявший бой и рассылает исход', () => {
@@ -219,6 +235,17 @@ test('Сеть закрывает застрявший бой и рассыла�
   host.lastTick = now; run(Bracket.LIMIT + 3000);
   assert.equal(m.winner, -1);
   assert.equal(x.state.tree.rounds[1][0].winner, x.state.me);
+});
+
+test('Сон организатора не идёт в срок, даже если сообщение опередило таймер', () => {
+  const { host, clients, start, flush } = network(4);
+  const m = host.tree.match(0), [a, b] = start(m);
+  b.command({t:'pause', id:m.id, value:true}); flush();
+  const held = m.held.slice();
+  host.clock -= 60000; m.since -= 60000;
+  a.command({t:'pause', id:m.id, value:true}); flush();
+  assert.ok(m.held[1] - held[1] < 1000, 'засчитано ' + (m.held[1] - held[1]));
+  assert.ok(m.since <= Date.now());
 });
 
 test('Прежний организатор срока до боя не ведёт, с ботом его тоже нет', () => {

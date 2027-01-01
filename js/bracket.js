@@ -78,7 +78,7 @@ class Bracket {
     for (let n = this.size / 2; n >= 1; n /= 2) {
       this.rounds.push(Array.from({ length:n }, (_, i) => ({
         id:id++, pair:n === this.size / 2 ? order.slice(i*2, i*2+2) : [null,null],
-        ready:[false,false], live:false, paused:[false,false], held:[0,0], since:0, spare:[3,3], left:Bracket.LIMIT, due:0, winner:null
+        ready:[false,false], live:false, paused:[false,false], held:[0,0], since:0, spare:[3,3], left:Bracket.LIMIT, due:0, extra:3, winner:null
       })));
     }
     this.advance();
@@ -136,14 +136,15 @@ class Bracket {
     }
   }
   halt(m, now) {
-    if (m.due) m.left = Math.max(Bracket.RETURN, m.due - now);
+    if (m.due) m.left = Math.max(0, m.due - now);
+    if (m.left < Bracket.RETURN && m.extra-- > 0) m.left = Bracket.RETURN;
     m.due = 0;
   }
   // Бой стоит из-за всех своих живых, а кто-то на связи уже прошёл дальше и ждёт пару:
   // после срока закрываем такой бой сами.
   // due — когда закроем, left — сколько осталось, если отсчёт остановлен.
   expire(here, now = Date.now()) {
-    const waiting = this.rounds.flat().some(m => m.winner === null && m.pair.includes(null) && m.pair.some(id => here.includes(id)));
+    const waiting = this.rounds.flat().some(m => m.winner === null && m.pair.includes(null) && m.pair.some(id => id >= 0 && here.includes(id)));
     let changed = false;
     for (const m of this.rounds.flat()) {
       if (m.winner !== null || m.pair.includes(null)) continue;
@@ -185,7 +186,7 @@ class Bracket {
       this.settle(m, now);
       m.ready[side] = msg.value;
       m.live = m.ready.every(Boolean);
-      if (m.live) Object.assign(m, { held:[0,0], left:Bracket.LIMIT, due:0 });
+      if (m.live) Object.assign(m, { held:[0,0], spare:[3,3], left:Bracket.LIMIT, due:0, extra:3 });
     } else if (msg.t === 'pause' && m.live && typeof msg.value === 'boolean') {
       this.settle(m, now);
       if (msg.value && !m.paused[side]) this.spare(m, side);

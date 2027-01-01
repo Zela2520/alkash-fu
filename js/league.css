@@ -63,7 +63,7 @@
 .lg-match button{background:#bb3542;color:var(--cream)}
 .lg-match button:is(:hover,:focus-visible){background:var(--gold);color:var(--ink)}
 #lg-feed{margin:auto auto max(16px,var(--b,0px));background:#200f20ee;border-radius:9px;padding:6px 12px;font-size:14px}
-#lg-feed b{color:#ff9187;flex:none}#lg-feed button{flex:none}
+#lg-feed b{color:#ff9187;flex:none}#lg-feed span{display:block}#lg-feed button{flex:none}
 #lg-dialog{background:#3a2036;border:3px solid #170d18;border-radius:8px;color:var(--paper);width:min(380px,93%);padding:24px}
 #lg-dialog::backdrop{background:#160b18bc}
 #lg-hold-wait:empty,#lg-next #lg-wait:empty{display:none}#lg-hold-wait,#lg-wait,#lg-call{color:var(--gold);font-variant-numeric:tabular-nums}

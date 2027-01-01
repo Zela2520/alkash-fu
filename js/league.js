@@ -18,7 +18,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   const picker = $('lg-fighter'), dialog = $('lg-dialog');
   const sizeButtons = [...$('lg-size').querySelectorAll('button')];
   let net, state, joining, fighter = 0, size = 4;
-  let active, notice = '', paused, onPause, skew = 0, feed, seq, lastSeq, held, lastSent, ticks, sounds;
+  let active, late = '', notice = '', paused, onPause, skew = 0, feed, seq, lastSeq, held, lastSent, ticks, sounds;
   const CLAIM = 'Забрать победу';
   const inputs = [], local = human(SOLO);
   const reset = () => { G.netView?.reset(); Keys.clear(); Touch.reset(); inputs.length = 0; held = 0; lastSent = -1; };
@@ -67,7 +67,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
   function leave(reason) {
     protectOnlineGame(false);
     if (dialog.open) dialog.close();
-    net?.close(); net = state = active = null; document.body.classList.remove('in-league');
+    net?.close(); net = state = active = null; late = ''; document.body.classList.remove('in-league');
     reset(); cleanHash();
     $('lg-notice').textContent = notice = '';
     $('lg-url').hidden = true;
@@ -85,14 +85,14 @@ function leagueUI({ show, screen, demo, begin, face }) {
 
   $('lg-hold-title').tabIndex = -1;
   // Ушедший не держит сетку вечно. Время считает организатор, здесь только отсчёт.
-  function countdown(wait, button, fallback, gone, bout) {
+  function countdown(wait, button, fallback, gone, bout, rest = '') {
     const side = bout ? bout.pair.indexOf(state.me) : 0, now = Date.now() - skew;
     const left = side => bout ? Bracket.claimIn(state.tree.players, bout, side, now) : null;
     const mine = left(side), theirs = left(1 - side), closing = bout && bout.due ? Math.max(0, bout.due - now) : null;
     const after = ms => { const s = Math.ceil(ms / 1000); return 'Через ' + (s / 60 | 0) + ':' + String(s % 60).padStart(2,'0'); };
     const text = mine === 0 ? gone + ' Победу можно забрать.' : mine ? after(mine) + ' сможешь забрать победу.' :
       theirs === 0 ? 'Соперник уже может забрать победу.' : theirs ? after(theirs) + ' соперник сможет забрать победу.' :
-      closing === null ? '' : after(closing) + (state.tree.players[bout.pair[1 - side]].bot ? ' победа достанется боту.' : ' обоим засчитают поражение.');
+      closing === null ? rest : after(closing) + (state.tree.players[bout.pair[1 - side]].bot ? ' победа достанется боту.' : ' обоим засчитают поражение.');
     // Отсчёт вслух не читаем, только предупреждение и конец.
     wait.setAttribute('aria-live', mine === 0 || theirs === 0 || Math.ceil(closing / 1000) === 30 ? 'polite' : 'off');
     if (wait.textContent !== text) wait.textContent = text;
@@ -112,7 +112,7 @@ function leagueUI({ show, screen, demo, begin, face }) {
     countdown($('lg-wait'), $('lg-take'), () => $($('lg-action').hidden || $('lg-action').disabled ? 'lg-watch-link' : 'lg-action'),
       'Соперник не выходит.', !active && screen() === 'league' && net.myMatch);
     // Зритель чужого боя тоже видит, что его ждут.
-    countdown($('lg-call'), null, null, 'Твой соперник не выходит.', active?.side < 0 && net.myMatch);
+    countdown($('lg-call'), null, null, 'Твой соперник не выходит.', active?.side < 0 && net.myMatch, late);
   }
   const claim = (question, id) => confirmOnlineAction(question, CLAIM, () => command('claim', id));
   $('lg-claim').onclick = () => claim('Завершить бой и забрать победу?', active.id);
@@ -336,10 +336,10 @@ function leagueUI({ show, screen, demo, begin, face }) {
     // При подключении очередного зрителя сохраняем текущие кнопки и прокрутку.
     const changed = !state || JSON.stringify(state.tree) !== JSON.stringify(next.tree);
     if (state && !state.tree.rounds.length && next.tree.rounds.length) $('lg-url').hidden = true;
-    const due = state && !active && matches().find(m => m.winner === null && !m.live && m.pair.includes(state.me) && !m.pair.includes(null));
+    const due = state && !(active?.side >= 0) && matches().find(m => m.winner === null && !m.live && m.pair.includes(state.me) && !m.pair.includes(null));
     state = next;
     const settled = due && matches().find(m => m.id === due.id);
-    if (settled && settled.winner !== null) notice = settled.winner === state.me ? 'Победа без боя.' : 'Время вышло. Тебе засчитано техническое поражение.';
+    if (settled && settled.winner !== null) late = notice = settled.winner === state.me ? 'Победа без боя.' : 'Время вышло. Тебе засчитано техническое поражение.';
     if (Number.isFinite(next.now)) skew = Date.now() - next.now;
     protectOnlineGame(net.exitRisk);
     const mine = net.myMatch;
@@ -356,13 +356,14 @@ function leagueUI({ show, screen, demo, begin, face }) {
       }
       active = null; reset(); demo();
     }
-    if (!bout) return board(changed);
+    if (!bout) { if (notice !== late) notice = (late + ' ' + notice).trim(); late = ''; return board(changed); }
     const side = bout.pair.indexOf(state.me);
     const watching = side < 0;
     const fresh = !active;
     const stopped = away(bout) || bout.paused.some(Boolean);
     if (dialog.open && (fresh || watching || !stopped)) dialog.close();
     if (fresh) {
+      if (!watching) late = '';
       const vsBot = !watching && !!state.tree.players[bout.pair[1-side]].bot;
       active = { id:bout.id, side, vsBot, simulate:side === Bracket.hostSide(state.tree.players, bout) };
       seq = ticks = 0; lastSeq = -1; sounds = []; feed = false;
