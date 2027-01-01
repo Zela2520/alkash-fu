@@ -20,3 +20,10 @@
 .touch #medal{left:auto;right:calc(var(--r,0px) + 8px);translate:none;top:calc(env(safe-area-inset-top,0px) + 4px);gap:7px;padding:3px 10px 3px 5px;border-width:3px;font-size:14px;box-shadow:0 3px #170f18}
 .touch #medal small{font-size:10px}
 .touch #medal svg{width:28px;height:28px;border-width:2px}
+/* телефон: выход всегда на виду, рядом с заголовком */
+.touch #honor .ticket{display:flex;flex-direction:column}
+.touch #honor .strap{order:-2}
+.touch #honor nav{order:-1;position:sticky;top:env(safe-area-inset-top,0px);z-index:1;display:flex;justify-content:flex-end;height:0;margin:0}
+.touch #honor nav button{flex:none;width:auto;height:44px}
+/* награда и так в списке, а плашка закрыла бы выход */
+[data-cur=honor] #medal{display:none}

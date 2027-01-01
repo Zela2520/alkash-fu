@@ -563,3 +563,16 @@ test('Enter и кнопка геймпада, которыми добивали 
   app.cur = null; assert.equal(enter(), false, 'в бою Enter — это выпить');
   assert.match(ui, /if \(k === 'ok'\) \{ if \(hasty\(\)\) return;/);
 });
+
+test('«Назад» при выборе соперника снимает своего бойца, второе нажатие ведёт в меню', () => {
+  const code = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8').match(/  const back = [\s\S]*?\n  \};\n/)[0];
+  for (const mode of ['solo', 'duo']) {
+    const log = [], cards = { scrollTop: 140 }, el = { cards, c3: { focus: () => log.push('фокус c3') } };
+    const ctx = { mode, picks: [3], online: { active: false, back: () => log.push('комната') }, $: id => el[id], show: id => log.push(id) };
+    ctx.openSelect = m => { ctx.picks = []; cards.scrollTop = 0; log.push('выбор ' + m); };
+    vm.createContext(ctx); vm.runInContext(code + 'globalThis.back = back;', ctx);
+    ctx.back(); assert.deepEqual(log, ['выбор ' + mode, 'фокус c3']); assert.equal(cards.scrollTop, 140, 'список не прыгает');
+    ctx.back(); assert.equal(log.at(-1), 'menu');
+    ctx.picks = [3]; ctx.mode = 'online'; ctx.online.active = true; ctx.back(); assert.equal(log.at(-1), 'комната');
+  }
+});

@@ -167,7 +167,7 @@ class Fighter {
     } else if (this.st === 'getup') {
       target = POSE.crouch; rate = 13; this.inv = Math.max(this.inv, .1); if (this.t > .3) this.set('idle');
     } else if (this.st === 'stun') {
-      target = Object.assign({}, POSE.stun, { lean: .15 + Math.sin(this.t * 7) * .16, hd: Math.sin(this.t * 7) * .4 }); face = this.shockT > 0 ? 'h' : 'z'; if (this.shockT > 0) { target.hFx = 60 + rnd(-14, 14); target.hBx = -50 + rnd(-14, 14); target.hFy = target.hBy = -36 + rnd(-14, 14); target.lean = rnd(-.14, .14); rate = 60; } if (this.t > this.stun) this.set('idle');
+      target = Object.assign({}, POSE.stun, { lean: .15 + Math.sin(this.t * 7) * .16, hd: Math.sin(this.t * 7) * .4 }); face = this.shockT > 0 ? 'h' : 'z'; if (this.shockT > 0) { target.hFx = 60 + rnd(-14, 14); target.hBx = -50 + rnd(-14, 14); target.hFy = target.hBy = -36 + rnd(-14, 14); target.lean = rnd(-.14, .14); rate = 60; } if (this.t > this.stun) this.set(on ? 'idle' : 'jump');
     } else if (this.st === 'stumble') {
       const k = this.t / .55; target = Object.assign({}, POSE.hitLow, { lean: .5 * this.dv, fFx: 10 + Math.cos(this.t * 22) * 44, fBx: 10 - Math.cos(this.t * 22) * 44, hFx: 60, hFy: -30, hBx: -40, hBy: -30 }); this.vx = this.dv * this.dir * 270 * (1 - k * .5); drag = 0; face = 'h'; rate = 24; if (k >= 1) this.set('idle');
     } else if (this.st === 'pass') {
