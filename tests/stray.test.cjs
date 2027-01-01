@@ -14,11 +14,11 @@ test('Касание, пропустившее повтор, не нажимае
   s.press(1500); assert.equal(s.blocks(1550), false);
 });
 
-test('Пока игрок добивает кнопку удара, итог не закрывается, но защита не вечная', () => {
+test('Пока игрок добивает кнопку удара, итог не закрывается, сколько бы он ни бил, а после паузы отвечает', () => {
   const s = load();
   s.hold(0);
-  for (let t = 200; t <= 2600; t += 300) { s.press(t); assert.equal(s.blocks(t + 50), true, t); }
-  s.press(3100); assert.equal(s.blocks(3150), false);
+  for (let t = 200; t <= 8300; t += 300) { s.press(t); assert.equal(s.blocks(t + 50), true, t); }
+  s.press(8900); assert.equal(s.blocks(8950), false);
 });
 
 test('Вне итога нажатия не задерживаются, нажатие без касания теряется не больше одного раза', () => {
