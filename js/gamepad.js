@@ -25,17 +25,24 @@ const Pads = {
   of(side, duo) {
     const pads = this.list();
     if (!duo) return pads[0];
-    return pads.find((p, i) => (this.slot(p, i, pads.length) === 'A' ? 0 : 1) === side);
+    return pads.find((p, i) => (this.slot(p, i, pads) === 'A' ? 0 : 1) === side);
   },
   // Оставшийся из двух геймпадов ведёт прежнего бойца до следующего выбора бойцов.
-  slot(p, i, count) { return count === 2 ? 'AB'[i] : this.seen.get(p.index)?.slot || 'S'; },
+  // Подключённый посреди боя геймпад получает свободного бойца.
+  slot(p, i, pads) {
+    const [mine, other] = [p, pads[1 - i]].map(q => q && this.seen.get(q.index)?.slot);
+    if (pads.length === 1) return mine || 'S';
+    if (mine && !other) return mine === 'S' ? 'B' : mine;
+    if (other && !mine) return other === 'A' ? 'B' : 'A';
+    return !mine || mine === 'S' ? 'AB'[i] : mine;
+  },
   regroup() { for (const s of this.seen.values()) s.slot = 'S'; },
   newFight() { for (const s of this.seen.values()) s.played = false; },
   poll() {
     const pads = this.list(), want = new Set(), now = new Map(); let used = false;
     pads.forEach((p, i) => {
       const [x, y] = p.axes, down = b => b.some(n => p.buttons[n]?.pressed), stick = { l: x < -.45, r: x > .45, d: y > .6 }, menu = { left: x < -.6, right: x > .6, up: y < -.6, down: y > .6 };
-      const was = this.seen.get(p.index), slot = this.slot(p, i, pads.length), before = was?.held || {}, held = {}; let played = !!was?.played;
+      const was = this.seen.get(p.index), slot = this.slot(p, i, pads), before = was?.held || {}, held = {}; let played = !!was?.played;
       for (const k of KEYS) if (stick[k] || down(this.BUTTONS[k])) { want.add('P' + slot + k); used = played = true; }
       for (const k in this.MENU) held[k] = !!menu[k] || down(this.MENU[k]);
       now.set(p.index, {slot, held, played}); for (const k in held) if (held[k] && !before[k]) { used = true; this.fresh = this.fresh || []; this.fresh.push(k); }

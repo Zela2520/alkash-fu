@@ -15,12 +15,12 @@
   const afterFight = (from, id) => !from && !!id && !['pause', 'help', 'league-hold', 'spectate'].includes(id);
   const show = id => { const from = cur; if (afterFight(from, id)) Stray.hold(); if (from && $(from).contains(document.activeElement)) left[from] = document.activeElement; cur = id; document.body.dataset.cur = id || 'fight'; if (id === 'menu') { greet(); atMenu(); } $('net-hud').hidden = (!!id && id !== 'spectate') || mode !== 'online'; Touch.reset(); for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); paintCoach(); if (id) { const back = id === 'menu' || from === 'help' ? left[id] : null, b = back?.offsetParent && !back.disabled ? back : id === 'league-hold' ? $('lg-hold-title') : $(id).querySelector('button:not(:disabled):not([hidden])'); b && b.focus({ preventScroll: true }); } else document.activeElement && document.activeElement.blur(); };
   // --- приглашение посреди боя ---
-  let invited = false;
-  addEventListener('hashchange', () => { invited = !online.active && !league.active; });
+  let invited = '';
+  addEventListener('hashchange', () => { invited = online.active || league.active || !INVITE_SCREENS.includes(cur) ? location.hash : ''; });
   function atMenu() {
     if (!invited) return;
-    invited = false;
-    setTimeout(() => { online.joinLink(); league.joinLink(); });
+    const hash = invited; invited = '';
+    setTimeout(() => { history.replaceState(null, '', hash); online.joinLink(); league.joinLink(); });
   }
   // ---
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
@@ -320,6 +320,8 @@
 
   addEventListener('pointerdown', e => Stray.press(!cur, e.pointerType === 'touch'), true);
   addEventListener('click', e => { if (e.detail && Stray.blocks(!!cur)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  const hasty = () => { Stray.press(false, true); return Stray.blocks(true); };
+  addEventListener('keydown', e => { if (cur && ['Enter', 'NumpadEnter', 'Space'].includes(e.code) && hasty()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   // --- геймпад: в меню ходит как клавиатура ---
   const skip = e => { if (G.phase !== 'replay' || cur || e?.metaKey || e?.ctrlKey || e?.altKey || /^F\d/.test(e?.code)) return false; e?.preventDefault(); e?.stopImmediatePropagation(); Touch.reset(); Keys.clear(); if (G.pt > .4) G.skipReplay(); return true; }; // первые мгновения игрок ещё добивает
@@ -335,7 +337,7 @@
     if (!cur) { if (k === 'pause') pause(); if (k === 'skip' && Training.active) Training.skip(); return; }
     if (k === 'pause') { if (cur === 'pause') resume(); return; }
     if (k === 'back') return key('Escape');
-    if (k === 'ok') { const e = document.activeElement; if ($(cur).contains(e)) e.click(); return; }
+    if (k === 'ok') { if (hasty()) return; const e = document.activeElement; if ($(cur).contains(e)) e.click(); return; }
     if (k !== 'skip') key('Arrow' + k[0].toUpperCase() + k.slice(1));
   };
 

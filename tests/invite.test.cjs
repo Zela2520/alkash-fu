@@ -19,17 +19,23 @@ test('Ссылка друга открывается с экранов меню,
   for (const screen of [null, 'pause', 'over', 'league', 'league-hold']) { const r = room(screen); r.join(); assert.equal(r.opened.length, 0, String(screen)); }
 });
 
-test('Ссылка, пришедшая посреди боя, срабатывает один раз при выходе в меню', () => {
-  const ui = read('ui.js'), code = ui.match(/  \/\/ --- приглашение посреди боя ---\n([\s\S]*?)\n  \/\/ ---/)?.[1];
+test('Ссылка, пришедшая посреди боя или чужой комнаты, срабатывает один раз при выходе в меню', () => {
+  const code = read('ui.js').match(/  \/\/ --- приглашение посреди боя ---\n([\s\S]*?)\n  \/\/ ---/)?.[1], list = read('match.js').match(/const INVITE_SCREENS = .*;/)[0];
   assert.ok(code);
-  const on = {}, calls = [], later = [];
-  const app = { cur: null, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => later.push(f), location: { hash: '#room=A' },
-    online: { active: false, joinLink: () => calls.push('room') }, league: { active: false, joinLink: () => calls.push('cup') } };
-  const atMenu = vm.runInNewContext(code + '\natMenu', app), run = () => { atMenu(); later.splice(0).forEach(f => f()); };
-  run(); assert.deepEqual(calls, []);
-  on.hashchange(); run(); assert.deepEqual(calls, ['room', 'cup']);
-  run(); assert.equal(calls.length, 2);
-  app.online.active = true; on.hashchange(); app.online.active = false; run(); assert.equal(calls.length, 2, 'уже вошли по этой ссылке');
+  const play = (cur, active) => {
+    const on = {}, calls = [], later = [], location = { hash: '' };
+    const app = { cur, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => later.push(f), location, history: { replaceState: (a, b, hash) => { location.hash = hash; } },
+      online: { active, joinLink: () => calls.push(location.hash) }, league: { active: false, joinLink() {} } };
+    const atMenu = vm.runInNewContext(list + code + '\natMenu', app), menu = () => { atMenu(); later.splice(0).forEach(f => f()); };
+    menu(); assert.deepEqual(calls, []);
+    location.hash = '#room=A'; on.hashchange();
+    if (active) location.hash = ''; // выход из комнаты чистит адрес
+    menu(); menu();
+    return calls;
+  };
+  assert.deepEqual(play(null, false), ['#room=A']);
+  assert.deepEqual(play('room', true), ['#room=A'], 'своя комната закрыта, зовёт друг');
+  assert.deepEqual(play('menu', false), [], 'из меню комната открывается сразу, после выхода обратно не затягивает');
 });
 
 test('Ссылка на турнир не уводит из живой комнаты, выбирающей бойца', () => {

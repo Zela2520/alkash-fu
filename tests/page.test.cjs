@@ -551,3 +551,15 @@ test('За одной клавиатурой счёт встреч копитс�
   context.G.o.mode = 'solo'; context.G.o.onDecided = () => ({ level: null }); context.last = {}; context.advice = () => ''; context.habit = () => '';
   results(f[0]); assert.equal(row(), undefined, 'с ботом счёта нет');
 });
+
+test('Enter и кнопка геймпада, которыми добивали соперника, не проскакивают итог', () => {
+  const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8'), code = ui.match(/  const hasty = [^\n]*\n[^\n]*/)?.[0];
+  assert.ok(code);
+  const clock = { now: 1000 }, app = { cur: 'over', Date: { now: () => clock.now }, addEventListener: (t, f) => { app.key = f; } };
+  const hasty = vm.runInNewContext(fs.readFileSync(path.join(root, 'js/stray.js'), 'utf8') + 'Stray.hold();' + code + '\nhasty', app);
+  const enter = () => { let stopped = false; app.key({ code: 'Enter', preventDefault() {}, stopImmediatePropagation() { stopped = true; } }); return stopped; };
+  for (let i = 0; i < 12; i++) { clock.now += 200; assert.equal(i % 2 ? enter() : hasty(), true); }
+  clock.now += 800; assert.equal(enter(), false); assert.equal(hasty(), false);
+  app.cur = null; assert.equal(enter(), false, 'в бою Enter — это выпить');
+  assert.match(ui, /if \(k === 'ok'\) \{ if \(hasty\(\)\) return;/);
+});
