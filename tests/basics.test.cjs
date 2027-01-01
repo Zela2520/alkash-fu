@@ -134,6 +134,16 @@ test('Гость узнаёт про блок, хотя таймера боли 
   assert.match(B.note, /блок|Держи/i);
 });
 
+test('Новый бой начинается без подсказки и счётчиков прошлого, новый раунд их не трогает', () => {
+  const B = load(); B.restore(null, false, null); const first = online();
+  first.f[1].stam = 5; B.step(first, {}, .1); assert.match(B.note, /сил/i);
+  first.phase = 'intro'; B.step(first, {}, .1); assert.match(B.note, /сил/i, 'следующий раунд того же боя');
+  B.seen.hurt = 3;
+  const next = online({ phase: 'intro' });
+  B.step(next, {}, .1);
+  assert.equal(B.note, '', 'пропала ещё до гонга'); assert.equal(B.seen.hurt, 0);
+});
+
 test('Зрителю, вдвоём за клавиатурой и до гонга подсказок нет', () => {
   for (const o of [{ o: { mode: 'online', watching: true } }, { o: { mode: 'duo' } }, { phase: 'intro' }]) {
     const B = load(); B.restore(null, false, null);

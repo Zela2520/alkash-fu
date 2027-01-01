@@ -41,7 +41,7 @@ function honorUI({ show }) {
       return `<li class="${got ? 'got' : ''}">${cap(a)}<div><b>${a.name}</b><p>${a.text}.${left}</p><span class="sr">${got ? 'Получена' : 'Ещё не получена'}</span></div></li>`;
     }).join('');
   };
-  const open = () => { sync(); paint(); show('honor'); };
+  const open = () => { sync(); paint(); show('honor'); $('honor').scrollTop = 0; };
   addEventListener('storage', e => {
     if (e.key !== 'alkashfu.honor' || e.newValue === null) return;
     sync();

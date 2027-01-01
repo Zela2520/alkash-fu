@@ -116,7 +116,14 @@
   $('settings-back').onclick = go(() => show('menu'));
   $('b-solo').onclick = go(() => store.get('trained', false) ? openSelect('solo') : show('first')); $('b-cup').onclick = go(() => cupGo()); $('b-duo').onclick = go(() => { evening = [0, 0]; openSelect('duo'); });
   $('b-keys').onclick = go(() => { helpFrom = 'menu'; show('help'); }); $('b-pkeys').onclick = go(() => { helpFrom = 'pause'; show('help'); }); $('lg-keys').onclick = go(() => { $('lg-keys').focus(); helpFrom = 'league-hold'; show('help'); $('help').scrollTop = 0; });
-  $('b-hback').onclick = go(() => closeHelp()); const back = () => mode === 'online' && online.active ? online.back() : show('menu');
+  $('b-hback').onclick = go(() => closeHelp());
+  // Свой боец уже выбран: сначала снимаем его, второе нажатие ведёт в меню.
+  const back = () => {
+    if (mode === 'online' && online.active) return online.back();
+    if (!picks.length) return show('menu');
+    const [mine] = picks, top = $('cards').scrollTop;
+    openSelect(mode); $('cards').scrollTop = top; $('c' + mine).focus({ preventScroll: true });
+  };
   $('b-back').onclick = go(back);
   const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.warm) return online.cool(); if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
@@ -219,7 +226,7 @@
     $('cup-t').textContent = cup.champ === cup.me ? 'Турнир выигран!' : cup.out ? `Вылет: ${cup.outAt}. Чемпион — ${who(cup.champ).name}` : `${STAGE[cup.stage]}: против тебя ${who(foe).name}`;
     $('cup-tip').textContent = over ? '' : habit(who(foe));
     $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && cupWinner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
-    $('b-fight').style.display = over ? 'none' : ''; $('b-fight').textContent = 'В бой'; show('cup'); focusStage();
+    $('b-fight').hidden = over; $('b-fight').textContent = 'В бой'; show('cup'); focusStage();
   };
   const cupEnd = (won, a) => {
     // В старом game.js результат впервые фиксируется здесь, в новом — при нокауте.
