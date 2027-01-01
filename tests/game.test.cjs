@@ -261,6 +261,42 @@ test('Обрыв регистрации не прерывает разминку
   assert.equal(host.elements.invite.hidden, false, 'восстановилась ещё во время разминки');
 });
 
+test('Друг ушёл, не ответив на реванш: в разминке кнопка «Реванш» снова работает', () => {
+  for (const asks of ['host', 'guest']) {
+    const { browser, flush } = duelNetwork();
+    const host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash), sides = { host, guest };
+    host.match.pick(3); guest.match.pick(1); flush();
+    host.G.winner = host.G.f[0]; host.G.phase = 'over'; host.match.step(1 / 60); flush();
+    assert.equal(host.screen(), 'over');
+    sides[asks].match.again(); flush();
+    assert.equal(host.elements['b-again'].textContent, asks === 'host' ? 'Ждём соперника…' : 'Принять реванш');
+    guest.match.leave(); flush();
+    host.match.pick(3); host.elements['warm-up'].onclick();
+    assert.equal(host.match.warm, true);
+    assert.deepEqual([host.elements['b-again'].disabled, host.elements['b-again'].textContent], [false, 'Реванш'], asks);
+  }
+});
+
+test('Регистрация оборвалась на выборе бойца: комната не зовёт друга, пока связь не вернётся', () => {
+  for (const choose of [host => host.match.pick(5), host => host.match.back()]) {
+    const net = duelNetwork(), host = net.browser('');
+    host.match.pick(3); host.elements['room-action'].onclick();
+    net.hostPeer.emit('disconnected');
+    assert.deepEqual([host.screen(), host.elements['sel-t'].textContent], ['select', 'Восстанавливаем связь…']);
+    choose(host);
+    assert.equal(host.elements['room-title'].textContent, 'Восстанавливаем связь');
+    assert.equal(host.elements.invite.hidden, true);
+    assert.equal(host.elements['warm-up'].hidden, true);
+    net.hostPeer.emit('open'); net.flush();
+    assert.equal(host.elements.invite.hidden, false);
+    assert.equal(host.elements['warm-up'].hidden, false, 'выбор сохранён');
+  }
+  const net = duelNetwork(), host = net.browser('');
+  host.elements['room-action'].onclick();
+  net.hostPeer.emit('disconnected'); net.hostPeer.emit('open'); net.flush();
+  assert.deepEqual([host.screen(), host.elements['sel-t'].textContent], ['select', 'Выбери бойца'], 'связь вернулась раньше выбора');
+});
+
 test('Перезагрузка дуэли требует подтверждения у обоих только во время боя', () => {
   const net = duelNetwork(), { browser, flush } = net;
   const host = browser('');

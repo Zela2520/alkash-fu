@@ -117,7 +117,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
       if (qr.isDark(y, x)) ctx.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6);
     offline = '';
-    if (screen() !== 'select' && !warm) lobby();
+    if (screen() === 'select') $('sel-t').textContent = 'Выбери бойца';
+    else if (!warm) lobby();
   }
   $('copy').onclick = async () => {
     const field = $('room-url'), how = await sendLink(field.value, 'Выходи во двор! Бой один на один:');
@@ -170,7 +171,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       },
       wait(msg) {
         // Комната восстанавливает регистрацию сама. Не вышло — придёт fail.
-        if (warm) { offline = msg; return; }
+        offline = msg;
+        if (warm) return;
         resetInput();
         if (stage === 'fight') G.paused = true;
         if (stage === 'lobby') {
@@ -184,9 +186,10 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
       },
       left(reason) {
         const picking = stage === 'lobby' && screen() === 'select', fighting = stage === 'fight';
-        resuming = false;
+        resuming = false; offline = '';
         resetInput();
         setStage('lobby'); choices[1] = null; votes = [false,false]; holds = [false,false]; score = [0,0];
+        syncVotes();
         $('ping').textContent = '';
         if (G.o.mode !== 'demo') demo();
         if (picking) { $('sel-t').textContent = reason + ' Выбери бойца'; return; }
@@ -219,8 +222,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     select('online');
   }
   function lobby() {
-    if (!room.connected && room.ever) {
-      page('Восстанавливаем связь', valid(choices[side]) ? 'Выбор сохранён. Ждём соперника…' : 'Ждём соперника…');
+    if (!room.connected && (room.ever || offline)) {
+      page('Восстанавливаем связь', !room.ever ? offline : valid(choices[side]) ? 'Выбор сохранён. Ждём соперника…' : 'Ждём соперника…');
       return;
     }
     for (const i of [0,1]) {
@@ -382,8 +385,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     back() { if (valid(previousPick)) pick(previousPick); else lobby(); },
     get active() { return !!room && !warm; }, get warm() { return warm; },
     cool() {
-      stopWarm();
-      if (offline) page('Восстанавливаем связь', offline); else lobby();
+      stopWarm(); lobby();
       calmAt = Date.now() + 700; // второй щелчок по «В комнату» попал бы в «Выйти»
     }, get code() { return room?.code; },
     get fighting() { return stage === 'fight'; },
