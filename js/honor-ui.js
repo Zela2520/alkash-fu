@@ -49,7 +49,7 @@ function honorUI({ show, face }) {
   const wardrobe = () => {
     const at = document.activeElement?.dataset?.i;
     $('wear-t').textContent = `Вторая одежда: ${book.wear.length} из ${CHARS.length}`;
-    $('wear-p').textContent = Honor.WEAR + ' На карточке видно, скольких соседей он уже победил.' + (book.wear.length ? ' Нажми на бойца, чтобы переодеть.' : '');
+    $('wear-p').textContent = Honor.WEAR + (book.wear.length < CHARS.length ? ' На карточке — сколько соседей побито этим бойцом.' : '') + (book.wear.length ? ' Нажми на бойца, чтобы переодеть.' : '');
     $('wear').innerHTML = CHARS.map((c, i) => {
       const open = book.wear.includes(i), on = wears(i), of = CHARS.length - 1, n = Honor.beaten(book, i);
       return `<button data-i="${i}"${open ? ` aria-pressed="${on}"` : ' disabled'} aria-label="${c.name}, вторая одежда${open ? '' : `: ещё не открыта, побито соседей ${n} из ${of}`}"><img alt="" src="${face(i + (on || !open ? CHARS.length : 0))}">${open ? '' : `<small>${n}/${of}</small>`}</button>`;

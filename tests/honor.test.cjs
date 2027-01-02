@@ -62,7 +62,7 @@ function tab(storage, G = {}) {
       addEventListener(type, cb) { events[type] = cb; },
       store: { get: k => plain(storage?.[k] ?? null), set(k,v) { if (storage) storage[k] = plain(v); } }
     });
-  return { ...ui, elements, notify() { events.storage?.({ key: 'alkashfu.honor' }); } };
+  return { ...ui, elements, document, notify() { events.storage?.({ key: 'alkashfu.honor' }); } };
 }
 
 test('Вторая вкладка не стирает награды и победы бойцов из первой', () => {
@@ -195,4 +195,13 @@ test('Бой передаёт соперника, счёт соседей скл
   a.open(); assert.match(a.elements.wear.innerHTML, /побито соседей 6 из 7/); assert.equal(a.wears(2), false);
   G.o.p2 = 7; a.fight(true); assert.equal(a.wears(2), true);
   data.honor = { got: ['first'], by: [1] }; assert.equal(tab(data).wears(2), true);
+});
+
+test('Запись из другой вкладки не сбивает фокус с бойца, а при всех открытых счёт не объясняют', () => {
+  const data = { wear: { wear: [2], beat: [] } }, a = tab(data); let focused = 0;
+  a.open(); assert.match(a.elements['wear-p'].textContent, /побито этим бойцом/);
+  a.elements.wear.children = { 2: { focus: () => focused++ } };
+  a.document.activeElement = { dataset: { i: '2' } }; a.notify(); assert.equal(focused, 1);
+  a.document.activeElement = { dataset: {} }; a.notify(); assert.equal(focused, 1);
+  data.wear.wear = CHARS.map((_, i) => i); a.notify(); assert.doesNotMatch(a.elements['wear-p'].textContent, /побито этим/);
 });
