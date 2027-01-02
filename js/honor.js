@@ -20,14 +20,21 @@ const Honor = {
     cop: { name: 'Договорились', text: 'Победи участкового в «Ночи на районе»', icon: 'M12 5l2 4.500 5 .5-3.700 3.300 1 4.700-4.300-2.500-4.300 2.500 1-4.700L5 10l5-.5z', ok: e => e.won && e.boss },
     night10: { name: 'Хозяин района', text: 'Десять побед за одну ночь', icon: 'M5 17l-1-9 4.500 3.500L12 6l3.500 5.500L20 8l-1 9z', ok: e => e.won && e.no >= 10 }
   },
-  fresh: () => ({ got: [], by: [] }),
+  // вторая одежда бойца: обход двора, титул или пять побед за ночь
+  WEAR: 'Победи всех соседей, выиграй турнир с ботами или продержись пять побед за ночь: этот боец получит вторую одежду.',
+  dressed: e => e.won && (e.walked || e.champ || e.no >= 5),
+  fresh: () => ({ got: [], by: [], wear: [] }),
   restore(book) {
     if (!Array.isArray(book?.got) || !Array.isArray(book.by)) return this.fresh();
-    return { got: [...new Set(book.got)].filter(id => Object.hasOwn(this.LIST, id)), by: [...new Set(book.by)].filter(i => Number.isInteger(i) && i >= 0 && i < CHARS.length) };
+    const people = a => [...new Set(Array.isArray(a) ? a : [])].filter(i => Number.isInteger(i) && i >= 0 && i < CHARS.length);
+    const got = [...new Set(book.got)].filter(id => Object.hasOwn(this.LIST, id)), by = people(book.by);
+    // Раньше не записывали, кем взяли титул и ночь: одежду получает первый победивший боец.
+    return { got, by, wear: book.wear ? people(book.wear) : got.includes('champ') || got.includes('night5') ? by.slice(0, 1) : [] };
   },
   // записывает бой в книгу и возвращает новые награды
   earn(book, e) {
     if (e.won && !book.by.includes(e.me.id)) book.by.push(e.me.id);
+    if (this.dressed(e) && !book.wear.includes(e.me.id)) book.wear.push(e.me.id);
     const now = Object.keys(this.LIST).filter(id => !book.got.includes(id) && this.LIST[id].ok(e, book));
     book.got.push(...now); return now;
   }

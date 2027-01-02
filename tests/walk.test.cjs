@@ -42,7 +42,7 @@ test('Меню помнит обход: кто дальше и сколько п
 });
 
 function solo() {
-  const values = {}, awards = [];
+  const values = {}, awards = [], walked = [];
   const read = name => fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8');
   const code = ['art','world','fighter','game','walk','rematch'].map(read).join('\n');
   const { G, CHARS, soloScore } = new Function('matchMedia', 'Snd', 'localStorage',
@@ -50,11 +50,11 @@ function solo() {
     getItem: key => values[key], setItem: (key,v) => { values[key] = v; }
   });
   const start = () => {
-    const onDecided = soloScore(G, { fight: won => awards.push(won) });
+    const onDecided = soloScore(G, { fight: (won, extra) => { awards.push(won); walked.push(!!extra?.walked); } });
     G.start({ mode:'solo', p1:0, p2:1, diff:1, onDecided });
     G.onEnd = w => onDecided(w === G.f[0]);
   };
-  return { G, CHARS, awards, start, read: key => JSON.parse(values['alkashfu.' + key] ?? 'null'),
+  return { G, CHARS, awards, walked, start, read: key => JSON.parse(values['alkashfu.' + key] ?? 'null'), write: (key, v) => { values['alkashfu.' + key] = JSON.stringify(v); },
     end(side) { G.phase = 'fight'; G.end(G.f[side]); } };
 }
 
@@ -83,4 +83,11 @@ test('При поражении не теряется серия и не доб�
   assert.equal(read('beaten'), null);
   assert.equal(G.o.onDecided(false).level, 0);
   assert.deepEqual(awards, [false,false]);
+});
+
+test('Последний побитый сосед засчитывает бойцу обход двора, остальные победы и поражение нет', () => {
+  const s = solo(), ids = s.CHARS.map(c => c.id);
+  s.start(); s.end(0); s.end(0); assert.deepEqual(s.walked, [false]);
+  const last = solo(); last.write('beaten', ids.slice(2)); last.start(); last.end(1); last.end(1); assert.deepEqual(last.walked, [false], 'проиграл последнему');
+  const done = solo(); done.write('beaten', ids.slice(2)); done.start(); done.end(0); done.end(0); assert.deepEqual(done.walked, [true]);
 });

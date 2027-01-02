@@ -59,10 +59,12 @@
   const cardCv = [...document.querySelectorAll('#cards canvas')];
   const cardColors = ['#d77338','#3874ae','#60854f','#d85384','#755cb5','#a73c43','#e9af28','#298c91'];
   cardCv.forEach((cv,i) => cv.style.setProperty('--card', cardColors[i]));
+  // свой боец в надетой одежде, соперники в обычной, двойник всегда в другой
+  const second = i => { const on = !['online', 'duo'].includes(mode) && honor.wears(i); return picks.length ? picks[0] === i && !on : on; };
   const drawCards = t => cardCv.forEach((cv, i) => {
     const c = cv.getContext('2d'), hot = cv.parentNode.matches(':hover,:focus-visible'), p = Object.assign({}, hot ? POSE.crane : i % 2 ? POSE.drunk : POSE.guard); c.clearRect(0, 0, 380, 270);
     c.fillStyle = 'rgba(29,17,24,.35)'; ell(c, 190, 256, 80, 9); c.fill(); c.save(); c.translate(182, 256); c.scale(.8, .8);
-    p.hy += Math.sin(t * 2.4 + i) * 3; p.hFy += Math.sin(t * 2 + i) * 6; p.hBy += Math.cos(t * 2 + i) * 6; drawFighter(c, picks.length === 1 && picks[0] === i ? twin(CHARS[i]) : CHARS[i], p, { t: t + i, bac: hot ? 2 : .8, face: hot ? 'w' : 'n', openF: true, openB: true }); c.restore();
+    p.hy += Math.sin(t * 2.4 + i) * 3; p.hFy += Math.sin(t * 2 + i) * 6; p.hBy += Math.cos(t * 2 + i) * 6; drawFighter(c, redress(CHARS[i], second(i)), p, { t: t + i, bac: hot ? 2 : .8, face: hot ? 'w' : 'n', openF: true, openB: true }); c.restore();
   });
   const tag = (i, text, cls = '') => { const e = document.createElement('em'); e.textContent = text; e.className = cls; $('c' + i).append(e); };
   const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (['solo','online'].includes(mode) && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
@@ -77,7 +79,8 @@
   const begin = o => {
     if (o.warm) o.diff = diff;
     mode = o.mode; last = o; Pads.newFight(); Keys.clear(); Snd.init(); show(null);
-    G.start(mode === 'solo' && !o.warm ? { ...o, onDecided: soloScore(G, honor) } : o);
+    const alone = ['solo', 'cup', 'night', 'tare'].includes(mode) && !o.warm;
+    G.start(alone ? { ...o, wear: honor.wears(o.p1), onDecided: mode === 'solo' ? soloScore(G, honor) : o.onDecided } : o);
   };
   const drawDiff = () => { $('diff').innerHTML = '<span>Сложность:</span>' + DIFF.map((d, i) => `<button id="d${i}" aria-pressed="${i === diff}">${d.name}</button>`).join(''); DIFF.forEach((d, i) => $('d' + i).onclick = () => { setDiff(i); $('d' + i).focus(); }); };
   const setDiff = i => { diff = i; store.set('diff', i); drawDiff(); };
@@ -213,6 +216,8 @@
     cup = next; openCup();
   };
   const face = n => { if (!faces) faces = [...Array(CHARS.length * 2).keys()].map(i => { const cv = document.createElement('canvas'); cv.width = 108; cv.height = 96; const c = cv.getContext('2d'); c.translate(50, 56); c.scale(1.12, 1.12); drawHead(c, who(i), 'n', 1, 1); return cv.toDataURL(); }); return faces[n]; };
+  // Как видит себя игрок: он во второй одежде, его двойник в обычной
+  const swapped = (n, me) => n % CHARS.length === me && n < CHARS.length * 2 && honor.wears(me), faceOf = (n, me) => face(swapped(n, me) ? (n + CHARS.length) % (CHARS.length * 2) : n);
   const focusStage = () => {
     if (cur !== 'cup') return;
     const net = $('net'), scroller = net.parentElement, column = net.children[cup.stage];
@@ -225,7 +230,7 @@
     const over = cup.out || cup.champ !== null, m = over ? null : mine(), foe = m && (m[0] === cup.me ? m[1] : m[0]);
     $('cup-t').textContent = cup.champ === cup.me ? 'Турнир выигран!' : cup.out ? `Вылет: ${cup.outAt}. Чемпион — ${who(cup.champ).name}` : `${STAGE[cup.stage]}: против тебя ${who(foe).name}`;
     $('cup-tip').textContent = over ? '' : habit(who(foe));
-    $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && cupWinner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${face(n)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
+    $('net').innerHTML = STAGE.map((s, i) => `<div><h3>${s}</h3><section>${Array.from({ length: 8 >> i }, (_, j) => { const d = cup.net[i] && cup.net[i][j], row = q => { if (!d) return '<p><span>…</span></p>'; const n = d[q], done = d[2] + d[3] > 0, w = done && cupWinner(d) === n; return `<p class="${n === cup.me ? 'you ' : ''}${done && !w ? 'out' : ''}"><img alt="" src="${faceOf(n, cup.me)}"><span>${who(n).name}${n === cup.me ? ' (ты)' : ''}</span><b>${done ? d[2 + q] : ''}</b></p>`; }; return `<div class="duel${d && (d[0] === cup.me || d[1] === cup.me) ? ' me' : ''}">${row(0)}${row(1)}</div>`; }).join('')}</section></div>`).join('');
     $('b-fight').hidden = over; $('b-fight').textContent = 'В бой'; show('cup'); focusStage();
   };
   const cupEnd = (won, a) => {
@@ -243,7 +248,7 @@
     const k = Math.min(H * .5 / 300, W / 420), fl = H * .57, x = W / 2; c.save(); c.translate(x, fl - 160 * k); for (let i = 0; i < 16; i++) { c.rotate(TAU / 16); c.beginPath(); c.moveTo(0, 0); c.lineTo(-W * .1, -W); c.lineTo(W * .1, -W); c.fillStyle = `rgba(255,224,150,${.1 + .04 * Math.sin(t * 2 + i)})`; c.fill(); } c.restore();
     c.save(); c.translate(x, fl); c.scale(k, k); c.lineJoin = 'round';
     for (const [i, s] of [[-1, 1], [1, 2]]) { c.beginPath(); c.rect(i * 105 - 50, 34 - s * 4, 100, 80); ink(c, '#7a5a72', 4); } c.beginPath(); c.rect(-58, 0, 116, 120); ink(c, '#c8323a', 4); c.font = '46px ' + DISPLAY; c.textAlign = 'center'; c.fillStyle = '#fff3dc'; c.fillText('1', 0, 52);
-    const p = Object.assign({}, POSE.guard, { lean: -.06, fFx: 20, fBx: -20, hFx: 34, hFy: -78 + Math.sin(t * 4) * 5, hBx: -56, hBy: -52 + Math.cos(t * 4) * 7 }), o = { t, bac: 2, face: 'w', openB: true }; drawFighter(c, who(cup.me), p, o);
+    const p = Object.assign({}, POSE.guard, { lean: -.06, fFx: 20, fBx: -20, hFx: 34, hFy: -78 + Math.sin(t * 4) * 5, hBx: -56, hBy: -52 + Math.cos(t * 4) * 7 }), o = { t, bac: 2, face: 'w', openB: true }; drawFighter(c, redress(who(cup.me), honor.wears(cup.me)), p, o);
     const [hx, hy] = o.hand; c.save(); c.translate(hx, hy - 6); c.rotate(Math.sin(t * 4) * .06); // кубок — золотая пивная кружка
     c.beginPath(); c.moveTo(25, -52); c.quadraticCurveTo(52, -52, 46, -28); c.quadraticCurveTo(42, -12, 23, -14); c.strokeStyle = INK; c.lineWidth = 13; c.stroke(); c.strokeStyle = '#f0b03c'; c.lineWidth = 7; c.stroke();
     c.beginPath(); c.moveTo(-28, -62); c.lineTo(28, -62); c.lineTo(23, 0); c.lineTo(-23, 0); c.closePath(); ink(c, '#f0b03c', 4); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(-18, -54, 6, 46); c.beginPath(); for (const q of [-22, -8, 8, 22]) c.arc(q, -64, 11, Math.PI, 0); c.lineTo(30, -58); c.lineTo(-30, -58); c.closePath(); ink(c, '#fff8e8', 3.4); c.restore(); c.restore();
@@ -265,9 +270,9 @@
 
   const online = onlineMatch({ show, screen: () => cur, demo, select: openSelect, begin, results });
   const league = leagueUI({ show, screen: () => cur, demo, begin, face, busy: () => online.active });
-  const honor = honorUI({ show });
+  const honor = honorUI({ show, face });
   $('b-honor').onclick = go(honor.open); $('honor-back').onclick = go(() => show('menu'));
-  const night = nightUI({ advice, show, screen: () => cur, busy: () => online.active || league.active, begin, demo, face, select: openSelect, onResult: honor.fight });
+  const night = nightUI({ advice, show, screen: () => cur, busy: () => online.active || league.active, begin, demo, face: i => faceOf(i, i), select: openSelect, onResult: honor.fight });
   $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
   addEventListener('keydown', e => {
@@ -301,7 +306,7 @@
       const dir = { ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1, ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1 }[e.code];
       const forcedPause = (cur === 'room' && online.fighting) || (cur === 'league-hold' && $('lg-resume').hidden);
       if (dir && forcedPause && !Pads.on) { e.preventDefault(); return; }
-      if (dir && ['help', 'honor'].includes(cur)) { $(cur).scrollTop += dir * 140; e.preventDefault(); return; }
+      if (dir && (cur === 'help' || cur === 'honor' && !/Left|Right|KeyA|KeyD/.test(e.code))) { $(cur).scrollTop += dir * 140; e.preventDefault(); return; }
       if (dir) {
         const b = [...$(cur).querySelectorAll('button')].filter(x => x.offsetParent && !x.disabled);
         const i = b.indexOf(document.activeElement);
@@ -540,7 +545,7 @@ function soloScore(game, honor) {
       result.step = Walk.win(store.get('beaten', null), a.ch.id, b.ch.id, CHARS.map(c => c.id));
       store.set('beaten', result.step.beaten); store.set('walk', { me:a.ch.id, foe:b.ch.id });
     }
-    honor.fight(won);
+    honor.fight(won, { walked: won && !result.step.next });
     return result;
   };
 }

@@ -43,8 +43,8 @@ test('«Свой в каждом подъезде» требует победы 
 });
 
 test('Испорченное сохранение превращается в пустую доску, чужие записи отбрасываются', () => {
-  for (const bad of [null, 5, 'x', [], { got: 1 }, { got: ['first'] }]) assert.deepEqual(plain(Honor.restore(bad)), { got: [], by: [] });
-  assert.deepEqual(plain(Honor.restore({ got: ['first', 'first', 'constructor', 7], by: [0, 0, 99, -1, 'a', 2] })), { got: ['first'], by: [0, 2] });
+  for (const bad of [null, 5, 'x', [], { got: 1 }, { got: ['first'] }]) assert.deepEqual(plain(Honor.restore(bad)), { got: [], by: [], wear: [] });
+  assert.deepEqual(plain(Honor.restore({ got: ['first', 'first', 'constructor', 7], by: [0, 0, 99, -1, 'a', 2] })), { got: ['first'], by: [0, 2], wear: [] });
 });
 
 test('У каждой награды есть имя, условие и значок', () => {
@@ -55,9 +55,9 @@ test('У каждой награды есть имя, условие и знач
 function tab(storage, G = {}) {
   const elements = { honor: { classList: { contains: () => true } } }, events = {};
   const ui = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/honor-ui.js'), 'utf8') +
-    '\nhonorUI({show() {}})', {
-      G, Honor, Snd: { play() {} }, setTimeout() {},
-      document: { getElementById: id => elements[id] ||= {} },
+    '\nhonorUI({show() {}, face: i => \'face\' + i})', {
+      G, Honor, CHARS, Snd: { play() {} }, setTimeout() {},
+      document: { getElementById: id => elements[id] ||= { focus() {} } },
       addEventListener(type, cb) { events[type] = cb; },
       store: { get: k => plain(storage?.[k] ?? null), set(k,v) { if (storage) storage[k] = plain(v); } }
     });
@@ -68,7 +68,7 @@ test('Вторая вкладка не стирает награды и побе
   const data = {}, a = tab(data), b = tab(data);
   a.note(win());
   b.note(win({}, { id: 1, drunk: 0 }));
-  assert.deepEqual(data.honor, { got: ['first','sober'], by: [0,1] });
+  assert.deepEqual(data.honor, { got: ['first','sober'], by: [0,1], wear: [] });
   assert.match(b.elements.medal.innerHTML, /Сухой закон/);
   a.elements.honor.scrollTop = 275; a.open();
   assert.equal(a.elements.honor.scrollTop, 0, 'список открывается с начала');
@@ -122,7 +122,7 @@ function round(mode, ticks, winner = 0, extra = {}) {
 
 test('Быстрый первый раунд даёт только награду за скорость, победа в матче ещё не засчитана', () => {
   for (const mode of ['solo','cup','night']) {
-    assert.deepEqual(round(mode,1199).honor, { got:['swift'], by:[] }, mode);
+    assert.deepEqual(round(mode,1199).honor, { got:['swift'], by:[], wear:[] }, mode);
   }
 });
 
@@ -133,4 +133,47 @@ test('Ровно 20 секунд, ничья, победа бота и несо�
   assert.deepEqual(round('solo',900,null), {});
   for (const mode of ['demo','duo','online','train','tare']) assert.deepEqual(round(mode,900), {}, mode);
   assert.deepEqual(round('solo',900,0,{warm:true}), {}, 'разминка в ожидании друга');
+});
+
+test('Вторую одежду бойцу дают за обход двора, титул или пять побед за ночь', () => {
+  const worn = e => { const book = Honor.fresh(); Honor.earn(book, e); return plain(book.wear); };
+  for (const e of [win({ walked: true }, { id: 3 }), win({ mode: 'cup', champ: true }, { id: 3 }), win({ mode: 'night', no: 5 }, { id: 3 }), win({ mode: 'night', no: 9 }, { id: 3 })]) assert.deepEqual(worn(e), [3]);
+  for (const e of [win(), win({ mode: 'night', no: 4 }), win({ mode: 'cup' }), { ...win({ walked: true, champ: true, no: 7 }), won: false }]) assert.deepEqual(worn(e), []);
+  assert.deepEqual(plain(Honor.restore({ got: [], by: [1], wear: [2, 2, 99, '1', -1] })), { got: [], by: [1], wear: [2] });
+  assert.deepEqual(plain(Honor.restore({ got: ['first'], by: [1] })), { got: ['first'], by: [1], wear: [] }, 'прежнее сохранение');
+  for (const id of ['champ', 'night5']) assert.deepEqual(plain(Honor.restore({ got: [id], by: [5, 1] })).wear, [5], 'прежний титул засчитан');
+  assert.deepEqual(plain(Honor.restore({ got: ['champ'], by: [5], wear: [] })).wear, [], 'пустой список не дополняется');
+});
+
+test('Одежда надевается сразу, снимается и надевается кнопкой, обе вкладки её помнят', () => {
+  const data = {}, a = tab(data), b = tab(data);
+  assert.equal(a.wears(3), false);
+  a.note(win({ walked: true }, { id: 3 })); assert.equal(a.wears(3), true);
+  assert.match(a.elements.medal.innerHTML, /face11.*Вторая одежда.*Тётя Зина/, 'плашка первой');
+  a.note(win({ walked: true }, { id: 3 })); assert.deepEqual(data.honor.wear, [3], 'второй раз не даётся');
+  b.notify(); assert.equal(b.wears(3), true); assert.equal(b.wears(4), false);
+  b.redress(3); a.notify(); assert.equal(b.wears(3), false); assert.equal(a.wears(3), false, 'другая вкладка');
+  assert.equal(tab(data).wears(3), false, 'после перезагрузки');
+  a.redress(3); b.notify(); assert.equal(b.wears(3), true); a.redress(4); assert.equal(a.wears(4), false, 'закрытую не надеть');
+  const c = tab(null); c.note(win({ walked: true }, { id: 2 })); assert.equal(c.wears(2), true); c.redress(2); assert.equal(c.wears(2), false, 'без хранилища до перезагрузки');
+  data.plain = 'мусор'; assert.equal(tab(data).wears(3), true);
+});
+
+test('Вторая одежда меняет только вид: сила, имя и номера прежние, двойник выходит в обычной', () => {
+  const { G, CHARS, TWINS, who } = vm.runInNewContext(code + fs.readFileSync(path.join(__dirname, '../js/game.js'), 'utf8') + '\n({ G, CHARS, TWINS, who })', { matchMedia: () => ({}), Snd: { play() {} } });
+  const N = CHARS.length, before = JSON.stringify(CHARS);
+  for (let i = 0; i < N; i++) {
+    const look = TWINS[CHARS[i].id], own = CHARS[i], colors = Object.keys(look).filter(k => k !== 'name'), same = (ch, from) => colors.every(k => ch[k] === from[k]);
+    for (const p2 of [i, i + N, (i + 1) % N, 2 * N]) {
+      G.start({ mode: 'solo', p1: i, p2, diff: 1, wear: true }); const [a, b] = G.f;
+      assert.ok(same(a.ch, look)); assert.equal(G.o.p1, i);
+      assert.deepEqual(plain({ ...a.ch, ...Object.fromEntries(colors.map(k => [k, own[k]])) }), plain(own), 'остальное прежнее');
+      if (b.ch.id === own.id) { assert.ok(same(b.ch, own)); assert.equal(b.ch.name, look.name); }
+      else assert.deepEqual(plain(b.ch), plain(who(p2)));
+    }
+    G.start({ mode: 'night', p1: i, p2: i + N, diff: 1, goal: 1, ch: { ...own, hp: 200 }, wear: true });
+    assert.equal(G.f[0].ch.hp, 200); assert.ok(same(G.f[0].ch, look));
+    G.start({ mode: 'solo', p1: i, p2: i, diff: 1, wear: false }); assert.ok(same(G.f[0].ch, own) && same(G.f[1].ch, look));
+  }
+  assert.equal(JSON.stringify(CHARS), before, 'общий список не испорчен');
 });

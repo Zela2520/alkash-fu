@@ -119,6 +119,12 @@ const BOSS = {
   lines: ['Нарушаем, граждане?', 'Пройдёмте!', 'Это вещественное доказательство!', 'Протокол составлять будем?']
 };
 const twin = ch => Object.assign({}, ch, TWINS[ch.id]);
+// Та же фигура в другой одежде: имя и сила прежние
+const redress = (ch, second) => {
+  const look = TWINS[ch.id], own = CHARS.find(c => c.id === ch.id), next = { ...ch };
+  for (const k in look) if (k !== 'name') next[k] = (second ? look : own)[k];
+  return next;
+};
 const habit = c => `${c.name}: ${c.way.name.toLowerCase()}. ${c.way.tip}`; // повадка соперника одной строкой
 const who = n => n < CHARS.length ? CHARS[n] : n < CHARS.length * 2 ? twin(CHARS[n - CHARS.length]) : BOSS; // 0–7 бойцы, 8–15 их двойники, дальше босс
 
