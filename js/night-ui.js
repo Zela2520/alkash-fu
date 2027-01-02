@@ -91,7 +91,7 @@ function nightUI({ advice, show, screen, busy, begin, demo, face, select, onResu
     const call = Night.call(location.hash); sync();
     if (!call || call.old) { forget(); return hub(call ? 'Игра обновилась, и та смена теперь другая. Вот сегодняшняя.\n' : 'Ссылка на вызов повреждена. Попроси новую.\n'); }
     const daily = Night.daily(call.day);
-    paint('Тебя вызвали!', `${CHARS[daily.me].name}: ${count(call.rival)} за ночь. Побьёшь? Боец и соперники те же.` + (run ? `\nТвоя ночь стоит на бою ${run.wins + 1}. Начнёшь вызов — она закончится.` : ''),
+    paint('Тебя вызвали!', `У друга ${count(call.rival)} за ночь. Побьёшь?\nБоец тот же: ${CHARS[daily.me].name}. Соперники и закуски тоже.` + (run ? `\nТвоя ночь стоит на бою ${run.wins + 1}. Начнёшь вызов — она закончится.` : ''),
       [button('В бой', () => enter({ ...daily, rival: call.rival })), ...(run ? [back()] : []), menu()], true, daily);
   };
   const open = () => {
@@ -116,7 +116,7 @@ function nightUI({ advice, show, screen, busy, begin, demo, face, select, onResu
     if (outcome.stale || sync()) { demo(); return changed(); }
     if (won) { demo(); return open(); }
     const { finished, record } = outcome, { day, wins, me, rival } = finished;
-    const result = `${CHARS[me].name}: ${count(wins)} за ночь.` + (rival ? ` В вызове: ${rival}.` : ''), tip = advice(a);
+    const result = `${CHARS[me].name}: ${count(wins)} за ночь.` + (rival ? ` У друга: ${rival}.` : ''), tip = advice(a);
     demo(); paint(rival ? wins > rival ? 'Спор выигран!' : wins === rival ? 'Спор вничью' : 'Спор проигран' : record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result + (tip && '\n' + tip), [button('Ещё раз', rival ? () => enter({ ...Night.daily(day), rival }) : day ? startDaily(day) : () => select('night')),
       ...(day && wins ? [challenge(finished)] : []), menu()], true, finished);
     if (record) Snd.play('cheer');
