@@ -328,7 +328,7 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
     if (m.t === 'sync') {
       const sameLobby = stage === 'lobby' && m.stage === 'lobby';
       const wasPicking = sameLobby && screen() === 'select';
-      const localPick = choices[1];
+      const localPick = choices[1], sameFight = stage === 'fight' && m.stage === 'fight';
       if (!['lobby','fight','over'].includes(m.stage) || m.choices.length !== 2 ||
           !m.choices.every(n => valid(n) || (n === null && m.stage === 'lobby'))) throw Error('sync');
       if (Number.isSafeInteger(m.after)) received = Math.max(received, m.after);
@@ -347,6 +347,8 @@ function onlineMatch({ show, screen, demo, select, begin, results }) {
         if (resend) command({ t:'pick', id:localPick });
       } else {
         start();
+        // Бойцы новые, а бой тот же: подсказка новичку не должна пропасть.
+        if (sameFight && G.basics) G.basics.fighter = G.f[side];
         if (stage === 'fight') syncPause();
         else if (asked && !votes[1]) again(); // голос мог пропасть вместе со связью
       }
