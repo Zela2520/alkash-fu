@@ -205,3 +205,8 @@ test('Запись из другой вкладки не сбивает фоку
   a.document.activeElement = { dataset: {} }; a.notify(); assert.equal(focused, 1);
   data.wear.wear = CHARS.map((_, i) => i); a.notify(); assert.doesNotMatch(a.elements['wear-p'].textContent, /побито этим/);
 });
+
+test('Остаток до второй одежды написан правильно и пропадает, когда она открыта', () => {
+  const rest = (n, wear = []) => Honor.rest({ ...Honor.fresh(), wear, beat: [1, 2, 3, 4, 5, 6, 7].slice(0, n) }, 0);
+  assert.deepEqual([0, 2, 3, 5, 6, 7].map(n => rest(n)), ['7 соседей', '5 соседей', '4 соседа', '2 соседа', '1 сосед', '']); assert.equal(rest(2, [0]), '');
+});
