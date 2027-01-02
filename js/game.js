@@ -90,6 +90,8 @@ const G = {
     if (this.solo) this.f[1].botDmg = skill(lv).dmg;
     if (o.boost) { this.f[1].ch.hp = Math.round(this.f[1].ch.hp * o.boost); this.f[1].reset(); }
     if (o.ch) this.f[0].ch = o.ch;
+    // Игрок во второй одежде: его двойник выходит в обычной, чтобы их не путать.
+    if (o.wear) { const [a, b] = this.f; a.ch = redress(a.ch, true); if (b.ch.id === a.ch.id) b.ch = redress(b.ch, false); }
     for (const f of this.f) { f.grip = o.event === 'ice' ? .16 : 1; f.proof = o.event === 'strong' ? 1.5 : 1; } // происшествия «Ночи на районе»
     const place = o.place || 'yard'; if (Stage.near && Stage.place !== place) this.dress(place);
     this.round = 0; this.paused = false; this.nextRound();

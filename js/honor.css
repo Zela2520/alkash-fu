@@ -27,3 +27,17 @@
 .touch #honor nav button{flex:none;width:auto;height:44px}
 /* награда и так в списке, а плашка закрыла бы выход */
 [data-cur=honor] #medal{display:none}
+#wear-t{margin:22px 0 0;font:400 20px "Russo One",sans-serif;color:var(--gold)}
+#wear-p{margin:4px 0 10px;font-size:14px;line-height:1.35;color:#e6cfc8}
+#wear{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+#honor #wear button{width:auto;min-width:0;height:auto;margin:0;padding:3px;border:3px solid #9b7f95;border-radius:8px;background:#8a4562;line-height:0;box-shadow:none}
+#honor #wear button[aria-pressed=true]{border-color:var(--gold);background:#b5632d}
+#honor #wear button:disabled{border-style:dashed;background:#33203a}
+#honor #wear button:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+#wear img{width:100%;height:auto}
+#wear :disabled img{filter:brightness(0) opacity(.55)}
+#medal img{flex:none;width:44px;border-radius:6px;background:#8a4562}
+.touch #medal img{width:30px}
+@media(max-width:520px){#wear{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#honor #wear button{position:relative}
+#wear small{position:absolute;right:5px;bottom:4px;margin:0;font:600 13px/1 Rubik,sans-serif;color:var(--cream)}
