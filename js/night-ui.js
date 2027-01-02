@@ -86,14 +86,14 @@ function nightUI({ advice, show, screen, busy, begin, demo, face, select, onResu
   const menu = () => button('В меню', () => { forget(); show('menu'); });
   const back = () => button('Вернуться к бою ' + (run.wins + 1), () => { forget(); open(); });
   // Друг прислал ссылку на смену со своим счётом
-  const joinLink = () => {
-    if (!location.hash.startsWith('#shift=') || busy() || !INVITE_SCREENS.includes(screen())) return;
+  const called = (notice = '') => {
     const call = Night.call(location.hash); sync();
     if (!call || call.old) { forget(); return hub(call ? 'Игра обновилась, и та смена теперь другая. Вот сегодняшняя.\n' : 'Ссылка на вызов повреждена. Попроси новую.\n'); }
     const daily = Night.daily(call.day);
-    paint('Тебя вызвали!', `У друга ${count(call.rival)} за ночь. Побьёшь?\nБоец тот же: ${CHARS[daily.me].name}. Соперники и закуски тоже.` + (run ? `\nТвоя ночь стоит на бою ${run.wins + 1}. Начнёшь вызов — она закончится.` : ''),
-      [button('В бой', () => enter({ ...daily, rival: call.rival })), ...(run ? [back()] : []), menu()], true, daily);
+    paint('Тебя вызвали!', notice + `У друга ${count(call.rival)} за ночь. Побьёшь?\nБоец тот же: ${CHARS[daily.me].name}. Соперники и закуски тоже.` + (run ? `\nТвоя ночь стоит на бою ${run.wins + 1}. Начнёшь вызов — она закончится.` : ''),
+      [button('В бой', () => sync() ? called('Ночь изменилась в другой вкладке.\n') : enter({ ...daily, rival: call.rival })), ...(run ? [back()] : []), menu()], true, daily);
   };
+  const joinLink = () => { if (location.hash.startsWith('#shift=') && !busy() && INVITE_SCREENS.includes(screen())) called(); };
   const open = () => {
     sync();
     if (!run) return hub();

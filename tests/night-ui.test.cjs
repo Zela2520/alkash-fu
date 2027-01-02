@@ -323,6 +323,16 @@ test('Вызов не стирает начатую ночь без соглас
   click('Вернуться к бою 3'); assert.equal(get('night-t').textContent, 'Бой 3'); assert.equal(fights.length, 0); assert.equal(app.location.hash, '');
 });
 
+test('Ночь изменилась в другой вкладке: вызов остаётся на экране и не стирает её', () => {
+  const { load, Night, store, get, click, fights, app } = setup(), a = load(), b = load();
+  a.start(1); app.location.hash = `#shift=2026-01-05.4.${Night.RULES}`; b.joinLink();
+  const fight = get('night-nav').buttons[0]; a.ended(true, player); const saved = store.get('night'), n = fights.length;
+  fight.onclick();
+  assert.equal(get('night-t').textContent, 'Тебя вызвали!'); assert.match(get('night-p').textContent, /другой вкладке[^]*бою 2/);
+  assert.equal(fights.length, n); assert.deepEqual(store.get('night'), saved);
+  click('В бой'); assert.equal(fights.length, n + 1); assert.equal(store.get('night').rival, 4);
+});
+
 test('Испорченный вызов, дата из будущего и другая версия правил ведут к обычной ночи', () => {
   const { load, Night, get, app } = setup(), ui = load(); Night.today = () => '2026-03-10';
   const R = Night.RULES;
