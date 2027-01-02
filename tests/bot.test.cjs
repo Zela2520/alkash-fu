@@ -8,7 +8,7 @@ const code = ['art','world','fighter','game'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 const load = () => vm.runInContext(code + `
   Stage.granny = { say: '', t: 0 };
-  ({ G, DIFF, CUP_LEVELS, skill, bot, Math })
+  ({ G, DIFF, CUP_LEVELS, skill, bot, Math, ITEMS })
 `, vm.createContext({ matchMedia: () => ({}), Snd: { play() {} },
   setTimeout() { throw Error('Бот не должен жить по часам: на паузе бой стоит'); } }));
 
@@ -98,6 +98,17 @@ test('После подсечки с зажатым «вниз» боец сра
   G.f[0].x = -300; G.f[1].x = 300; G.f[1].read = () => nope; f.read = () => ({ ...nope, d: true });
   for (let i = 0; i < 12; i++) G.step(1 / 60);
   f.attack('sweep');
-  for (let i = 0; i < 60; i++) { G.step(1 / 60); assert.equal(f.height(), 140, `кадр ${i}: ${f.st}`); }
+  for (let i = 0; i < 60; i++) { G.step(1 / 60); assert.equal(f.height(), 140, `кадр ${i}: ${f.st}`); if (f.st === 'crouch') assert.ok(f.pose.hy > 40, `кадр ${i}: привстал, ${f.pose.hy}`); }
   assert.equal(f.st, 'crouch');
+});
+
+test('Бот не упирается в соперника ради вещи под ним или за ним, а дерётся', () => {
+  for (const item of [-338, -372, -450]) for (let i = 0; i < 20; i++) {
+    const { G, ITEMS } = load(); G.start({ mode: 'solo', p1: 0, p2: 1, diff: 1 }); G.phase = 'fight';
+    const [a, b] = G.f, nope = Object.fromEntries(Object.keys(a.cur).map(k => [k, false]));
+    a.x = -372; b.x = -250; a.read = () => nope;
+    G.items = [{ type: Object.keys(ITEMS).find(k => ITEMS[k].activate), x: item, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, rest: true }];
+    let n = 0; while (n < 480 && a.hp === a.ch.hp) { G.step(1 / 60); n++; }
+    assert.ok(n < 480, `вещь ${item}: за 8 секунд ни одного удара`);
+  }
 });

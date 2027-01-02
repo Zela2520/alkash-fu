@@ -270,7 +270,7 @@ class Fighter {
     // серия лёгких
     if (m.next && this.buf.L > 0 && t > m.hit[1] + .03 && !this.item && !this.cur.d) { this.buf.L = 0; if (Math.abs(foe.x - this.x) > 8) this.dir = foe.x > this.x ? 1 : -1; return this.attack(m.next), this.pose; }
     if (this.did && !m.heavy && this.buf.H > 0 && t > m.hit[1]) { this.buf.H = 0; const mx = (this.cur.r ? 1 : 0) - (this.cur.l ? 1 : 0); this.attack(this.item ? (this.item.type === 'rose' ? 'lungeStab' : 'smash') : this.cur.u ? 'upper' : this.grounded ? (mx === this.dir ? 'palms' : 'tornado') : 'dive'); return this.pose; }
-    if (t >= m.dur) { this.set(!this.grounded ? 'jump' : m.low && this.cur.d && !this.cur.l && !this.cur.r ? 'crouch' : 'idle'); return POSE.guard; }
+    if (t >= m.dur) { this.set(!this.grounded ? 'jump' : m.low && this.cur.d && !this.cur.l && !this.cur.r ? 'crouch' : 'idle'); return this.st === 'crouch' ? POSE.crouch : POSE.guard; }
     // интерполяция ключей
     let a = null, b = m.keys[0]; for (const k of m.keys) { if (t >= k[0]) a = k; else { b = k; break; } }
     this.atkFace = (a && a[2]) || (b && b[2]) || 'n';
@@ -384,8 +384,10 @@ function bot(level) {
     if (next <= 0 && G.phase === 'fight') {
       next = D.think * rnd(.6, 1.5);
       const safe = dist > 230 || safeFoe(foe), it = f.item, T = it && ITEMS[it.type];
-      const near = G.items.filter(i => !i.owner && i.type !== 'jet' && i.y > -30 && (i.type !== 'cane' || i.by === f.side)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
-      const jet = !f.jet && G.items.find(i => i.type === 'jet' && i.y > -30 && Math.abs(i.x - f.x) < 460);
+      // вещь под соперником или за ним: он твёрдый, к ней не подойти
+      const shut = i => (i.x - f.x) * dx > 0 && Math.abs(i.x - f.x) > dist - BODY + 40;
+      const near = G.items.filter(i => !i.owner && !shut(i) && i.type !== 'jet' && i.y > -30 && (i.type !== 'cane' || i.by === f.side)).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
+      const jet = !f.jet && G.items.find(i => i.type === 'jet' && !shut(i) && i.y > -30 && Math.abs(i.x - f.x) < 460);
       goal = null;
       if (jet && (safe || Math.abs(jet.x - f.x) < dist) && Math.random() < .85) goal = jet;
       else if (foe.st === 'fly' && dist < 420) { // соперник в воздухе: сбить или уйти из-под струи
