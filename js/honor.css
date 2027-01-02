@@ -39,3 +39,5 @@
 #medal img{flex:none;width:44px;border-radius:6px;background:#8a4562}
 .touch #medal img{width:30px}
 @media(max-width:520px){#wear{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#honor #wear button{position:relative}
+#wear small{position:absolute;right:5px;bottom:4px;margin:0;font:600 13px/1 Rubik,sans-serif;color:var(--cream)}

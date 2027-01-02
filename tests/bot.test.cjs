@@ -104,10 +104,10 @@ test('После подсечки с зажатым «вниз» боец сра
 
 test('Бот не упирается в соперника ради вещи под ним или за ним, а дерётся', () => {
   for (const item of [-338, -372, -410]) for (let i = 0; i < 20; i++) {
-    const { G, ITEMS } = load(); G.start({ mode: 'solo', p1: 0, p2: 1, diff: 1 }); G.phase = 'fight';
+    const { G } = load(); G.start({ mode: 'solo', p1: 0, p2: 1, diff: 1 }); G.phase = 'fight';
     const [a, b] = G.f, nope = Object.fromEntries(Object.keys(a.cur).map(k => [k, false]));
     a.x = -372; b.x = -250; a.read = () => nope;
-    G.items = [{ type: Object.keys(ITEMS).find(k => ITEMS[k].activate), x: item, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, rest: true }];
+    G.items = [{ type: 'beer', x: item, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, rest: true }];
     let n = 0; while (n < 480 && a.hp === a.ch.hp) { G.step(1 / 60); n++; }
     assert.ok(n < 480, `вещь ${item}: за 8 секунд ни одного удара`);
   }

@@ -545,7 +545,7 @@ function soloScore(game, honor) {
       result.step = Walk.win(store.get('beaten', null), a.ch.id, b.ch.id, CHARS.map(c => c.id));
       store.set('beaten', result.step.beaten); store.set('walk', { me:a.ch.id, foe:b.ch.id });
     }
-    honor.fight(won, { walked: won && !result.step.next });
+    honor.fight(won);
     return result;
   };
 }
