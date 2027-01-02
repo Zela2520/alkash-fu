@@ -20,14 +20,27 @@ const Honor = {
     cop: { name: 'Договорились', text: 'Победи участкового в «Ночи на районе»', icon: 'M12 5l2 4.500 5 .5-3.700 3.300 1 4.700-4.300-2.500-4.300 2.500 1-4.700L5 10l5-.5z', ok: e => e.won && e.boss },
     night10: { name: 'Хозяин района', text: 'Десять побед за одну ночь', icon: 'M5 17l-1-9 4.500 3.500L12 6l3.500 5.500L20 8l-1 9z', ok: e => e.won && e.no >= 10 }
   },
-  fresh: () => ({ got: [], by: [] }),
+  // Вторая одежда бойца. Победы над соседями хранятся парами: боец * 8 + соперник.
+  WEAR: 'Победи всех соседей, выиграй турнир с ботами или продержись пять побед за ночь: этот боец получит вторую одежду.',
+  beaten: (book, me) => book.beat.filter(n => (n / CHARS.length | 0) === me).length,
+  fresh: () => ({ got: [], by: [], wear: [], beat: [] }),
   restore(book) {
-    if (!Array.isArray(book?.got) || !Array.isArray(book.by)) return this.fresh();
-    return { got: [...new Set(book.got)].filter(id => Object.hasOwn(this.LIST, id)), by: [...new Set(book.by)].filter(i => Number.isInteger(i) && i >= 0 && i < CHARS.length) };
+    const list = (a, of) => [...new Set(Array.isArray(a) ? a : [])].filter(i => Number.isInteger(i) && i >= 0 && i < of);
+    const ok = Array.isArray(book?.got) && Array.isArray(book.by), n = CHARS.length;
+    const got = [...new Set(ok ? book.got : [])].filter(id => Object.hasOwn(this.LIST, id)), by = list(ok && book.by, n);
+    // Раньше не записывали, кем взяли титул и ночь: одежду получает первый победивший боец.
+    const wear = book?.wear ? list(book.wear, n) : got.includes('champ') || got.includes('night5') ? by.slice(0, 1) : [];
+    return { got, by, wear, beat: list(book?.beat, n * n).filter(i => i % (n + 1)) };
   },
   // записывает бой в книгу и возвращает новые награды
   earn(book, e) {
-    if (e.won && !book.by.includes(e.me.id)) book.by.push(e.me.id);
+    const add = (key, n) => book[key].includes(n) || book[key].push(n);
+    if (e.won) {
+      add('by', e.me.id);
+      if (e.foe < CHARS.length && e.foe !== e.me.id) add('beat', e.me.id * CHARS.length + e.foe);
+      if (e.champ || e.no >= 5) add('wear', e.me.id);
+    }
+    CHARS.forEach((c, i) => { if (this.beaten(book, i) === CHARS.length - 1) add('wear', i); });
     const now = Object.keys(this.LIST).filter(id => !book.got.includes(id) && this.LIST[id].ok(e, book));
     book.got.push(...now); return now;
   }
