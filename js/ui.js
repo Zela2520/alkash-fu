@@ -21,7 +21,7 @@
   function atMenu() {
     if (!invited) return;
     const hash = invited; invited = '';
-    setTimeout(() => { history.replaceState(null, '', hash); online.joinLink(); league.joinLink(); });
+    setTimeout(() => { history.replaceState(null, '', hash); online.joinLink(); league.joinLink(); night.joinLink(); });
   }
   // ---
   const demo = () => { const n = CHARS.length, a = Math.random() * n | 0; G.start({ mode: 'demo', p1: a, p2: (a + 1 + (Math.random() * (n - 1) | 0)) % n }); };
@@ -267,7 +267,7 @@
   const league = leagueUI({ show, screen: () => cur, demo, begin, face, busy: () => online.active });
   const honor = honorUI({ show });
   $('b-honor').onclick = go(honor.open); $('honor-back').onclick = go(() => show('menu'));
-  const night = nightUI({ advice, show, begin, demo, face, select: openSelect, onResult: honor.fight });
+  const night = nightUI({ advice, show, screen: () => cur, busy: () => online.active || league.active, begin, demo, face, select: openSelect, onResult: honor.fight });
   $('b-night').onclick = go(() => night.open());
   // --- клавиатура ---
   addEventListener('keydown', e => {
@@ -351,7 +351,7 @@
   };
 
   // --- цикл ---
-  G.init($('out'), $('hud')); yard(); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink();
+  G.init($('out'), $('hud')); yard(); setTimeout(() => Snd.warm()); demo(); online.joinLink(); league.joinLink(); night.joinLink();
   const signs = () => Promise.all(['20px "Russo One"', '600 18px Rubik'].map(f => document.fonts.load(f, 'Жж'))).then(() => { Stage.near = layer(1250, (c, h) => Stage.paintNear(c, h)); }).catch(() => { });
   if (document.fonts) $('fonts').media === 'all' ? signs() : $('fonts').addEventListener('load', signs);
   let prev = 0, acc = 0, last60 = 0; const DT = 1 / 60;
