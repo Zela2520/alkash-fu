@@ -1627,6 +1627,18 @@ test('Дуэль идёт в одном месте у обоих, реванш �
   assert.equal(here(), seen.at(-1));
 });
 
+test('Связь вернулась в том же бою: подсказка новичку остаётся про того же бойца, в реванше начинается заново', () => {
+  const net = duelNetwork(), { browser, flush } = net, host = browser(''), guest = browser(new URL(host.elements['room-url'].value).hash);
+  host.match.pick(0); guest.match.pick(1); flush();
+  const basics = guest.G.basics = { fighter: guest.G.f[1] }, was = guest.G.f[1];
+  net.channel.close(); net.timers.forEach(fn => fn()); flush();
+  assert.notEqual(guest.G.f[1], was, 'бойцы созданы заново');
+  assert.equal(basics.fighter, guest.G.f[1]);
+  host.G.phase = 'over'; host.G.winner = host.G.f[0]; host.match.step(DT); flush();
+  host.match.again(); guest.match.again(); flush();
+  assert.notEqual(basics.fighter, guest.G.f[1]);
+});
+
 test('Старая версия хозяина места не присылает: гость дерётся во дворе', () => {
   const src = fs.readFileSync(path.join(__dirname, '../js/match.js'), 'utf8');
   const code = src.match(/place = (Stage\.PLACES\.includes\(m\.place\)[^;]+);/)?.[1];
