@@ -75,5 +75,5 @@ function honorUI({ show, face }) {
     sync(); plain = undressed();
     if ($('honor').classList.contains('on')) paint();
   });
-  return { open, note, fight, wears, toggle };
+  return { open, note, fight, wears, toggle, rest: i => Honor.rest(book, i) };
 }

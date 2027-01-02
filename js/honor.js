@@ -23,6 +23,11 @@ const Honor = {
   // Вторая одежда бойца. Победы над соседями хранятся парами: боец * 8 + соперник.
   WEAR: 'Победи всех соседей, выиграй турнир с ботами или продержись пять побед за ночь: этот боец получит вторую одежду.',
   beaten: (book, me) => book.beat.filter(n => (n / CHARS.length | 0) === me).length,
+  // сколько соседей осталось победить до второй одежды; открыта — пусто
+  rest(book, me) {
+    const n = book.wear.includes(me) ? 0 : CHARS.length - 1 - this.beaten(book, me);
+    return n ? `${n} ${n === 1 ? 'соседа' : 'соседей'}` : '';
+  },
   fresh: () => ({ got: [], by: [], wear: [], beat: [] }),
   restore(book) {
     const list = (a, of) => [...new Set(Array.isArray(a) ? a : [])].filter(i => Number.isInteger(i) && i >= 0 && i < of);

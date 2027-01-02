@@ -55,7 +55,7 @@
   $('b-mute').onclick = $('b-pmute').onclick = mute; $('b-soft').onclick = $('b-psoft').onclick = soft; labels();
 
   // --- карточки бойцов ---
-  $('cards').innerHTML = CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk.replace(/ \([A-Z]\)/, '<u class="desk" data-key="$&">$&</u>')}</span></button>`).join('');
+  $('cards').innerHTML = '<p id="risk" role="status" hidden></p>' + CHARS.map((c, i) => `<button id="c${i}"><canvas width="380" height="270"></canvas><span><b>${c.name}</b><i>${c.style}</i>${c.perk.replace(/ \([A-Z]\)/, '<u class="desk" data-key="$&">$&</u>')}</span></button>`).join('');
   const cardCv = [...document.querySelectorAll('#cards canvas')];
   const cardColors = ['#d77338','#3874ae','#60854f','#d85384','#755cb5','#a73c43','#e9af28','#298c91'];
   cardCv.forEach((cv,i) => cv.style.setProperty('--card', cardColors[i]));
@@ -68,7 +68,9 @@
   });
   const tag = (i, text, cls = '') => { const e = document.createElement('em'); e.textContent = text; e.className = cls; $('c' + i).append(e); };
   const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (['solo','online'].includes(mode) && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
-  const openSelect = m => { mode = m; Pads.regroup(); picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
+  // новый турнир заменит начатый: говорим об этом, если есть что терять
+  const risk = () => mode === 'cup' && cup?.stage && !cup.out && cup.champ === null ? `Начатый турнир сотрётся (${STAGE[cup.stage].toLowerCase()})` : '';
+  const openSelect = m => { mode = m; Pads.regroup(); picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('risk').textContent = risk(); $('risk').hidden = !risk(); $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
     if (mode === 'online') { online.pick(i); return; }
     if (mode === 'cup') { newCup(i); return; }
@@ -123,7 +125,7 @@
   // Свой боец уже выбран: сначала снимаем его, второе нажатие ведёт в меню.
   const back = () => {
     if (mode === 'online' && online.active) return online.back();
-    if (!picks.length) return show('menu');
+    if (!picks.length) return mode === 'cup' && cup ? cupGo() : show('menu');
     const [mine] = picks, top = $('cards').scrollTop;
     openSelect(mode); $('cards').scrollTop = top; $('c' + mine).focus({ preventScroll: true });
   };
@@ -180,9 +182,9 @@
   // победил бота: главная кнопка ведёт к следующему сопернику
   let onward = null;
   const walkOn = step => {
-    const i = CHARS.findIndex(c => c.id === step.next), level = Walk.climb(last.diff, step.done, step.of);
+    const i = CHARS.findIndex(c => c.id === step.next), rest = honor.rest(last.p1), level = Walk.climb(last.diff, step.done, step.of);
     last.level ??= last.diff;
-    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше${level > last.level ? ' крепче' : ''} — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!';
+    $('o-tip').textContent = step.next ? `Побито ${step.done} из ${step.of}. Дальше${level > last.level ? ' крепче' : ''} — ${CHARS[i].name}` : 'Весь двор побит. Пора за титулом!' + (rest && ` Для второй одежды победи ещё ${rest}.`);
     $('b-again').textContent = step.next ? 'Дальше' : 'Турнир с ботами';
     onward = step.next ? () => begin({ ...last, p2: i, level, place: pick(Stage.PLACES) }) : () => { demo(); cupGo(); };
   };
