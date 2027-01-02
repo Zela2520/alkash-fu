@@ -8,7 +8,7 @@ const code = ['art','world','fighter','game'].map(name =>
   fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
 const load = () => vm.runInContext(code + `
   Stage.granny = { say: '', t: 0 };
-  ({ G, DIFF, CUP_LEVELS, skill, bot })
+  ({ G, DIFF, CUP_LEVELS, skill, bot, Math })
 `, vm.createContext({ matchMedia: () => ({}), Snd: { play() {} },
   setTimeout() { throw Error('Бот не должен жить по часам: на паузе бой стоит'); } }));
 
@@ -72,4 +72,32 @@ test('Сидящего не достаёт серия быстрых ударо�
   for (const move of ['jab', 'cross', 'round', 'front', 'palms']) assert.equal(land(move, false), true, 'стоит: ' + move);
   for (const move of ['jab', 'cross', 'round']) assert.equal(land(move, true), false, 'сидит: ' + move);
   for (const move of ['front', 'palms', 'sweep']) assert.equal(land(move, true), true, 'сидит: ' + move);
+});
+
+test('Бот, который идёт за вещью и решил закрыться от прыжка, закрывается, а не идёт дальше', () => {
+  const { G, Math: M } = load(), random = M.random; let chosen = 0, closed = 0;
+  for (let i = 0; i < 200; i++) {
+    G.start({ mode: 'solo', p1: 0, p2: 1, diff: 2 }); G.phase = 'fight';
+    const [a, b] = G.f, nope = Object.fromEntries(Object.keys(a.cur).map(k => [k, false])), read = b.read; let t = 0, asked = false, block = false;
+    a.x = -100; b.x = 100; G.items = [{ type: 'brick', x: 260, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, rest: true }];
+    a.read = () => ({ ...nope, r: t >= 12, u: t >= 12 && t < 20 });
+    b.read = (f, foe, g) => {
+      const now = !asked && foe.st === 'jump' && f.free && f.grounded && foe.vx > 0 && foe.x < f.x && f.x - foe.x < 260;
+      if (now) { asked = true; M.random = () => 0; }
+      try { return read(f, foe, g); } finally { M.random = random; }
+    };
+    for (; t < 50; t++) { G.step(1 / 60); block ||= asked && b.st === 'block'; }
+    chosen += asked; closed += block;
+  }
+  assert.ok(chosen > 50, 'решений ' + chosen); assert.equal(closed, chosen);
+});
+
+test('После подсечки с зажатым «вниз» боец сразу сидит, без кадра в полный рост', () => {
+  const { G } = load(); G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight'; G.items = [];
+  const f = G.f[0], nope = Object.fromEntries(Object.keys(f.cur).map(k => [k, false]));
+  G.f[0].x = -300; G.f[1].x = 300; G.f[1].read = () => nope; f.read = () => ({ ...nope, d: true });
+  for (let i = 0; i < 12; i++) G.step(1 / 60);
+  f.attack('sweep');
+  for (let i = 0; i < 60; i++) { G.step(1 / 60); assert.equal(f.height(), 140, `кадр ${i}: ${f.st}`); }
+  assert.equal(f.st, 'crouch');
 });

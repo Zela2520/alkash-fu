@@ -270,7 +270,7 @@ class Fighter {
     // серия лёгких
     if (m.next && this.buf.L > 0 && t > m.hit[1] + .03 && !this.item && !this.cur.d) { this.buf.L = 0; if (Math.abs(foe.x - this.x) > 8) this.dir = foe.x > this.x ? 1 : -1; return this.attack(m.next), this.pose; }
     if (this.did && !m.heavy && this.buf.H > 0 && t > m.hit[1]) { this.buf.H = 0; const mx = (this.cur.r ? 1 : 0) - (this.cur.l ? 1 : 0); this.attack(this.item ? (this.item.type === 'rose' ? 'lungeStab' : 'smash') : this.cur.u ? 'upper' : this.grounded ? (mx === this.dir ? 'palms' : 'tornado') : 'dive'); return this.pose; }
-    if (t >= m.dur) { this.set(this.grounded ? 'idle' : 'jump'); return POSE.guard; }
+    if (t >= m.dur) { this.set(!this.grounded ? 'jump' : m.low && this.cur.d && !this.cur.l && !this.cur.r ? 'crouch' : 'idle'); return POSE.guard; }
     // интерполяция ключей
     let a = null, b = m.keys[0]; for (const k of m.keys) { if (t >= k[0]) a = k; else { b = k; break; } }
     this.atkFace = (a && a[2]) || (b && b[2]) || 'n';
@@ -373,7 +373,7 @@ function bot(level) {
     if (foe.grounded) leap = false;
     else if (!leap && foe.st === 'jump' && dist < 260 && (dist < 120 || dx * foe.vx < 0) && f.free && f.grounded) {
       leap = true;
-      if (Math.random() < D.block) { hold = { B: 1 }; holdT = .55; next = Math.max(next, .55); later.push({ t: .62, k: 'L' }, { t: .74, k: 'L' }, { t: .86, k: 'L' }); }
+      if (Math.random() < D.block) { goal = null; hold = { B: 1 }; holdT = .55; next = Math.max(next, .55); later.push({ t: .62, k: 'L' }, { t: .74, k: 'L' }, { t: .86, k: 'L' }); }
     }
     // реакция на атаку
     if (foe.st === 'attack' && foe.mv && foe.mv !== seen && dist < 190 && foe.t > .04) {
