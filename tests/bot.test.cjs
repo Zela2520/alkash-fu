@@ -37,3 +37,39 @@ test('В турнире каждый следующий соперник сил�
   G.start({ mode: 'cup', p1: 0, p2: 1, diff: 1.5 });
   assert.equal(G.f[1].botDmg, skill(1.5).dmg);
 });
+
+// соперник прыгает на бота и бьёт сверху; сколько раз из 200 бот закрылся до удара
+function meets(level, leap) {
+  const { G } = load(); let n = 0;
+  for (let i = 0; i < 200; i++) {
+    G.start({ mode: 'solo', p1: 0, p2: 1, diff: level }); G.phase = 'fight'; G.items = [];
+    const [a, b] = G.f; let t = 0, closed = false;
+    a.x = -100; b.x = 100; a.dir = 1; b.dir = -1;
+    a.read = () => ({ ...Object.fromEntries(Object.keys(a.cur).map(k => [k, false])), ...leap(t) });
+    for (; t < 26; t++) { G.step(1 / 60); if (b.st === 'block' && !a.grounded) closed = true; }
+    n += closed;
+  }
+  return n / 200;
+}
+test('Бот закрывается от прыжка на него, чем выше уровень, тем чаще; от прыжка прочь не закрывается', () => {
+  const jump = t => ({ r: true, u: t < 8 }), away = t => ({ l: true, u: t < 8 });
+  const [easy, normal, champ] = [0, 1, 2].map(l => meets(l, jump));
+  assert.ok(normal > .25 && champ > normal && easy < normal, [easy, normal, champ].join());
+  assert.ok(meets(1, away) < normal / 2, 'прочь');
+});
+
+test('Сидящего не достаёт серия быстрых ударов, достают удар ногой на ходу и ладони', () => {
+  const land = (move, crouch) => {
+    const { G } = load();
+    G.start({ mode: 'duo', p1: 0, p2: 1 }); G.phase = 'fight'; G.items = [];
+    const [a, d] = G.f, nope = Object.fromEntries(Object.keys(a.cur).map(k => [k, false]));
+    a.x = -45; d.x = 45; a.dir = 1; d.dir = -1; a.read = () => nope; d.read = () => ({ ...nope, d: crouch });
+    for (let i = 0; i < 12; i++) G.step(1 / 60);
+    a.attack(move);
+    for (let i = 0; i < 50; i++) G.step(1 / 60);
+    return d.hp < d.ch.hp;
+  };
+  for (const move of ['jab', 'cross', 'round', 'front', 'palms']) assert.equal(land(move, false), true, 'стоит: ' + move);
+  for (const move of ['jab', 'cross', 'round']) assert.equal(land(move, true), false, 'сидит: ' + move);
+  for (const move of ['front', 'palms', 'sweep']) assert.equal(land(move, true), true, 'сидит: ' + move);
+});

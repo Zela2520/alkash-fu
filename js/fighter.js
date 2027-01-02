@@ -11,9 +11,9 @@ const stageOf = b => { let r = STAGES[0]; for (const s of STAGES) if (b >= s[0])
 
 /* keys: [время, поза, мимика]; hit: окно удара; reach/y/h: зона; kb/up: отброс; knock: валит с ног */
 const MV = {
-  jab: { dur: .29, hit: [.07, .14], dmg: 5, reach: 100, y: -172, h: 70, kb: 130, stun: .28, vx: 70, next: 'cross', snd: 'whoosh', keys: [[.05, P({ lean: -.02, hFx: 14, hFy: 2, hBx: 34, hBy: -4 }), 'a'], [.09, P({ hx: 12, lean: .24, fFx: 52, hFx: 92, hFy: -8, hBx: 10, hBy: 14 }), 'a'], [.16, P({ hx: 12, lean: .24, fFx: 52, hFx: 90, hFy: -6, hBx: 10, hBy: 14 }), 'a'], [.29, POSE.guard]] },
-  cross: { dur: .31, hit: [.08, .15], dmg: 6, reach: 106, y: -168, h: 70, kb: 140, stun: .3, vx: 130, next: 'round', snd: 'whoosh', keys: [[.05, P({ hx: 4, lean: 0, hBx: -10, hBy: 6, hFx: 40, hFy: -10 }), 'a'], [.1, P({ hx: 20, lean: .36, fFx: 60, fBx: -40, hBx: 92, hBy: -4, hFx: 2, hFy: 20 }), 'a'], [.17, P({ hx: 20, lean: .36, fFx: 60, fBx: -40, hBx: 90, hBy: -2, hFx: 2, hFy: 20 }), 'a'], [.31, POSE.guard]] },
-  round: { dur: .5, hit: [.14, .24], dmg: 9, reach: 124, y: -150, h: 100, kb: 460, up: -240, knock: true, stun: .4, vx: 110, foot: true, snd: 'bigwhoosh', keys: [[.09, P({ hx: 4, lean: -.12, fFx: 22, fFy: -58, fBx: -8, hFx: 30, hFy: -30, hBx: -30, hBy: 0, aF: .2 }), 'a'], [.16, P({ hx: 6, hy: -6, lean: -.55, hd: .4, fFx: 118, fFy: -160, fBx: -6, aF: -.9, hFx: -20, hFy: 34, hBx: -44, hBy: -6 }), 'a'], [.27, P({ hx: 6, hy: -6, lean: -.5, hd: .4, fFx: 114, fFy: -152, fBx: -6, aF: -.9, hFx: -20, hFy: 34, hBx: -44, hBy: -6 }), 'a'], [.5, POSE.guard]] },
+  jab: { dur: .29, hit: [.07, .14], dmg: 5, reach: 100, y: -176, h: 64, kb: 130, stun: .28, vx: 70, next: 'cross', snd: 'whoosh', keys: [[.05, P({ lean: -.02, hFx: 14, hFy: 2, hBx: 34, hBy: -4 }), 'a'], [.09, P({ hx: 12, lean: .24, fFx: 52, hFx: 92, hFy: -8, hBx: 10, hBy: 14 }), 'a'], [.16, P({ hx: 12, lean: .24, fFx: 52, hFx: 90, hFy: -6, hBx: 10, hBy: 14 }), 'a'], [.29, POSE.guard]] },
+  cross: { dur: .31, hit: [.08, .15], dmg: 6, reach: 106, y: -174, h: 64, kb: 140, stun: .3, vx: 130, next: 'round', snd: 'whoosh', keys: [[.05, P({ hx: 4, lean: 0, hBx: -10, hBy: 6, hFx: 40, hFy: -10 }), 'a'], [.1, P({ hx: 20, lean: .36, fFx: 60, fBx: -40, hBx: 92, hBy: -4, hFx: 2, hFy: 20 }), 'a'], [.17, P({ hx: 20, lean: .36, fFx: 60, fBx: -40, hBx: 90, hBy: -2, hFx: 2, hFy: 20 }), 'a'], [.31, POSE.guard]] },
+  round: { dur: .5, hit: [.14, .24], dmg: 9, reach: 124, y: -166, h: 50, kb: 460, up: -240, knock: true, stun: .4, vx: 110, foot: true, snd: 'bigwhoosh', keys: [[.09, P({ hx: 4, lean: -.12, fFx: 22, fFy: -58, fBx: -8, hFx: 30, hFy: -30, hBx: -30, hBy: 0, aF: .2 }), 'a'], [.16, P({ hx: 6, hy: -6, lean: -.55, hd: .4, fFx: 118, fFy: -160, fBx: -6, aF: -.9, hFx: -20, hFy: 34, hBx: -44, hBy: -6 }), 'a'], [.27, P({ hx: 6, hy: -6, lean: -.5, hd: .4, fFx: 114, fFy: -152, fBx: -6, aF: -.9, hFx: -20, hFy: 34, hBx: -44, hBy: -6 }), 'a'], [.5, POSE.guard]] },
   // лёгкий на ходу — прямой удар ногой с шага
   front: { dur: .42, hit: [.12, .21], dmg: 7, reach: 128, y: -110, h: 80, kb: 330, stun: .34, vx: 170, foot: true, snd: 'whoosh', keys: [[.08, P({ hx: 2, lean: -.05, fFx: 26, fFy: -78, fBx: -10, aF: -.2, hFx: 36, hFy: -20, hBx: 20, hBy: -14 }), 'a'], [.14, P({ hx: 14, hy: -2, lean: -.34, hd: .25, fFx: 126, fFy: -98, fBx: -10, aF: -1.2, hFx: 24, hFy: 16, hBx: -30, hBy: 8 }), 'a'], [.23, P({ hx: 14, hy: -2, lean: -.34, hd: .25, fFx: 122, fFy: -94, fBx: -10, aF: -1.2, hFx: 24, hFy: 16, hBx: -30, hBy: 8 }), 'a'], [.42, POSE.guard]] },
   sweep: { dur: .46, hit: [.13, .23], dmg: 7, reach: 124, y: -26, h: 56, kb: 120, up: -330, knock: true, low: true, stun: .4, foot: true, snd: 'whoosh', keys: [[.08, P({ hy: 50, lean: .3, fFx: -14, fBx: -30, hFx: 20, hFy: 40, hBx: -20, hBy: 50 }), 'a'], [.15, P({ hx: -4, hy: 60, lean: -.5, hd: .4, fFx: 122, fFy: -4, fBx: -24, aF: -.5, hFx: 46, hFy: -6, hBx: -44, hBy: 66 }), 'a'], [.26, P({ hx: -4, hy: 60, lean: -.5, hd: .4, fFx: 118, fFy: -4, fBx: -24, aF: -.5, hFx: 46, hFy: -6, hBx: -44, hBy: 66 }), 'a'], [.46, POSE.crouch]] },
@@ -352,7 +352,7 @@ const T0 = i => ITEMS[i.type].drink && !i.empty;
 // остальное — во сколько раз чаще приём; wait — как часто держит дистанцию вместо того, чтобы лезть, counter — как часто бьёт в ответ после защиты.
 const CALM = { atk: 1, block: 1, dodge: 1, think: 1, low: 1, heavy: 1, jump: 1, toss: 1, hook: 1, greed: 1, wait: 0, counter: 0 };
 function bot(level) {
-  const base = skill(level); let ch = null, D = base, W = CALM, next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0;
+  const base = skill(level); let ch = null, D = base, W = CALM, next = 0, hold = {}, pulse = {}, seen = null, holdT = 0, greed = rnd(.5, 1), goal = null, seenV = null, later = [], drift = 0, leap = false;
   const press = k => { pulse[k] = 3; };
   const fn = (f, foe, G) => {
     if (ch !== f.ch) { ch = f.ch; W = { ...CALM, ...ch.way }; D = { ...base, think: base.think * W.think }; for (const k of ['atk', 'block', 'dodge']) D[k] = Math.min(.95, base[k] * W[k]); }
@@ -369,6 +369,12 @@ function bot(level) {
     // сверху летит неприятное: закрыться или отпрыгнуть
     const drop = G.puke.find(p => p.v.owner !== f && p.v !== seenV && p.y < f.y - 190 && Math.abs(p.x + p.vx * .25 - f.x) < 80);
     if (drop) { seenV = drop.v; const r = Math.random(); if (f.free && f.grounded && r < D.block) { hold = { B: 1 }; holdT = rnd(.45, .7); next = Math.max(next, .4); } else if (f.free && r < D.block + D.dodge * 1.6) { hold = { [Math.random() < .5 ? 'l' : 'r']: 1 }; holdT = .14; press('D'); } }
+    // соперник прыгнул на меня: один раз за прыжок решить, закрыться ли, и ответить серией после приземления
+    if (foe.grounded) leap = false;
+    else if (!leap && foe.st === 'jump' && dist < 260 && (dist < 120 || dx * foe.vx < 0) && f.free && f.grounded) {
+      leap = true;
+      if (Math.random() < D.block) { hold = { B: 1 }; holdT = .55; next = Math.max(next, .55); later.push({ t: .62, k: 'L' }, { t: .74, k: 'L' }, { t: .86, k: 'L' }); }
+    }
     // реакция на атаку
     if (foe.st === 'attack' && foe.mv && foe.mv !== seen && dist < 190 && foe.t > .04) {
       seen = foe.mv; const r = Math.random(); if (f.free && r < D.block + D.dodge && Math.random() < W.counter) { later.push({ t: .52, k: 'L' }, { t: .64, k: 'L' }, { t: .76, k: 'L' }); }
