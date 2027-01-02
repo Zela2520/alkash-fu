@@ -59,11 +59,21 @@ test('Новый турнир предупреждает, что сотрёт н
   for (const cup of [null, { ...live, stage: 0 }, { ...live, out: true }, { ...live, champ: 3 }]) assert.equal(risk(cup), '');
   assert.equal(risk(live, 'solo'), '');
   const open = (m, cup) => {
-    const box = {}, idle = () => {}; run(src + stage + cut(/  const openSelect = .*/), `openSelect('${m}')`, { mode: '', picks: [], cup, Pads: { regroup: idle }, hintPick: idle, show: idle, document: { querySelectorAll: () => [] }, $: id => box[id] ??= { style: {} } });
-    return box.risk.hidden ? '' : box.risk.textContent;
+    const box = { risk: { hidden: true } }, idle = () => {}; run(src + stage + cut(/  const openSelect = .*/), `openSelect('${m}')`, { mode: '', picks: [], cup, Pads: { regroup: idle }, hintPick: idle, show: idle, document: { querySelectorAll: () => [] }, $: id => box[id] ??= { style: {} } });
+    assert.equal(typeof box.risk.hidden, 'boolean'); return box.risk.hidden ? '' : box.risk.textContent;
   };
   assert.match(open('cup', live), /полуфинал/); assert.equal(open('solo', live), ''); assert.equal(open('cup', null), '');
+  cut(/\$\('cards'\)\.innerHTML = '<p id="risk" role="status" hidden><\/p>' \+ CHARS/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8'), /<div id="cards" role="group" aria-labelledby="sel-t" aria-describedby="risk">/, 'предупреждение слышно вместе с первым бойцом');
   cut(/else if \(cur === 'select'\) back\(\);/); cut(/\$\('b-back'\)\.onclick = go\(back\);/);
   const back = (mode, cup) => { const went = []; run(cut(/  const back = [\s\S]*?\n  \};/), 'back()', { mode, cup, picks: [], online: {}, league: {}, night: {}, cupGo: () => went.push('сетка'), show: id => went.push(id) }); return went.join(); };
   assert.equal(back('cup', live), 'сетка'); assert.equal(back('cup', null), 'menu'); assert.equal(back('solo', live), 'menu');
+});
+
+test('Сетка открывается свежей: турнир, удалённый или изменённый в другом окне, не возвращается', () => {
+  const go = (cup, saved, changed) => {
+    const went = [], app = { cup, savedCup: { changed: () => changed, load: () => saved }, openCup() { went.push(app.cup); }, openSelect: m => went.push('выбор ' + m) };
+    run(cut(/  const cupGo = [\s\S]*?\n  \};/), 'cupGo()', app); return went;
+  };
+  assert.deepEqual(go('старый', null, true), ['выбор cup']); assert.deepEqual(go('старый', 'новый', true), ['новый']); assert.deepEqual(go('старый', 'новый', false), ['старый']);
 });
