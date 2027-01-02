@@ -59,7 +59,7 @@ test('Новый турнир предупреждает, что сотрёт н
   for (const cup of [null, { ...live, stage: 0 }, { ...live, out: true }, { ...live, champ: 3 }]) assert.equal(risk(cup), '');
   assert.equal(risk(live, 'solo'), '');
   const open = (m, cup) => {
-    const box = { risk: { hidden: true } }, idle = () => {}; run(src + stage + cut(/  const openSelect = .*/), `openSelect('${m}')`, { mode: '', picks: [], cup, Pads: { regroup: idle }, hintPick: idle, show: idle, document: { querySelectorAll: () => [] }, $: id => box[id] ??= { style: {} } });
+    const box = { risk: { hidden: true } }, idle = () => {}; run(src + stage + cut(/  const remark = .*/) + cut(/  const openSelect = .*/), `openSelect('${m}')`, { mode: '', picks: [], cup, Pads: { regroup: idle }, hintPick: idle, show: idle, document: { querySelectorAll: () => [] }, $: id => box[id] ??= { style: {} } });
     assert.equal(typeof box.risk.hidden, 'boolean'); return box.risk.hidden ? '' : box.risk.textContent;
   };
   assert.match(open('cup', live), /полуфинал/); assert.equal(open('solo', live), ''); assert.equal(open('cup', null), '');
@@ -76,4 +76,24 @@ test('Сетка открывается свежей: турнир, удалён
     run(cut(/  const cupGo = [\s\S]*?\n  \};/), 'cupGo()', app); return went;
   };
   assert.deepEqual(go('старый', null, true), ['выбор cup']); assert.deepEqual(go('старый', 'новый', true), ['новый']); assert.deepEqual(go('старый', 'новый', false), ['старый']);
+});
+
+test('На выборе соперника отмечены побитые этим бойцом, пока вторая одежда закрыта', () => {
+  const see = (foes, rest, busy = []) => {
+    const tags = [], box = { risk: { hidden: true } }, app = { CHARS: [{}, { fem: true }, {}], honor: { foes: () => foes, rest: () => rest }, tag: (i, text) => tags.push(i + text), $: id => box[id] ??= { querySelector: () => busy.includes(id) } };
+    run(cut(/  const remark = .*/) + '\n' + cut(/  const score = [\s\S]*?\n  \};/), 'score(0)', app); return [tags.join(), box.risk.hidden ? '' : box.risk.textContent];
+  };
+  assert.deepEqual(see([1, 2], '5 соседей'), ['1Побита,2Побит', 'Для второй одежды победи ещё 5 соседей']);
+  assert.deepEqual(see([1, 2], '5 соседей', ['c2'])[0], '1Побита', 'совет новичку не закрываем');
+  assert.deepEqual(see([], '7 соседей'), ['', '']); assert.deepEqual(see([1, 2], ''), ['', ''], 'одежда уже открыта');
+  cut(/if \(mode === 'solo'\) score\(i\); return;/);
+});
+
+test('Пауза говорит, что сохранится при выходе, и не обещает лишнего', () => {
+  const note = (o, winner = null, temporary = 0) => run(cut(/  const stays = [\s\S]*?\n  \};/), 'stays()', { G: { o, winner }, store: { temporary: { size: temporary } } });
+  assert.equal(note({ mode: 'cup' }), 'Турнир сохранится, этот бой начнётся заново'); assert.equal(note({ mode: 'night', goal: 1 }), 'Ночь сохранится, этот бой начнётся заново');
+  assert.equal(note({ mode: 'tare' }), 'Ночь сохранится, сдача тары начнётся заново'); assert.match(note({ mode: 'cup' }, { wins: 1 }), /заново/, 'выигран только раунд');
+  for (const args of [[{ mode: 'solo' }], [{ mode: 'duo' }], [{ mode: 'train' }], [{ mode: 'cup' }, { wins: 2 }], [{ mode: 'night', goal: 1 }, { wins: 1 }], [{ mode: 'cup' }, null, 1]]) assert.equal(note(...args), '', JSON.stringify(args));
+  const quit = { small: null, querySelector() { return this.small && { remove: () => { this.small = null; } }; }, append(s) { this.small = s; } }, app = { online: {}, league: {}, cur: null, G: { o: { mode: 'cup' } }, stays: () => app.text, text: 'Турнир', show() {}, $: () => quit, document: { createElement: () => ({}) } };
+  const pause = run(cut(/  const resume = .*/), 'pause', app); pause(); assert.equal(quit.small.textContent, 'Турнир'); app.text = ''; pause(); assert.equal(quit.small, null, 'в обычном бою подписи нет');
 });

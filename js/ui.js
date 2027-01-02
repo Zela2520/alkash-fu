@@ -70,12 +70,19 @@
   const hintPick = () => { document.querySelectorAll('#cards .tip').forEach(e => e.remove()); if (['solo','online'].includes(mode) && fresh()) tag(Basics.advise(CHARS.map(c => c.id), picks), picks.length ? 'Полегче' : 'Для начала', 'tip'); };
   // новый турнир заменит начатый: говорим об этом, если есть что терять
   const risk = () => mode === 'cup' && cup?.stage && !cup.out && cup.champ === null ? `Начатый турнир сотрётся (${STAGE[cup.stage].toLowerCase()})` : '';
-  const openSelect = m => { mode = m; Pads.regroup(); picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; $('risk').textContent = risk(); $('risk').hidden = !risk(); $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
+  const remark = text => { $('risk').textContent = text; $('risk').hidden = !text; };
+  // кого этот боец уже победил на пути ко второй одежде
+  const score = me => {
+    const foes = honor.foes(me), rest = foes.length && honor.rest(me); if (!rest) return;
+    foes.forEach(i => $('c' + i).querySelector('em') || tag(i, CHARS[i].fem ? 'Побита' : 'Побит', 'beat'));
+    remark(`Для второй одежды победи ещё ${rest}`);
+  };
+  const openSelect = m => { mode = m; Pads.regroup(); picks = []; $('sel-t').textContent = m === 'duo' ? 'Боец первого игрока' : m === 'cup' ? 'Кто пойдёт за титулом?' : m === 'night' ? 'Кто выйдет в ночь?' : 'Выбери бойца'; remark(risk()); $('diff').style.display = ['duo', 'online', 'night'].includes(m) ? 'none' : ''; document.querySelectorAll('#cards em').forEach(e => e.remove()); hintPick(); show('select'); $('select').scrollTop = $('cards').scrollTop = 0; };
   CHARS.forEach((c, i) => $('c' + i).onclick = () => {
     if (mode === 'online') { online.pick(i); return; }
     if (mode === 'cup') { newCup(i); return; }
     if (mode === 'night') { night.start(i); return; }
-    picks.push(i); if (picks.length < 2) { tag(i, mode === 'duo' ? 'Игрок 1' : 'Ты'); hintPick(); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; return; }
+    picks.push(i); if (picks.length < 2) { tag(i, mode === 'duo' ? 'Игрок 1' : 'Ты'); hintPick(); $('sel-t').textContent = mode === 'duo' ? 'Боец второго игрока' : 'С кем дерёмся?'; if (mode === 'solo') score(i); return; }
     begin({ mode, p1: picks[0], p2: picks[1], diff, place: pick(Stage.PLACES) });
   });
   const begin = o => {
@@ -130,7 +137,13 @@
     openSelect(mode); $('cards').scrollTop = top; $('c' + mine).focus({ preventScroll: true });
   };
   $('b-back').onclick = go(back);
-  const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; show('pause'); };
+  const resume = () => { if (online.active) return online.pause(false); Keys.clear(); G.paused = false; show(null); }, pause = () => { if (G.o.mode === 'demo' || G.phase === 'over' || cur) return; if (league.active) return league.pause(); if (online.active) return online.pause(true); G.paused = true; const note = stays(), b = $('b-quit'); b.querySelector('small')?.remove(); if (note) { const s = document.createElement('small'); s.textContent = note; b.append(s); } show('pause'); };
+  // Что станет с турниром или «Ночью», если выйти с паузы. Без сохранения в браузере не обещаем.
+  const stays = () => {
+    const { mode, goal } = G.o, what = { cup: 'Турнир сохранится', night: 'Ночь сохранится', tare: 'Ночь сохранится' }[mode];
+    if (!what || store.temporary.size || G.winner?.wins >= (goal || 2)) return '';
+    return `${what}, ${mode === 'tare' ? 'сдача тары' : 'этот бой'} начнётся заново`;
+  };
   $('b-res').onclick = go(resume); $('b-quit').onclick = $('b-menu').onclick = go(() => { if (online.warm) return online.cool(); if (online.active) return online.leave(); Training.stop(); demo(); show('menu'); });
   const cupGo = () => {
     if (savedCup.changed()) cup = savedCup.load();

@@ -210,4 +210,5 @@ test('Остаток до второй одежды написан правил�
   const rest = (n, wear = []) => Honor.rest({ ...Honor.fresh(), wear, beat: [1, 2, 3, 4, 5, 6, 7].slice(0, n) }, 0);
   assert.deepEqual([0, 2, 3, 5, 6, 7].map(n => rest(n)), ['7 соседей', '5 соседей', '4 соседей', '2 соседей', '1 соседа', '']); assert.equal(rest(2, [0]), '');
   const ui = tab({ wear: { wear: [1], beat: [2, 3] } }); assert.deepEqual([0, 1, 2].map(i => ui.rest(i)), ['5 соседей', '', '7 соседей'], 'экран отдаёт счёт из сохранения');
+  const data = { wear: { wear: [], beat: [2, 3, 15] } }, other = tab(data); data.wear = { wear: [], beat: [2, 3, 4, 15] }; assert.deepEqual(plain(other.foes(0)), [2, 3, 4], 'свежий счёт из другой вкладки'); assert.deepEqual(plain(other.foes(1)), [7]);
 });

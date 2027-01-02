@@ -22,7 +22,8 @@ const Honor = {
   },
   // Вторая одежда бойца. Победы над соседями хранятся парами: боец * 8 + соперник.
   WEAR: 'Победи всех соседей, выиграй турнир с ботами или продержись пять побед за ночь: этот боец получит вторую одежду.',
-  beaten: (book, me) => book.beat.filter(n => (n / CHARS.length | 0) === me).length,
+  foes: (book, me) => book.beat.filter(n => (n / CHARS.length | 0) === me).map(n => n % CHARS.length),
+  beaten(book, me) { return this.foes(book, me).length; },
   // сколько соседей осталось победить до второй одежды; открыта — пусто
   rest(book, me) {
     const n = book.wear.includes(me) ? 0 : CHARS.length - 1 - this.beaten(book, me);
