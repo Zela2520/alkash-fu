@@ -83,7 +83,7 @@ function nightUI({ advice, show, screen, busy, begin, demo, face, select, onResu
     }, 'Друг сыграет эту же смену, когда сможет');
     return b;
   };
-  const menu = () => button('В меню', () => { forget(); show('menu'); });
+  const leave = () => { forget(); show('menu'); }, menu = () => button('В меню', leave);
   const back = () => button('Вернуться к бою ' + (run.wins + 1), () => { forget(); open(); });
   // Друг прислал ссылку на смену со своим счётом
   const called = (notice = '') => {
@@ -122,5 +122,5 @@ function nightUI({ advice, show, screen, busy, begin, demo, face, select, onResu
     if (record) Snd.play('cheer');
   };
   addEventListener('hashchange', joinLink);
-  return { open, start, ended, joinLink };
+  return { open, start, ended, joinLink, leave };
 }

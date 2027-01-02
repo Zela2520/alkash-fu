@@ -122,7 +122,7 @@ test('Движение с клавиатуры не выбирает выход 
   const exit = { offsetParent:true, focus() { selected = true; } };
   app.cur = 'room'; app.online.fighting = true;
   app.$ = () => ({ hidden:true, querySelectorAll: () => [exit] });
-  app.Pads = { on:false }; app.Snd = { play() {} };
+  app.Stray = {}; app.Pads = { on:false }; app.Snd = { play() {} };
   const key = code => app.keydown({ code, target:{}, preventDefault() {} });
   key('KeyD'); key('ArrowRight');
   assert.equal(selected, false);
@@ -317,7 +317,7 @@ test('При чужой паузе в турнире движение с кла�
   const stop = { offsetParent:true, focus() { selected = true; } };
   app.cur = 'league-hold';
   app.$ = () => ({ hidden, querySelectorAll: () => [stop] });
-  app.Pads = { on:false }; app.Snd = { play() {} };
+  app.Stray = {}; app.Pads = { on:false }; app.Snd = { play() {} };
   const key = () => app.keydown({ code:'KeyD', target:{}, preventDefault() {} });
   key(); assert.equal(selected, false);
   app.Pads.on = true;
@@ -555,11 +555,14 @@ test('За одной клавиатурой счёт встреч копитс�
 test('Enter и кнопка геймпада, которыми добивали соперника, не проскакивают итог', () => {
   const ui = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8'), code = ui.match(/  const hasty = [^\n]*\n[^\n]*/)?.[0];
   assert.ok(code);
-  const clock = { now: 1000 }, app = { cur: 'over', Date: { now: () => clock.now }, addEventListener: (t, f) => { app.key = f; } };
+  const button = () => { const b = { closest: () => b }; return b; }, doc = { activeElement: button() };
+  const clock = { now: 1000 }, app = { cur: 'over', document: doc, Date: { now: () => clock.now }, addEventListener: (t, f) => { app.key = f; } };
   const hasty = vm.runInNewContext(fs.readFileSync(path.join(root, 'js/stray.js'), 'utf8') + 'Stray.hold();' + code + '\nhasty', app);
   const enter = () => { let stopped = false; app.key({ code: 'Enter', preventDefault() {}, stopImmediatePropagation() { stopped = true; } }); return stopped; };
   for (let i = 0; i < 12; i++) { clock.now += 200; assert.equal(i % 2 ? enter() : hasty(), true); }
   clock.now += 800; assert.equal(enter(), false); assert.equal(hasty(), false);
+  doc.activeElement = button(); clock.now += 200; assert.equal(enter(), true, 'двойной Enter не выбирает первую кнопку нового экрана');
+  clock.now += 500; assert.equal(enter(), false);
   app.cur = null; assert.equal(enter(), false, 'в бою Enter — это выпить');
   assert.match(ui, /if \(k === 'ok'\) \{ if \(hasty\(\)\) return;/);
 });

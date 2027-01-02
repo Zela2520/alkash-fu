@@ -300,7 +300,8 @@
         else if (cur === 'select') back();
         // Экран комнаты также показывает чужую паузу и восстановление связи.
         else if (cur === 'room' && !online.fighting) online.escape();
-        else if (['cup','champ','settings','first','trained','night','honor'].includes(cur)) show('menu');
+        else if (cur === 'night') night.leave();
+        else if (['cup','champ','settings','first','trained','honor'].includes(cur)) show('menu');
         else if (cur === 'binds') show('settings');
         return;
       }
@@ -310,6 +311,7 @@
       if (dir && forcedPause && !Pads.on) { e.preventDefault(); return; }
       if (dir && (cur === 'help' || cur === 'honor' && !/Left|Right|KeyA|KeyD/.test(e.code))) { $(cur).scrollTop += dir * 140; e.preventDefault(); return; }
       if (dir) {
+        Stray.last = null; // кнопку выбрали стрелками, это не двойное нажатие
         const b = [...$(cur).querySelectorAll('button')].filter(x => x.offsetParent && !x.disabled);
         const i = b.indexOf(document.activeElement);
         let next = i + dir;
@@ -335,8 +337,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { Keys.clear(); Touch.reset(); if (!online.active && !league.active) pause(); } });
 
   addEventListener('pointerdown', e => Stray.press(!cur, e.pointerType === 'touch'), true);
-  addEventListener('click', e => { if (e.detail && Stray.blocks(!!cur)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-  const hasty = () => { Stray.press(false, true); return Stray.blocks(true); };
+  addEventListener('click', e => { if (e.detail && (Stray.blocks(!!cur) || Stray.twice(e.target, e.clientX, e.clientY))) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  const hasty = () => { Stray.press(false, true); return Stray.blocks(true) || Stray.twice(document.activeElement); };
   addEventListener('keydown', e => { if (cur && ['Enter', 'NumpadEnter', 'Space'].includes(e.code) && hasty()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   // --- геймпад: в меню ходит как клавиатура ---

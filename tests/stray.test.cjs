@@ -37,3 +37,23 @@ test('Защита включается на экранах после боя, �
   for (const id of ['pause', 'help', 'league-hold', 'spectate', null]) assert.equal(after(null, id), false, String(id));
   assert.equal(after('menu', 'cup'), false);
 });
+
+test('Двойное нажатие не выбирает кнопку нового экрана, а обычные нажатия проходят', () => {
+  const button = () => { const b = { closest: () => b }; return b; }, a = button(), b = button(), other = { closest: () => null };
+  const at = (...steps) => { const s = load(); return steps.map(([t, x, y, now]) => s.twice(t, x, y, now)); };
+  assert.deepEqual(at([a, 100, 100, 0], [b, 104, 98, 250]), [false, true], 'на месте старой кнопки уже другая');
+  assert.deepEqual(at([a, 100, 100, 0], [b, 100, 100, 250], [b, 100, 100, 500]), [false, true, true], 'третье подряд');
+  assert.deepEqual(at([a, 100, 100, 0], [b, 100, 100, 450]), [false, false], 'осознанное');
+  assert.deepEqual(at([a, 100, 100, 0], [a, 100, 100, 150]), [false, false], 'та же кнопка: сложность, стрелки выбора');
+  assert.deepEqual(at([a, 100, 100, 0], [b, 190, 100, 150]), [false, false], 'соседняя кнопка');
+  assert.deepEqual(at([a, 100, 100, 0], [other, 100, 100, 150]), [false, false], 'поля и подписи');
+  assert.deepEqual(at([a, undefined, undefined, 0], [b, undefined, undefined, 200]), [false, true], 'клавиша или геймпад');
+  assert.equal(load().twice(null), false);
+});
+
+test('Двойные нажатия ловятся для мыши, пальца, клавиш и геймпада, стрелка между ними снимает защиту', () => {
+  const ui = read('ui.js');
+  assert.match(ui, /e\.detail && \(Stray\.blocks\(!!cur\) \|\| Stray\.twice\(e\.target, e\.clientX, e\.clientY\)\)/);
+  assert.match(ui, /const hasty = .*Stray\.twice\(document\.activeElement\)/); assert.match(ui, /if \(k === 'ok'\) \{ if \(hasty\(\)\) return;/);
+  assert.match(ui, /if \(dir\) \{\s+Stray\.last = null;/);
+});

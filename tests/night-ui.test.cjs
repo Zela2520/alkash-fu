@@ -320,6 +320,8 @@ test('Вызов не стирает начатую ночь без соглас
   app.screen = 'menu'; app.busy = true; ui.joinLink(); assert.equal(get('night-t').textContent, undefined);
   app.busy = false; app.onhashchange();
   assert.match(get('night-p').textContent, /бо[йю] 3/); assert.equal(store.get('night').wins, 2);
+  const hash = app.location.hash; ui.leave(); assert.equal(app.location.hash, '', 'Esc закрывает вызов так же, как «В меню»'); app.location.hash = hash; app.screen = 'menu'; app.onhashchange();
+  assert.match(fs.readFileSync(path.join(__dirname, '../js/ui.js'), 'utf8'), /else if \(cur === 'night'\) night\.leave\(\);/);
   click('Вернуться к бою 3'); assert.equal(get('night-t').textContent, 'Бой 3'); assert.equal(fights.length, 0); assert.equal(app.location.hash, '');
 });
 
