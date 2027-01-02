@@ -34,18 +34,31 @@ const Night = {
   fresh(me, extra) { const run = { me, wins: 0, hp: 1, vodka: false, snacks: [], offer: null, ...extra }; run.foes = this.mix(Array.from({ length: CHARS.length * 2 }, (_, i) => i).filter(i => i !== me), run); return run; },
   today(now = new Date()) { return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-'); },
   daily(day) { const run = { seed: [...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) }, me = this.random(run) * CHARS.length | 0; return this.fresh(me, { day, seed: run.seed }); },
+  isDay(day) {
+    if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)) return false;
+    const date = new Date(day);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+  },
+  // Вызов другу: дата смены, победы и номер правил. Поменялись бойцы, закуски или их порядок — увеличь RULES.
+  RULES: 1,
+  link: run => `#shift=${run.day}.${run.wins}.${Night.RULES}`,
+  call(hash) {
+    const [, day, wins, rules] = /^#shift=([\d-]+)\.([1-9]\d{0,2})\.(\d{1,3})$/.exec(hash) || [];
+    // У друга восточнее уже может быть завтра.
+    if (!this.isDay(day) || Date.parse(day) - Date.parse(this.today()) > 864e5) return null;
+    return { day, rival: +wins, old: +rules !== this.RULES };
+  },
   // сохранение из браузера: чужое или испорченное не принимаем
   restore(run) {
     if (!run || !Number.isInteger(run.me) || run.me < 0 || run.me >= CHARS.length) return null;
-    const { wins, hp, vodka, sold, day, seed, snacks, offer, foes } = run;
+    const { wins, hp, vodka, sold, day, seed, rival, snacks, offer, foes } = run;
     if (!Number.isSafeInteger(wins) || wins < 0 || !Number.isFinite(hp) || hp <= 0 || hp > 1) return null;
     if (vodka !== undefined && typeof vodka !== 'boolean') return null;
     if (sold !== undefined && !Number.isInteger(sold)) return null;
     if (day !== undefined || seed !== undefined) {
-      if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isInteger(seed)) return null;
-      const date = new Date(day);
-      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return null;
+      if (!this.isDay(day) || !Number.isInteger(seed)) return null;
     }
+    if (rival !== undefined && (!day || !Number.isInteger(rival) || rival < 1 || rival > 999)) return null;
     const ids = a => Array.isArray(a) && a.every(id => typeof id === 'string' && Object.hasOwn(this.SNACKS, id));
     if (!ids(snacks) || (offer !== null && (!ids(offer) || !offer.length))) return null;
     const people = CHARS.length * 2;

@@ -25,7 +25,7 @@ test('Ссылка, пришедшая посреди боя или чужой �
   const play = (cur, active, hash = '#room=A', codes = {}) => {
     const on = {}, calls = [], later = [], location = { hash: '' };
     const app = { cur, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => later.push(f), location, history: { replaceState: (a, b, hash) => { location.hash = hash; } },
-      online: { active, code: codes.room, joinLink: () => calls.push(location.hash) }, league: { active: false, code: codes.cup, watching: !!codes.watching, joinLink() {} },
+      online: { active, code: codes.room, joinLink: () => calls.push(location.hash) }, league: { active: false, code: codes.cup, watching: !!codes.watching, joinLink() {} }, night: { joinLink() {} },
       PeerRoom: { code: (raw, mode = 'room') => raw.match(mode === 'cup' ? /^#(?:cup|watch)=(.*)/ : /^#room=(.*)/)?.[1] || '' } };
     const atMenu = vm.runInNewContext(list + code + '\natMenu', app), menu = () => { atMenu(); later.splice(0).forEach(f => f()); };
     menu(); assert.deepEqual(calls, []);

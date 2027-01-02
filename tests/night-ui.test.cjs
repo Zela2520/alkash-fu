@@ -4,23 +4,26 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-const code = ['art','world','fighter','game','night','night-ui'].map(name =>
-  fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n');
+const code = ['art','world','fighter','game','night','night-ui','share'].map(name =>
+  fs.readFileSync(path.join(__dirname, '../js', name + '.js'), 'utf8')).join('\n') +
+  fs.readFileSync(path.join(__dirname, '../js/match.js'), 'utf8').match(/const INVITE_SCREENS = .*;/)[0];
 function setup() {
   const elements = {}, data = new Map(), fights = [];
   const node = () => ({ firstChild: { style: {} }, lastChild: {}, append(child) { this.note = child.textContent; },
     replaceChildren(...buttons) { this.buttons = buttons; } });
   const get = id => elements[id] ??= node();
-  const ctx = vm.createContext({ location: { origin: 'https://example.org', pathname: '/' }, matchMedia: () => ({}), Snd: { init() {}, play() {} }, Tare: {},
+  const app = { screen: 'menu', busy: false, copied: '', location: { origin: 'https://example.org', pathname: '/', search: '', hash: '' } };
+  const ctx = vm.createContext({ location: app.location, addEventListener() {}, Touch: { on: false },
+    history: { replaceState: () => { app.location.hash = ''; } }, navigator: { clipboard: { writeText: async text => { app.copied = text; } } }, matchMedia: () => ({}), Snd: { init() {}, play() {} }, Tare: {},
     document: { createElement: node, getElementById: get },
     localStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) } });
   const { nightUI, Night, store, G } = vm.runInContext(code + ';({ nightUI, Night, store, G })', ctx);
-  const load = onResult => nightUI({ onResult, show() {}, demo() {}, advice() {}, face: i => i, select() {}, begin: f => fights.push(f) });
+  const load = onResult => nightUI({ onResult, screen: () => app.screen, busy: () => app.busy, show() {}, demo() {}, advice() {}, face: i => i, select() {}, begin: f => fights.push(f) });
   const click = label => {
     const b = get('night-nav').buttons.find(b => b.textContent.startsWith(label));
     assert.ok(b, label); b.onclick();
   };
-  return { load, Night, store, get, click, fights, G };
+  return { load, Night, store, get, click, fights, G, app };
 }
 
 test('Отмена перезапуска на выборе бойца оставляет бой, закуски и здоровье без перезагрузки', () => {
@@ -283,4 +286,67 @@ test('Ещё раз повторяет ту же смену сразу, посл
   assert.match(get('night-p').textContent, /Смена обновилась/);
   click('Смена дня');
   assert.equal(fights.length, 3);
+});
+
+test('Вызов на смену: друг видит бойца и счёт, проходит ту же смену и узнаёт, кто выиграл спор', async () => {
+  const mine = setup(); mine.Night.today = () => '2026-03-10';
+  const ui = mine.load(); ui.open(); mine.click('Смена дня'); ui.ended(true, player); mine.get('night-nav').buttons[0].onclick(); ui.ended(false, player);
+  mine.click('Бросить вызов'); await null;
+  const hash = mine.app.copied.match(/https:\/\/example\.org\/(#shift=\S+)$/)?.[1];
+  assert.ok(hash, mine.app.copied); assert.match(mine.app.copied, /1 победа/);
+
+  for (const [wins, title] of [[0, /проигран/], [1, /вничью/], [2, /выигран/]]) {
+    const { load, Night, get, click, fights, app, store } = setup(); Night.today = () => '2026-03-11';
+    app.location.hash = hash; let friend = load(); friend.joinLink();
+    assert.equal(get('night-me').src, mine.fights[0].p1); assert.match(get('night-p').textContent, /1 победа/); assert.equal(fights.length, 0);
+    click('В бой'); assert.equal(app.location.hash, '', 'после начала ссылка не открывается снова');
+    assert.deepEqual([fights[0].p1, fights[0].p2], [mine.fights[0].p1, mine.fights[0].p2]);
+    for (let i = 0; i < wins; i++) {
+      friend.ended(true, player); friend = load(); friend.open();
+      assert.match(get('night-p').textContent, i ? /Спор уже выигран/ : /До победы в споре: 1/, 'и после перезагрузки');
+      get('night-nav').buttons[0].onclick();
+    }
+    friend.ended(false, player);
+    assert.match(get('night-t').textContent, title); assert.equal(store.get('nightDay', null), null, 'прошлая смена не идёт в лучший результат дня');
+    if (wins === 2) { click('Вызвать в ответ'); await null; assert.match(app.copied, /#shift=2026-03-10\.2\./); }
+    click('Ещё раз'); assert.equal(store.get('night').rival, 1, 'спор продолжается'); assert.equal(store.get('night').day, '2026-03-10');
+  }
+});
+
+test('Вызов не стирает начатую ночь без согласия и не мешает бою', () => {
+  const { load, Night, store, get, click, fights, app } = setup(), run = { ...Night.fresh(1), wins: 2 };
+  store.set('night', run); const ui = load(); app.location.hash = `#shift=2026-01-05.4.${Night.RULES}`;
+  app.screen = null; ui.joinLink(); assert.equal(get('night-t').textContent, undefined);
+  app.screen = 'menu'; app.busy = true; ui.joinLink(); assert.equal(get('night-t').textContent, undefined);
+  app.busy = false; ui.joinLink();
+  assert.match(get('night-p').textContent, /бо[йю] 3/); assert.equal(store.get('night').wins, 2);
+  click('Вернуться к бою 3'); assert.equal(get('night-t').textContent, 'Бой 3'); assert.equal(fights.length, 0); assert.equal(app.location.hash, '');
+});
+
+test('Ночь изменилась в другой вкладке: вызов остаётся на экране и не стирает её', () => {
+  const { load, Night, store, get, click, fights, app } = setup(), a = load(), b = load();
+  a.start(1); app.location.hash = `#shift=2026-01-05.4.${Night.RULES}`; b.joinLink();
+  const fight = get('night-nav').buttons[0]; a.ended(true, player); const saved = store.get('night'), n = fights.length;
+  fight.onclick();
+  assert.equal(get('night-t').textContent, 'Тебя вызвали!'); assert.match(get('night-p').textContent, /другой вкладке[^]*бою 2/);
+  assert.equal(fights.length, n); assert.deepEqual(store.get('night'), saved);
+  click('В бой'); assert.equal(fights.length, n + 1); assert.equal(store.get('night').rival, 4);
+});
+
+test('Испорченный вызов, дата из будущего и другая версия правил ведут к обычной ночи', () => {
+  const { load, Night, get, app } = setup(), ui = load(); Night.today = () => '2026-03-10';
+  const R = Night.RULES;
+  for (const tail of ['', '2026-02-30.4.' + R, '2026-03-12.4.' + R, '2026-03-09.0.' + R, '2026-03-09.-4.' + R, '2026-03-09.4', `2026-03-09.4.${R}<b>`, '2026-03-09.4.' + (R + 1)]) {
+    get('night-t').textContent = ''; app.location.hash = '#shift=' + tail; ui.joinLink();
+    assert.equal(get('night-t').textContent, 'Кто выйдет в ночь?', tail); assert.match(get('night-p').textContent, tail.endsWith('.' + (R + 1)) ? /обнов/ : /Ссылка/, tail);
+  }
+  app.location.hash = '#shift=2026-03-11.4.' + R; ui.joinLink(); assert.match(get('night-t').textContent, /вызвали/, 'у друга восточнее уже завтра');
+  for (const rival of [0, -1, 1.5, '4', 1e9]) assert.equal(Night.restore({ ...Night.daily('2026-03-10'), rival }), null, String(rival));
+});
+
+test('Смена той же даты не меняется без нового номера правил', () => {
+  const { Night } = setup(), run = Night.daily('2026-03-10'), offers = [];
+  for (let i = 0; i < 3; i++) { Night.won(run, 1); offers.push(run.offer.join()); }
+  // Изменилось — увеличь Night.RULES и обнови эту строку: старые ссылки-вызовы откроют другую смену.
+  assert.equal([Night.RULES, run.me, run.foes.join(), ...offers].join('|'), '1|2|12,4,11,3,1,14,15,7,8,10,0,13,9,6,5|cucumber,meat,dumpling|gloves,stash,cucumber|cucumber,soup,sneakers');
 });
