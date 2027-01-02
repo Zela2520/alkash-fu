@@ -48,16 +48,22 @@ test('Весь двор побит разными бойцами: игрок у�
     const box = {}, app = { CHARS: [{ id: 'a', name: 'Толик' }, { id: 'b', name: 'Зина' }], Walk: { climb: () => 1 }, last: { p1: 1, diff: 1 }, onward: null, honor: { rest: i => i === 1 ? rest : '?' }, $: id => box[id] ??= {} };
     run(src, 'walkOn', app)({ next, done: 7, of: 7 }); return box['o-tip'].textContent;
   };
-  assert.equal(tip('2 соседа'), 'Весь двор побит. Пора за титулом! Зина: до второй одежды ещё 2 соседа.');
-  assert.equal(tip(''), 'Весь двор побит. Пора за титулом!'); assert.doesNotMatch(tip('2 соседа', 'a'), /одежды/, 'посреди обхода не отвлекаем');
+  assert.equal(tip('2 соседей'), 'Весь двор побит. Пора за титулом! Для второй одежды победи ещё 2 соседей.');
+  assert.equal(tip(''), 'Весь двор побит. Пора за титулом!'); assert.doesNotMatch(tip('2 соседей', 'a'), /одежды/, 'посреди обхода не отвлекаем');
 });
 
 test('Новый турнир предупреждает, что сотрёт начатый, «Назад» возвращает к сетке', () => {
   const src = cut(/  const risk = .*/), stage = cut(/  const STAGE = .*/), risk = (cup, mode = 'cup') => run(src + stage, 'risk()', { mode, cup });
   const live = { stage: 2, out: false, champ: null };
-  assert.equal(risk(live), 'Текущий турнир сотрётся: полуфинал');
+  assert.equal(risk(live), 'Начатый турнир сотрётся (полуфинал)');
   for (const cup of [null, { ...live, stage: 0 }, { ...live, out: true }, { ...live, champ: 3 }]) assert.equal(risk(cup), '');
   assert.equal(risk(live, 'solo'), '');
+  const open = (m, cup) => {
+    const box = {}, idle = () => {}; run(src + stage + cut(/  const openSelect = .*/), `openSelect('${m}')`, { mode: '', picks: [], cup, Pads: { regroup: idle }, hintPick: idle, show: idle, document: { querySelectorAll: () => [] }, $: id => box[id] ??= { style: {} } });
+    return box.risk.hidden ? '' : box.risk.textContent;
+  };
+  assert.match(open('cup', live), /полуфинал/); assert.equal(open('solo', live), ''); assert.equal(open('cup', null), '');
+  cut(/else if \(cur === 'select'\) back\(\);/); cut(/\$\('b-back'\)\.onclick = go\(back\);/);
   const back = (mode, cup) => { const went = []; run(cut(/  const back = [\s\S]*?\n  \};/), 'back()', { mode, cup, picks: [], online: {}, league: {}, night: {}, cupGo: () => went.push('сетка'), show: id => went.push(id) }); return went.join(); };
   assert.equal(back('cup', live), 'сетка'); assert.equal(back('cup', null), 'menu'); assert.equal(back('solo', live), 'menu');
 });
