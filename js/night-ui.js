@@ -1,7 +1,7 @@
 // Экран «Ночи на районе»: закуска на выбор, продолжение и итог.
 'use strict';
 
-function nightUI({ advice, show, begin, demo, face, select, onResult }) {
+function nightUI({ advice, show, screen, busy, begin, demo, face, select, onResult }) {
   const $ = i => document.getElementById(i);
   const plural = n => n % 10 === 1 && n % 100 !== 11 ? 'победа' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'победы' : 'побед';
   const read = () => Night.restore(store.get('night', null));
@@ -34,7 +34,8 @@ function nightUI({ advice, show, begin, demo, face, select, onResult }) {
     outcome = null;
     begin({ ...Night.fight(run), onDecided: decide });
   };
-  const enter = guard(fresh => { if (run?.wins) remember(); run = fresh; save(); fight(); });
+  const forget = () => { if (location.hash.startsWith('#shift=')) history.replaceState(null, '', location.pathname + location.search); };
+  const enter = guard(fresh => { forget(); if (run?.wins) remember(); run = fresh; save(); fight(); });
   const start = me => enter(Night.fresh(me));
   const date = day => day.split('-').reverse().slice(0, 2).join('.'), dayBest = day => { const b = store.get('nightDay', null); return b?.day === day && Number.isInteger(b.wins) ? b.wins : null; };
   const remember = () => {
@@ -70,16 +71,33 @@ function nightUI({ advice, show, begin, demo, face, select, onResult }) {
     paint('Кто выйдет в ночь?', notice + info, [
       button('Выбрать бойца', () => select('night'), record ? `Рекорд: ${record}` : 'Соперники случайные'),
       button('Смена дня: ' + CHARS[daily.me].name, startDaily(day), 'Сегодня у всех один боец и одни соперники' + (best === null ? '' : `. Твой лучший результат: ${best}`)),
-      run ? button('Вернуться к бою ' + (run.wins + 1), open) : menu()], true, { ...daily, day: null });
+      run ? back() : menu()], true, { ...daily, day: null });
   };
-  const copy = text => button('Скопировать результат', async () => {
-    const b = document.activeElement; try { await navigator.clipboard.writeText(text); b.textContent = 'Скопировано'; } catch { $('night-p').textContent = text; }
-  });
-  const menu = () => button('В меню', () => show('menu'));
+  const count = n => `${n} ${plural(n)}`;
+  const challenge = run => {
+    const url = location.origin + location.pathname + Night.link(run), text = `Алкаш-фу, смена дня ${date(run.day)}. ${CHARS[run.me].name}: ${count(run.wins)} за ночь. Побьёшь?`;
+    const b = button(run.wins > run.rival ? 'Вызвать в ответ' : 'Бросить вызов', async () => {
+      const how = await sendLink(url, text, `${text} ${url}`);
+      if (how === 'copied') b.textContent = 'Вызов скопирован';
+      if (how === 'manual') $('night-p').textContent = `Скопируй и отправь другу:\n${text} ${url}`;
+    }, 'Друг сыграет эту же смену, когда сможет');
+    return b;
+  };
+  const menu = () => button('В меню', () => { forget(); show('menu'); });
+  const back = () => button('Вернуться к бою ' + (run.wins + 1), () => { forget(); open(); });
+  // Друг прислал ссылку на смену со своим счётом
+  const joinLink = () => {
+    if (!location.hash.startsWith('#shift=') || busy() || !INVITE_SCREENS.includes(screen())) return;
+    const call = Night.call(location.hash); sync();
+    if (!call || call.old) { forget(); return hub(call ? 'Игра обновилась, и та смена теперь другая. Вот сегодняшняя.\n' : 'Ссылка на вызов повреждена. Попроси новую.\n'); }
+    const daily = Night.daily(call.day);
+    paint('Тебя вызвали!', `${CHARS[daily.me].name}: ${count(call.rival)} за ночь. Побьёшь? Боец и соперники те же.` + (run ? `\nТвоя ночь стоит на бою ${run.wins + 1}. Начнёшь вызов — она закончится.` : ''),
+      [button('В бой', () => enter({ ...daily, rival: call.rival })), ...(run ? [back()] : []), menu()], true, daily);
+  };
   const open = () => {
     sync();
     if (!run) return hub();
-    const e = Night.EVENTS[Night.event(run)], next = `Дальше — ${habit(who(Night.foe(run)))}${e ? `\n${e.name}: ${e.text}.` : Night.boss(run) ? '\nЗа победу — полное здоровье.' : ''}`;
+    const e = Night.EVENTS[Night.event(run)], next = `Дальше — ${habit(who(Night.foe(run)))}${e ? `\n${e.name}: ${e.text}.` : Night.boss(run) ? '\nЗа победу — полное здоровье.' : ''}` + (!run.rival ? '' : run.wins > run.rival ? '\nСпор уже выигран!' : `\nДо победы в споре: ${run.rival + 1 - run.wins}.`);
     if (run.offer) return paint(`${run.wins} ${plural(run.wins)}. Чем закусишь?`, next, [...run.offer.map(id => button(Night.SNACKS[id].name, guard(() => { Night.take(run, id); save(); if (Night.due(run)) open(); else fight(); }), Night.SNACKS[id].text)), menu()]);
     if (Night.due(run)) return paint('Сдача тары', 'Двадцать секунд с балконов летит пустая посуда. Поймал бутылку — здоровье +3%. Поймал больше бота — начнёшь бой с водкой. Кого сбили с ног, тот одну роняет.', [button('Ловить', guard(tare)), button('Пропустить', guard(() => { Night.sold(run, 0, 0); save(); fight(); })), menu()]);
     paint('Бой ' + (run.wins + 1), next, [button('В бой', guard(fight)), button('Начать заново', guard(hub)), menu()]);
@@ -97,11 +115,12 @@ function nightUI({ advice, show, begin, demo, face, select, onResult }) {
     if (!outcome) decide(won, a); // в кеше ещё может быть прежний game.js
     if (outcome.stale || sync()) { demo(); return changed(); }
     if (won) { demo(); return open(); }
-    const { finished, record } = outcome, { day, wins, me } = finished;
-    const result = `${CHARS[me].name}: ${wins} ${plural(wins)} за ночь.`, tip = advice(a);
-    demo(); paint(record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result + (tip && '\n' + tip), [button('Ещё раз', day ? startDaily(day) : () => select('night')),
-      ...(day ? [copy(`Алкаш-фу, смена дня ${date(day)}. ${result} ${location.origin + location.pathname}`)] : []), menu()], true, finished);
+    const { finished, record } = outcome, { day, wins, me, rival } = finished;
+    const result = `${CHARS[me].name}: ${count(wins)} за ночь.` + (rival ? ` В вызове: ${rival}.` : ''), tip = advice(a);
+    demo(); paint(rival ? wins > rival ? 'Спор выигран!' : wins === rival ? 'Спор вничью' : 'Спор проигран' : record ? day ? 'Лучший результат дня!' : 'Новый рекорд!' : 'Рассвело', result + (tip && '\n' + tip), [button('Ещё раз', rival ? () => enter({ ...Night.daily(day), rival }) : day ? startDaily(day) : () => select('night')),
+      ...(day && wins ? [challenge(finished)] : []), menu()], true, finished);
     if (record) Snd.play('cheer');
   };
-  return { open, start, ended };
+  addEventListener('hashchange', joinLink);
+  return { open, start, ended, joinLink };
 }
