@@ -13,7 +13,7 @@ function setup() {
     replaceChildren(...buttons) { this.buttons = buttons; } });
   const get = id => elements[id] ??= node();
   const app = { screen: 'menu', busy: false, copied: '', location: { origin: 'https://example.org', pathname: '/', search: '', hash: '' } };
-  const ctx = vm.createContext({ location: app.location, addEventListener() {}, Touch: { on: false },
+  const ctx = vm.createContext({ location: app.location, addEventListener(type, fn) { app['on' + type] = fn; }, Touch: { on: false },
     history: { replaceState: () => { app.location.hash = ''; } }, navigator: { clipboard: { writeText: async text => { app.copied = text; } } }, matchMedia: () => ({}), Snd: { init() {}, play() {} }, Tare: {},
     document: { createElement: node, getElementById: get },
     localStorage: { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) } });
@@ -318,7 +318,7 @@ test('Вызов не стирает начатую ночь без соглас
   store.set('night', run); const ui = load(); app.location.hash = `#shift=2026-01-05.4.${Night.RULES}`;
   app.screen = null; ui.joinLink(); assert.equal(get('night-t').textContent, undefined);
   app.screen = 'menu'; app.busy = true; ui.joinLink(); assert.equal(get('night-t').textContent, undefined);
-  app.busy = false; ui.joinLink();
+  app.busy = false; app.onhashchange();
   assert.match(get('night-p').textContent, /бо[йю] 3/); assert.equal(store.get('night').wins, 2);
   click('Вернуться к бою 3'); assert.equal(get('night-t').textContent, 'Бой 3'); assert.equal(fights.length, 0); assert.equal(app.location.hash, '');
 });
@@ -348,5 +348,5 @@ test('Смена той же даты не меняется без нового 
   const { Night } = setup(), run = Night.daily('2026-03-10'), offers = [];
   for (let i = 0; i < 3; i++) { Night.won(run, 1); offers.push(run.offer.join()); }
   // Изменилось — увеличь Night.RULES и обнови эту строку: старые ссылки-вызовы откроют другую смену.
-  assert.equal([Night.RULES, run.me, run.foes.join(), ...offers].join('|'), '1|2|12,4,11,3,1,14,15,7,8,10,0,13,9,6,5|cucumber,meat,dumpling|gloves,stash,cucumber|cucumber,soup,sneakers');
+  assert.equal([Night.RULES, run.me, run.foes.join(), [3, 6, 9].map(n => Night.event({ ...run, wins: n - 1 })), ...offers].join('|'), '1|2|12,4,11,3,1,14,15,7,8,10,0,13,9,6,5|dark,rain,strong|cucumber,meat,dumpling|gloves,stash,cucumber|cucumber,soup,sneakers');
 });
